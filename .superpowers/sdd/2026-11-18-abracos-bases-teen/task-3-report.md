@@ -5,7 +5,7 @@ Branch: `worktree-agent-add3f1e2`
 
 ## Veredito
 
-Aprovado. Os findings críticos da revisão foram corrigidos sem alterações adicionais após a validação do patch existente.
+Aprovado. O warning da re-review foi corrigido: antes da criação determinística, o importador consulta registros legados pelo campo `youtube_comment_id` e ignora comentários já importados.
 
 ## Evidências
 
@@ -13,18 +13,18 @@ Aprovado. Os findings críticos da revisão foram corrigidos sem alterações ad
 - Somente requests com `status=pending` transitam; requests inexistentes retornam HTTP 404 e já resolvidos retornam HTTP 409.
 - A chave normalizada e a referência da base são calculadas dentro da transação de aprovação.
 - `GET /admin/teen-bases/requests?status=...` usa o alias público `status` no filtro Firestore.
-- Importação do YouTube usa `snippet.topLevelComment.id` como ID do documento e `DocumentReference.create()` para deduplicação atômica.
+- Importação do YouTube consulta `youtube_comment_id` para preservar deduplicação de registros legados e usa `snippet.topLevelComment.id` como ID do documento com `DocumentReference.create()` para deduplicação atômica contra corridas.
 - Falhas do YouTube não são mascaradas: propagam do serviço e a rota responde HTTP 502.
-- Testes cobrem incremento único, estado não pendente, not found, contrato do filtro, ID real do comentário, deduplicação concorrente e propagação de falhas.
+- Testes cobrem incremento único, estado não pendente, not found, contrato do filtro, ID real do comentário, registro legado encontrado, deduplicação concorrente e propagação de falhas.
 
 ## Validação executada
 
 ```text
 uv run pytest tests/test_admin_teen_bases_api.py tests/test_youtube_sync.py
-13 passed, 3 warnings
+14 passed, 3 warnings
 
 uv run pytest
-47 passed, 3 warnings
+48 passed, 3 warnings
 
 git diff --check
 sem erros

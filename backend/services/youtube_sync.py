@@ -372,6 +372,16 @@ def fetch_hug_comments_from_youtube() -> int:
         ):
             continue
 
+        legacy_match = (
+            requests.where(
+                filter=FieldFilter("youtube_comment_id", "==", comment_id)
+            )
+            .limit(1)
+            .stream()
+        )
+        if next(iter(legacy_match), None):
+            continue
+
         now = datetime.now(timezone.utc)
         try:
             requests.document(comment_id).create(

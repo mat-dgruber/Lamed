@@ -251,6 +251,31 @@ class TestYouTubeSync(unittest.TestCase):
 
     @patch("services.youtube_sync.get_youtube_service")
     @patch("services.youtube_sync.db")
+    def test_hug_comment_import_skips_legacy_request(
+        self, mock_db, mock_get_service
+    ):
+        mock_service = MagicMock()
+        mock_get_service.return_value = mock_service
+        mock_service.commentThreads.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "snippet": {
+                        "topLevelComment": {
+                            "id": "comment-legacy",
+                            "snippet": {"textDisplay": "abraço"},
+                        }
+                    }
+                }
+            ]
+        }
+        requests = mock_db.collection.return_value
+        requests.where.return_value.limit.return_value.stream.return_value = [MagicMock()]
+
+        self.assertEqual(fetch_hug_comments_from_youtube(), 0)
+        requests.document.assert_not_called()
+
+    @patch("services.youtube_sync.get_youtube_service")
+    @patch("services.youtube_sync.db")
     def test_hug_comment_import_deduplicates_concurrent_create(
         self, mock_db, mock_get_service
     ):
