@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from scalar_fastapi import Layout, Theme, get_scalar_api_reference
 from config import settings
-from routes import bundles, admin, articles, videos, seo, analytics, bible
+from routes import bundles, admin, articles, videos, seo, analytics, bible, teen_bases
 from api.dependencies import is_storage_configured
 
 logger = logging.getLogger("uvicorn.error")
@@ -99,6 +99,7 @@ app.include_router(videos.router, prefix="/videos", tags=["videos"])
 app.include_router(analytics.router, tags=["analytics"])
 app.include_router(seo.router, tags=["seo"])
 app.include_router(bible.router, prefix="/bible", tags=["bible"])
+app.include_router(teen_bases.router, prefix="/teen-bases", tags=["teen-bases"])
 
 @app.post("/api/sync-videos", tags=["system"])
 def trigger_video_sync(x_sync_token: str = Header(None)):
