@@ -69,13 +69,14 @@
                 id="base_name"
                 type="text"
                 formControlName="base_name"
+                autocomplete="organization"
                 placeholder="Ex.: Base Vila Nova"
               />
             </div>
             <div class="field-row">
               <div class="field">
                 <label for="city">Cidade *</label>
-                <input id="city" type="text" formControlName="city" placeholder="Ex.: Campinas" />
+                <input id="city" type="text" formControlName="city" autocomplete="address-level2" placeholder="Ex.: Campinas" />
               </div>
               <div class="field field-uf">
                 <label for="uf">UF *</label>
@@ -91,7 +92,7 @@
             </div>
             <div class="field">
               <label for="church">Igreja (opcional)</label>
-              <input id="church" type="text" formControlName="church" placeholder="Ex.: Igreja Central" />
+              <input id="church" type="text" formControlName="church" autocomplete="organization-title" placeholder="Ex.: Igreja Central" />
             </div>
             <div class="field">
               <label for="message">Mensagem de oração (opcional)</label>
@@ -104,7 +105,7 @@
             </div>
             <div class="field">
               <label for="author_name">Seu nome (opcional)</label>
-              <input id="author_name" type="text" formControlName="author_name" placeholder="Como devemos te chamar" />
+              <input id="author_name" type="text" formControlName="author_name" autocomplete="name" placeholder="Como devemos te chamar" />
             </div>
 
             <!-- Honeypot anti-spam: oculto, fora do fluxo de tab -->

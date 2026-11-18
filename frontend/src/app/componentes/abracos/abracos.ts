@@ -40,7 +40,7 @@ export class Abbracos {
     }),
     uf: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(2)],
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(2)],
     }),
     church: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(120)] }),
     message: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
@@ -84,6 +84,7 @@ export class Abbracos {
   submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.submitError.set('Revise os campos obrigatórios destacados.');
       return;
     }
     this.submitting.set(true);
