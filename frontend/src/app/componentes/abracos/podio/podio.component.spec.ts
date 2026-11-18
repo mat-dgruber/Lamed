@@ -46,4 +46,40 @@ describe('PodioComponent', () => {
     expect(rows[0].classList.contains('is-lider')).toBeTrue();
     expect(rows[1].classList.contains('is-lider')).toBeFalse();
   });
+
+  it('should render nothing when bases is empty', () => {
+    component.bases = [];
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelectorAll('.po-fila').length).toBe(0);
+  });
+
+  it('should handle all-zero counts without division by zero', () => {
+    component.bases = [
+      { normalized_key: 'z1', name: 'Zero A', city: 'Recife', uf: 'PE', hugs_count: 0, active: true },
+      { normalized_key: 'z2', name: 'Zero B', city: 'Curitiba', uf: 'PR', hugs_count: 0, active: true }
+    ];
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const bars = compiled.querySelectorAll<HTMLElement>('.po-barra');
+    expect(bars[0].style.transform).toBe('scaleX(0)');
+    expect(bars[1].style.transform).toBe('scaleX(0)');
+    const cifras = compiled.querySelectorAll<HTMLElement>('.po-cifra');
+    expect(cifras[0].textContent?.trim()).toBe('0 %');
+    expect(cifras[1].textContent?.trim()).toBe('0 %');
+  });
+
+  it('should reorder rows when hug counts change', () => {
+    let rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.po-nombre');
+    expect(rows[0].textContent).toContain('Base A');
+
+    component.bases = [
+      { normalized_key: '1', name: 'Base A', city: 'São Paulo', uf: 'SP', hugs_count: 5, active: true },
+      { normalized_key: '2', name: 'Base B', city: 'Curitiba', uf: 'PR', hugs_count: 30, active: true }
+    ];
+    fixture.detectChanges();
+    rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.po-nombre');
+    expect(rows[0].textContent).toContain('Base B');
+    expect(rows[1].textContent).toContain('Base A');
+  });
 });
