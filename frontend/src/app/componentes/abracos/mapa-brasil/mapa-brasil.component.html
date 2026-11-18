@@ -1,0 +1,36 @@
+<svg viewBox="0 0 600 600" role="img" aria-label="Mapa do Brasil com 27 unidades federativas e contagem de abraços por UF">
+  @for (e of ufs; track e.uf) {
+    <path
+      [attr.data-uf]="e.uf"
+      [attr.d]="e.d"
+      [class]="level(e.uf)"
+      [attr.aria-label]="e.uf + ': ' + (ufCounts[e.uf] ?? 0) + ' abraços'"
+      tabindex="0"
+      (click)="selectUf(e.uf)"
+      (keydown.enter)="selectUf(e.uf)"
+      (keydown.space)="$event.preventDefault(); selectUf(e.uf)"
+    >
+      <title>{{ e.uf }} — {{ ufCounts[e.uf] ?? 0 }} abraços</title>
+    </path>
+  }
+</svg>
+
+<div class="visually-hidden">
+  <table>
+    <caption>Abraços por unidade federativa</caption>
+    <thead>
+      <tr>
+        <th scope="col">UF</th>
+        <th scope="col">Abraços</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of ufs; track e.uf) {
+        <tr>
+          <td>{{ e.uf }}</td>
+          <td>{{ ufCounts[e.uf] ?? 0 }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
