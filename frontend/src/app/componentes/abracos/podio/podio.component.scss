@@ -3,7 +3,9 @@
   --po-panel: var(--surface-card, #ffffff);
   --po-fila: var(--surface-subtle, #f1f5f9);
   --po-texto: var(--text-primary, #0f172a);
-  --po-suave: var(--text-secondary, #475569);
+  /* text-secondary escuro (#94a3b8) dá 4.0:1 sobre --surface-subtle (#334155) — AA exige 4.5:1;
+     primary passa ≥4.5:1 nos 4 temas; hierarquia fica no tamanho (small) */
+  --po-suave: var(--text-primary, #475569);
   --po-borde: var(--border-default, #e2e8f0);
   --po-barra: var(--color-principal, #f8941b);
 }
