@@ -3,6 +3,7 @@ import os
 import re
 from datetime import datetime, timezone
 from config import db
+from google.api_core.exceptions import AlreadyExists
 from google.cloud.firestore import FieldFilter
 from googleapiclient.discovery import build
 from models import BundleCreate, VideoData
@@ -344,77 +345,54 @@ def sync_videos():
 
 
 def fetch_hug_comments_from_youtube() -> int:
-    """
-    Imports comments mentioning 'abraço' or 'base' from the channel's YouTube videos
-    into hug_requests collection with origin='youtube', status='pending'.
-    Deduplicates by youtube_comment_id.
-    """
-    if not YOUTUBE_API_KEY:
-        logger.warning("YOUTUBE_API_KEY is not set; skipping YouTube comment import")
-        return 0
-
-    try:
-        service = get_youtube_service()
-        if not service:
-            return 0
-
-        response = (
-            service.commentThreads()
-            .list(
-                part="snippet",
-                allThreadsRelatedToChannelId=CHANNEL_ID,
-                maxResults=100,
-                textFormat="plainText",
-            )
-            .execute()
+    """Import matching top-level comments as pending, exclusively-created requests."""
+    service = get_youtube_service()
+    response = (
+        service.commentThreads()
+        .list(
+            part="snippet",
+            allThreadsRelatedToChannelId=CHANNEL_ID,
+            maxResults=100,
+            textFormat="plainText",
         )
+        .execute()
+    )
 
-        imported_count = 0
-        items = response.get("items", [])
-        for item in items:
-            comment_id = item.get("id")
-            top_level = (
-                item.get("snippet", {})
-                .get("topLevelComment", {})
-                .get("snippet", {})
+    imported_count = 0
+    requests = db.collection("hug_requests")
+    for item in response.get("items", []):
+        thread_snippet = item.get("snippet", {})
+        top_level_comment = thread_snippet.get("topLevelComment", {})
+        top_level = top_level_comment.get("snippet", {})
+        comment_id = top_level_comment.get("id")
+        text = top_level.get("textDisplay", "")
+        text_lower = text.lower()
+        if not comment_id or not any(
+            term in text_lower for term in ("abraço", "abracos", "abraco", "base")
+        ):
+            continue
+
+        now = datetime.now(timezone.utc)
+        try:
+            requests.document(comment_id).create(
+                {
+                    "base_name": text[:100],
+                    "city": "",
+                    "uf": "",
+                    "origin": "youtube",
+                    "status": "pending",
+                    "youtube_comment_id": comment_id,
+                    "youtube_video_id": thread_snippet.get("videoId"),
+                    "comment_text": text,
+                    "author_name": top_level.get("authorDisplayName", ""),
+                    "created_at": top_level.get("publishedAt") or now,
+                    "resolved_at": None,
+                    "resolved_by": None,
+                }
             )
-            text = top_level.get("textDisplay", "")
-            pub_at = top_level.get("publishedAt", "")
-            author = top_level.get("authorDisplayName", "")
+        except AlreadyExists:
+            continue
+        imported_count += 1
 
-            text_lower = text.lower()
-            if (
-                "abraço" in text_lower
-                or "abracos" in text_lower
-                or "abraco" in text_lower
-                or "base" in text_lower
-            ):
-                existing = list(
-                    db.collection("hug_requests")
-                    .where(filter=FieldFilter("youtube_comment_id", "==", comment_id))
-                    .limit(1)
-                    .stream()
-                )
-                if existing:
-                    continue
-
-                now = datetime.now(timezone.utc)
-                db.collection("hug_requests").add(
-                    {
-                        "base_name": text[:100],
-                        "city": "",
-                        "uf": "",
-                        "origin": "youtube",
-                        "status": "pending",
-                        "youtube_comment_id": comment_id,
-                        "comment_text": text,
-                        "author_display_name": author,
-                        "created_at": pub_at or now,
-                    }
-                )
-                imported_count += 1
-        return imported_count
-    except Exception as e:
-        logger.error(f"Error importing YouTube comments: {e}")
-        return 0
+    return imported_count
 
