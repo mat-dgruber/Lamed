@@ -91,3 +91,63 @@ class Article(ArticleBase):
     created_at: datetime
     updated_at: datetime
 
+VALID_UFS = {
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA",
+    "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN",
+    "RS", "RO", "RR", "SC", "SP", "SE", "TO"
+}
+
+class TeenBase(BaseModel):
+    normalized_key: str
+    name: str
+    city: str
+    uf: str
+    hugs_count: int = 0
+    church: Optional[str] = None
+    contact: Optional[str] = None
+    first_request_at: Optional[datetime] = None
+    last_hug_at: Optional[datetime] = None
+    active: bool = True
+
+    class Config:
+        from_attributes = True
+
+class HugRequestCreate(BaseModel):
+    base_name: str
+    city: str
+    uf: str
+    church: Optional[str] = None
+    message: Optional[str] = None
+    author_name: Optional[str] = None
+    honeypot: Optional[str] = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def validate_uf_and_message(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            uf = (data.get('uf') or '').upper().strip()
+            if uf not in VALID_UFS:
+                raise ValueError(f"UF inválida: {uf}")
+            data['uf'] = uf
+            msg = data.get('message')
+            if msg and len(msg) > 500:
+                raise ValueError("Mensagem excede o limite de 500 caracteres")
+        return data
+
+class HugRequest(HugRequestCreate):
+    id: str
+    status: Literal['pending', 'approved', 'rejected', 'imported'] = 'pending'
+    origin: Literal['site', 'youtube', 'manual'] = 'site'
+    youtube_comment_id: Optional[str] = None
+    youtube_video_id: Optional[str] = None
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
+    resolved_by: Optional[str] = None
+
+class TeenBaseSummary(BaseModel):
+    uf_counts: dict[str, int]
+    total_bases: int
+    total_hugs: int
+    top_bases: List[TeenBase]
+
+
