@@ -18,6 +18,9 @@ export const ADMIN_ROUTES: Routes = [
     { path: 'articles/:id', component: ArticleEditorComponent, canActivate: [adminAuthGuard] },
 
     // Video Routes
-    { path: 'videos', loadComponent: () => import('./videos/admin-videos.component').then((m) => m.AdminVideosComponent), canActivate: [adminAuthGuard] }
+    { path: 'videos', loadComponent: () => import('./videos/admin-videos.component').then((m) => m.AdminVideosComponent), canActivate: [adminAuthGuard] },
+
+    // Abracos / Bases Teen
+    { path: 'abracos', loadComponent: () => import('./abracos/admin-abracos.component').then((m) => m.AdminAbracosComponent), canActivate: [adminAuthGuard] }
 ];
 

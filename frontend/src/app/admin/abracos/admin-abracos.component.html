@@ -1,0 +1,92 @@
+<div class="min-h-screen bg-[var(--surface-canvas,#f8fafc)] pt-28 pb-12">
+  <div class="container mx-auto px-6 max-w-5xl">
+    <!-- Header -->
+    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold text-[var(--text-primary,#0f172a)]">Abracos Bases Teen</h1>
+        <p class="mt-1 text-[var(--text-secondary,#475569)]">Aprove ou rejeite pedidos de novas bases teen.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <a
+          href="/admin"
+          class="flex items-center gap-2 px-5 py-2.5 bg-[var(--surface-card,#ffffff)] text-[var(--text-secondary,#475569)] border border-[var(--border-subtle,rgba(0,0,0,0.06))] rounded-lg font-bold hover:bg-[var(--text-primary,#0f172a)] hover:text-[var(--surface-card,#ffffff)] transition-all shadow-sm"
+        >
+          Voltar
+        </a>
+        <button
+          type="button"
+          (click)="importYoutube()"
+          [disabled]="importing()"
+          class="px-5 py-2.5 bg-orange-600 text-white rounded-lg font-bold hover:bg-orange-500 disabled:opacity-50 transition-all shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+        >
+          {{ importing() ? 'Importando...' : 'Importar comentários do YouTube' }}
+        </button>
+      </div>
+    </div>
+
+    @if (importedCount() !== null) {
+      <p class="mb-4 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm font-bold text-green-800">
+        Importados: {{ importedCount() }} comentários novos.
+      </p>
+    }
+
+    <!-- aria-live feedback -->
+    <p class="min-h-6 mb-4 text-sm font-bold text-[var(--text-secondary,#475569)]" aria-live="polite">{{ feedback() }}</p>
+
+    @if (loading()) {
+      <p role="status" class="text-center py-12 text-[var(--text-muted,#64748b)]">Carregando pedidos...</p>
+    } @else if (error()) {
+      <div role="alert" class="text-center py-12">
+        <p class="font-bold text-red-700 mb-4">Erro ao carregar pedidos.</p>
+        <button
+          type="button"
+          data-retry
+          (click)="load()"
+          class="px-5 py-2.5 bg-[var(--color-primary,#1e6ef4)] text-white rounded-lg font-bold hover:bg-[var(--color-primary-hover,#1557c0)] transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary,#1e6ef4)]"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    } @else if (requests().length === 0) {
+      <p class="text-center py-12 text-[var(--text-muted,#64748b)]">Nenhum pedido pendente.</p>
+    } @else {
+      <ul class="space-y-4">
+        @for (request of requests(); track request.id) {
+          <li
+            data-request
+            class="bg-[var(--surface-card,#ffffff)] border border-[var(--border-subtle,rgba(0,0,0,0.06))] rounded-2xl p-6 shadow-sm"
+          >
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div class="min-w-0">
+                <h2 class="text-lg font-bold text-[var(--text-primary,#0f172a)]">{{ request.base_name }}</h2>
+                <p class="text-sm text-[var(--text-secondary,#475569)]">
+                  {{ request.city }}/{{ request.uf }} · {{ request.church }}
+                </p>
+                <p class="mt-2 text-[var(--text-primary,#0f172a)]">{{ request.message }}</p>
+                <p class="mt-2 text-xs text-[var(--text-muted,#64748b)]">
+                  Pedido por {{ request.author_name }} · {{ request.created_at | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+              </div>
+              <div class="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  (click)="approve(request)"
+                  class="px-5 py-2.5 bg-green-600 text-white rounded-lg font-bold hover:bg-green-500 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+                >
+                  Aprovar
+                </button>
+                <button
+                  type="button"
+                  (click)="reject(request)"
+                  class="px-5 py-2.5 bg-red-600 text-white rounded-lg font-bold hover:bg-red-500 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                >
+                  Rejeitar
+                </button>
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</div>
