@@ -52,7 +52,7 @@ export class MapaBrasilComponent {
   /** Faixas choropleth: 0 | 1-2 | 3-5 | 6-10 | >10 (documentado no scss). */
   level(uf: string): string {
     const n = this.ufCounts[uf] ?? 0;
-    if (n === 0) return 'level-0';
+    if (n <= 0) return 'level-0'; // <=0 cobre contagem negativa vinda da API
     if (n <= 2) return 'level-1';
     if (n <= 5) return 'level-2';
     if (n <= 10) return 'level-3';

@@ -1,4 +1,5 @@
-<svg viewBox="0 0 600 600" role="img" aria-label="Mapa do Brasil com 27 unidades federativas e contagem de abraços por UF">
+<!-- role=group: img esconderia os paths tabindex=0 do AT; group mantém filhos acessíveis -->
+<svg viewBox="0 0 600 600" role="group" aria-label="Mapa do Brasil com 27 unidades federativas e contagem de abraços por UF">
   @for (e of ufs; track e.uf) {
     <path
       [attr.data-uf]="e.uf"

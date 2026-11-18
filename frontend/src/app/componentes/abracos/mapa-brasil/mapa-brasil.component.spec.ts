@@ -60,6 +60,8 @@ describe('MapaBrasilComponent', () => {
     component.ufCounts = { ...component.ufCounts, MG: 1, RS: 11 };
     expect(component.level('MG')).toBe('level-1');
     expect(component.level('RS')).toBe('level-4');
+    component.ufCounts = { ...component.ufCounts, DF: -3 };
+    expect(component.level('DF')).toBe('level-0'); // contagem negativa → level-0
   });
 
   it('should render accessible table fallback with 27 rows', () => {
