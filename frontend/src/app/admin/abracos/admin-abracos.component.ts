@@ -37,6 +37,7 @@ export class AdminAbracosComponent implements OnInit {
   feedback = signal<string>('');
   importing = signal<boolean>(false);
   importedCount = signal<number | null>(null);
+  actingId = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -45,6 +46,7 @@ export class AdminAbracosComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(false);
+    this.feedback.set('');
     this.http.get<HugRequest[]>(`${this.apiUrl}/admin/teen-bases/requests?status_filter=pending`).subscribe({
       next: (data) => {
         this.requests.set(data);
@@ -58,22 +60,34 @@ export class AdminAbracosComponent implements OnInit {
   }
 
   approve(request: HugRequest): void {
+    if (this.actingId()) return;
+    this.actingId.set(request.id);
     this.http.post(`${this.apiUrl}/admin/teen-bases/requests/${request.id}/approve`, {}).subscribe({
       next: () => {
         this.removeFromList(request);
+        this.actingId.set(null);
         this.feedback.set('Pedido aprovado.');
       },
-      error: () => this.feedback.set('Erro ao aprovar pedido.'),
+      error: () => {
+        this.actingId.set(null);
+        this.feedback.set('Erro ao aprovar pedido.');
+      },
     });
   }
 
   reject(request: HugRequest): void {
+    if (this.actingId()) return;
+    this.actingId.set(request.id);
     this.http.post(`${this.apiUrl}/admin/teen-bases/requests/${request.id}/reject`, {}).subscribe({
       next: () => {
         this.removeFromList(request);
+        this.actingId.set(null);
         this.feedback.set('Pedido rejeitado.');
       },
-      error: () => this.feedback.set('Erro ao rejeitar pedido.'),
+      error: () => {
+        this.actingId.set(null);
+        this.feedback.set('Erro ao rejeitar pedido.');
+      },
     });
   }
 

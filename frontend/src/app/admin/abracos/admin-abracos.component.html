@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold text-[var(--text-primary,#0f172a)]">Abracos Bases Teen</h1>
+        <h1 class="text-3xl font-bold text-[var(--text-primary,#0f172a)]">Abraços Bases Teen</h1>
         <p class="mt-1 text-[var(--text-secondary,#475569)]">Aprove ou rejeite pedidos de novas bases teen.</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -17,7 +17,7 @@
           type="button"
           (click)="importYoutube()"
           [disabled]="importing()"
-          class="px-5 py-2.5 bg-orange-600 text-white rounded-lg font-bold hover:bg-orange-500 disabled:opacity-50 transition-all shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+          class="px-5 py-2.5 bg-orange-700 text-white rounded-lg font-bold hover:bg-orange-600 disabled:opacity-50 transition-all shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
         >
           {{ importing() ? 'Importando...' : 'Importar comentários do YouTube' }}
         </button>
@@ -71,14 +71,16 @@
                 <button
                   type="button"
                   (click)="approve(request)"
-                  class="px-5 py-2.5 bg-green-600 text-white rounded-lg font-bold hover:bg-green-500 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+                  [disabled]="actingId() !== null"
+                  class="px-5 py-2.5 bg-green-700 text-white rounded-lg font-bold hover:bg-green-600 disabled:opacity-50 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
                 >
                   Aprovar
                 </button>
                 <button
                   type="button"
                   (click)="reject(request)"
-                  class="px-5 py-2.5 bg-red-600 text-white rounded-lg font-bold hover:bg-red-500 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  [disabled]="actingId() !== null"
+                  class="px-5 py-2.5 bg-red-700 text-white rounded-lg font-bold hover:bg-red-600 disabled:opacity-50 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                 >
                   Rejeitar
                 </button>
