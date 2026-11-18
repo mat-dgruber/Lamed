@@ -1,0 +1,132 @@
+<main class="abracos-page">
+  <section class="hero">
+    <div class="container">
+      <h1>Abraços — Bases Teen</h1>
+      <p class="subtitle">
+        Veja onde estão as bases Teen do Lamed e peça um abraço de oração para o seu grupo.
+      </p>
+    </div>
+  </section>
+
+  <section class="content">
+    <div class="container">
+      @if (loading()) {
+        <p class="loading-message" role="status">Carregando bases…</p>
+      }
+
+      @if (error(); as msg) {
+        <div class="error-box" role="alert">
+          <p class="error-message">{{ msg }}</p>
+          <button type="button" class="retry-button" (click)="loadData()">Tentar novamente</button>
+        </div>
+      }
+
+      @if (summary(); as data) {
+        <div class="stats" role="list">
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ data.total_bases }}</span>
+            <span class="stat-label">bases ativas</span>
+          </div>
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ data.total_hugs }}</span>
+            <span class="stat-label">abraços pedidos</span>
+          </div>
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ ufsCount() }}</span>
+            <span class="stat-label">UFs alcançadas</span>
+          </div>
+        </div>
+
+        <div class="map-podio">
+          <div class="map-panel">
+            <h2>Mapa das bases</h2>
+            <app-mapa-brasil [ufCounts]="data.uf_counts"></app-mapa-brasil>
+          </div>
+          <div class="podio-panel">
+            <h2>Top bases</h2>
+            <app-podio [bases]="data.top_bases"></app-podio>
+            @if (data.top_bases.length === 0) {
+              <p class="empty-message">Ainda não há bases cadastradas. Seja o primeiro!</p>
+            }
+          </div>
+        </div>
+      }
+
+      @if (submitted()) {
+        <div class="success-box" role="status">
+          <p class="success-message">Pedido enviado! Obrigado por pedir um abraço.</p>
+          <button type="button" class="retry-button" (click)="submitted.set(false)">
+            Enviar outro pedido
+          </button>
+        </div>
+      } @else {
+        <section class="form-section">
+          <h2>Peça um abraço</h2>
+          <form class="hug-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <div class="field">
+              <label for="base_name">Nome da base *</label>
+              <input
+                id="base_name"
+                type="text"
+                formControlName="base_name"
+                placeholder="Ex.: Base Vila Nova"
+              />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="city">Cidade *</label>
+                <input id="city" type="text" formControlName="city" placeholder="Ex.: Campinas" />
+              </div>
+              <div class="field field-uf">
+                <label for="uf">UF *</label>
+                <input
+                  id="uf"
+                  type="text"
+                  formControlName="uf"
+                  maxlength="2"
+                  placeholder="SP"
+                  autocomplete="address-level1"
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label for="church">Igreja (opcional)</label>
+              <input id="church" type="text" formControlName="church" placeholder="Ex.: Igreja Central" />
+            </div>
+            <div class="field">
+              <label for="message">Mensagem de oração (opcional)</label>
+              <textarea
+                id="message"
+                rows="4"
+                formControlName="message"
+                placeholder="Escreva seu pedido de oração…"
+              ></textarea>
+            </div>
+            <div class="field">
+              <label for="author_name">Seu nome (opcional)</label>
+              <input id="author_name" type="text" formControlName="author_name" placeholder="Como devemos te chamar" />
+            </div>
+
+            <!-- Honeypot anti-spam: oculto, fora do fluxo de tab -->
+            <input
+              class="honeypot"
+              type="text"
+              formControlName="honeypot"
+              tabindex="-1"
+              autocomplete="off"
+              aria-hidden="true"
+            />
+
+            @if (submitError(); as sError) {
+              <p class="error-message" role="alert">{{ sError }}</p>
+            }
+
+            <button type="submit" class="submit-button" [disabled]="submitting()">
+              {{ submitting() ? 'Enviando…' : 'Enviar pedido' }}
+            </button>
+          </form>
+        </section>
+      }
+    </div>
+  </section>
+</main>
