@@ -341,3 +341,80 @@ def sync_videos():
         logger.error(f"Failed to auto-deactivate missing videos: {e}")
 
     return {"status": "completed", "imported": synced_count, "errors": errors}
+
+
+def fetch_hug_comments_from_youtube() -> int:
+    """
+    Imports comments mentioning 'abraço' or 'base' from the channel's YouTube videos
+    into hug_requests collection with origin='youtube', status='pending'.
+    Deduplicates by youtube_comment_id.
+    """
+    if not YOUTUBE_API_KEY:
+        logger.warning("YOUTUBE_API_KEY is not set; skipping YouTube comment import")
+        return 0
+
+    try:
+        service = get_youtube_service()
+        if not service:
+            return 0
+
+        response = (
+            service.commentThreads()
+            .list(
+                part="snippet",
+                allThreadsRelatedToChannelId=CHANNEL_ID,
+                maxResults=100,
+                textFormat="plainText",
+            )
+            .execute()
+        )
+
+        imported_count = 0
+        items = response.get("items", [])
+        for item in items:
+            comment_id = item.get("id")
+            top_level = (
+                item.get("snippet", {})
+                .get("topLevelComment", {})
+                .get("snippet", {})
+            )
+            text = top_level.get("textDisplay", "")
+            pub_at = top_level.get("publishedAt", "")
+            author = top_level.get("authorDisplayName", "")
+
+            text_lower = text.lower()
+            if (
+                "abraço" in text_lower
+                or "abracos" in text_lower
+                or "abraco" in text_lower
+                or "base" in text_lower
+            ):
+                existing = list(
+                    db.collection("hug_requests")
+                    .where(filter=FieldFilter("youtube_comment_id", "==", comment_id))
+                    .limit(1)
+                    .stream()
+                )
+                if existing:
+                    continue
+
+                now = datetime.now(timezone.utc)
+                db.collection("hug_requests").add(
+                    {
+                        "base_name": text[:100],
+                        "city": "",
+                        "uf": "",
+                        "origin": "youtube",
+                        "status": "pending",
+                        "youtube_comment_id": comment_id,
+                        "comment_text": text,
+                        "author_display_name": author,
+                        "created_at": pub_at or now,
+                    }
+                )
+                imported_count += 1
+        return imported_count
+    except Exception as e:
+        logger.error(f"Error importing YouTube comments: {e}")
+        return 0
+
