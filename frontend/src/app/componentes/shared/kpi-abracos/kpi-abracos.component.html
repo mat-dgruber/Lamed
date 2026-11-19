@@ -1,0 +1,23 @@
+<!-- Atribuição: Moxen KPI Widget Port (Lamed Theme Adapt) -->
+@if (summary(); as s) {
+<section class="kpi-sec" aria-label="Impacto dos Abraços">
+  <div class="kpi-head">
+    <h2>Já somos uma rede</h2>
+    <a routerLink="/abracos" class="kpi-cta">Ver o mapa</a>
+  </div>
+  <div class="kpi-grid">
+    <article class="kpi-card">
+      <span class="kpi-label">Total Bases</span>
+      <span class="kpi-value">{{ s.total_bases }}</span>
+    </article>
+    <article class="kpi-card">
+      <span class="kpi-label">Total Abraços</span>
+      <span class="kpi-value">{{ s.total_hugs }}</span>
+    </article>
+    <article class="kpi-card">
+      <span class="kpi-label">Top Estado</span>
+      <span class="kpi-value">{{ topUf() }}</span>
+    </article>
+  </div>
+</section>
+}

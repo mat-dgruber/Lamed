@@ -6,13 +6,14 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { BundleService, Bundle } from '../../services/bundle.service';
 import { ArticleService, Article } from '../../services/article.service';
 import { GoogleDriveImagePipe } from '../../pipes/google-drive-image.pipe';
+import { KpiAbracosComponent } from '../shared/kpi-abracos/kpi-abracos.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, GoogleDriveImagePipe],
+  imports: [CommonModule, RouterLink, LucideAngularModule, GoogleDriveImagePipe, KpiAbracosComponent],
   templateUrl: './home.html',
   styleUrl: './home.scss'
 })

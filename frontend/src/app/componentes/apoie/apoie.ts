@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { DonationChartsComponent } from '../../componentes/donation-charts/donation-charts.component';
+import { KpiAbracosComponent } from '../shared/kpi-abracos/kpi-abracos.component';
 import { SeoService } from '../../core/services/seo.service';
 
 type CopyStatus = 'idle' | 'copied' | 'error';
@@ -10,7 +11,7 @@ type CopyStatus = 'idle' | 'copied' | 'error';
   selector: 'app-apoie',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DonationChartsComponent, LucideAngularModule],
+  imports: [DonationChartsComponent, LucideAngularModule, KpiAbracosComponent],
   templateUrl: './apoie.html',
   styleUrl: './apoie.scss'
 })
