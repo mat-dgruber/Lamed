@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from google.cloud import firestore
 from google.cloud.firestore import FieldFilter
@@ -30,11 +30,14 @@ class PatchBaseRequest(BaseModel):
     active: Optional[bool] = None
 
 @router.get("/requests")
-def list_requests(status_filter: str = "pending", admin: dict = Depends(get_admin)):
+def list_requests(
+    request_status: str = Query("pending", alias="status"),
+    admin: dict = Depends(get_admin),
+):
     try:
         docs = (
             db.collection(HUG_REQUESTS_COLLECTION)
-            .where(filter=FieldFilter("status", "==", status_filter))
+            .where(filter=FieldFilter("status", "==", request_status))
             .stream()
         )
         res = []
@@ -51,14 +54,21 @@ def list_requests(status_filter: str = "pending", admin: dict = Depends(get_admi
         )
 
 @firestore.transactional
-def _approve_transaction(transaction, req_ref, base_ref, admin_uid: str):
+def _approve_transaction(transaction, req_ref, bases_collection, admin_uid: str):
     req_snap = req_ref.get(transaction=transaction)
     if not req_snap.exists:
         return "not_found"
-    req_data = req_snap.to_dict()
-    if req_data.get("status") == "approved":
-        return "already_approved"
 
+    req_data = req_snap.to_dict()
+    if req_data.get("status") != "pending":
+        return "not_pending"
+
+    key = normalize_key(
+        req_data.get("base_name", ""),
+        req_data.get("city", ""),
+        req_data.get("uf", ""),
+    )
+    base_ref = bases_collection.document(key)
     now = datetime.now(timezone.utc)
     base_snap = base_ref.get(transaction=transaction)
     if base_snap.exists:
@@ -69,7 +79,7 @@ def _approve_transaction(transaction, req_ref, base_ref, admin_uid: str):
         })
     else:
         transaction.set(base_ref, {
-            "normalized_key": base_ref.id,
+            "normalized_key": key,
             "name": req_data.get("base_name"),
             "city": req_data.get("city"),
             "uf": req_data.get("uf"),
@@ -87,44 +97,55 @@ def _approve_transaction(transaction, req_ref, base_ref, admin_uid: str):
     })
     return "ok"
 
+@firestore.transactional
+def _reject_transaction(transaction, req_ref, admin_uid: str):
+    req_snap = req_ref.get(transaction=transaction)
+    if not req_snap.exists:
+        return "not_found"
+    if req_snap.to_dict().get("status") != "pending":
+        return "not_pending"
+
+    transaction.update(req_ref, {
+        "status": "rejected",
+        "resolved_at": datetime.now(timezone.utc),
+        "resolved_by": admin_uid,
+    })
+    return "ok"
+
+def _raise_transition_error(result: str) -> None:
+    if result == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Request not found",
+        )
+    if result == "not_pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Request is not pending",
+        )
+
 @router.post("/requests/{request_id}/approve")
 def approve_request(request_id: str, admin: dict = Depends(get_admin)):
     req_ref = db.collection(HUG_REQUESTS_COLLECTION).document(request_id)
-    req_snap = req_ref.get()
-    if not req_snap.exists:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Request not found"
-        )
-
-    req_data = req_snap.to_dict()
-    key = normalize_key(
-        req_data.get("base_name", ""),
-        req_data.get("city", ""),
-        req_data.get("uf", "")
-    )
-    base_ref = db.collection(TEEN_BASES_COLLECTION).document(key)
-
     transaction = db.transaction()
-    res = _approve_transaction(transaction, req_ref, base_ref, admin.get("uid", "admin"))
-    if res == "already_approved":
-        return {"message": "Request already approved"}
+    result = _approve_transaction(
+        transaction,
+        req_ref,
+        db.collection(TEEN_BASES_COLLECTION),
+        admin.get("uid", "admin"),
+    )
+    _raise_transition_error(result)
     return {"message": "Approved successfully"}
 
 @router.post("/requests/{request_id}/reject")
 def reject_request(request_id: str, admin: dict = Depends(get_admin)):
     req_ref = db.collection(HUG_REQUESTS_COLLECTION).document(request_id)
-    if not req_ref.get().exists:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Request not found"
-        )
-    now = datetime.now(timezone.utc)
-    req_ref.update({
-        "status": "rejected",
-        "resolved_at": now,
-        "resolved_by": admin.get("uid")
-    })
+    result = _reject_transaction(
+        db.transaction(),
+        req_ref,
+        admin.get("uid", "admin"),
+    )
+    _raise_transition_error(result)
     return {"message": "Rejected successfully"}
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -181,5 +202,12 @@ def update_base(normalized_key: str, body: PatchBaseRequest, admin: dict = Depen
 @router.post("/import-youtube")
 def import_youtube_comments(admin: dict = Depends(get_admin)):
     from services.youtube_sync import fetch_hug_comments_from_youtube
-    imported_count = fetch_hug_comments_from_youtube()
+    try:
+        imported_count = fetch_hug_comments_from_youtube()
+    except Exception as exc:
+        logger.exception("Erro ao importar comentários do YouTube")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="YouTube comment import failed",
+        ) from exc
     return {"imported": imported_count}

@@ -8,7 +8,11 @@ from datetime import datetime, timezone
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from models import Video, VideoBase
-from services.youtube_sync import sync_videos, fetch_latest_videos_from_youtube
+from services.youtube_sync import (
+    fetch_hug_comments_from_youtube,
+    fetch_latest_videos_from_youtube,
+    sync_videos,
+)
 
 
 class TestYouTubeSync(unittest.TestCase):
@@ -207,6 +211,102 @@ class TestYouTubeSync(unittest.TestCase):
 
         self.assertTrue(res[2]["is_short"])
         self.assertEqual(res[2]["duration"], 300)
+    @patch("services.youtube_sync.get_youtube_service")
+    @patch("services.youtube_sync.db")
+    def test_hug_comment_import_uses_real_comment_id_and_fields(
+        self, mock_db, mock_get_service
+    ):
+        mock_service = MagicMock()
+        mock_get_service.return_value = mock_service
+        mock_service.commentThreads.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "id": "thread-123",
+                    "snippet": {
+                        "videoId": "video-456",
+                        "topLevelComment": {
+                            "id": "comment-789",
+                            "snippet": {
+                                "textDisplay": "Um abraço para a Base Alpha",
+                                "publishedAt": "2026-11-18T10:00:00Z",
+                                "authorDisplayName": "Pessoa",
+                            },
+                        },
+                    },
+                }
+            ]
+        }
+        doc_ref = mock_db.collection.return_value.document.return_value
+
+        imported = fetch_hug_comments_from_youtube()
+
+        self.assertEqual(imported, 1)
+        mock_db.collection.return_value.document.assert_called_once_with("comment-789")
+        data = doc_ref.create.call_args.args[0]
+        self.assertEqual(data["youtube_comment_id"], "comment-789")
+        self.assertEqual(data["youtube_video_id"], "video-456")
+        self.assertEqual(data["author_name"], "Pessoa")
+        self.assertEqual(data["status"], "pending")
+        self.assertEqual(data["origin"], "youtube")
+
+    @patch("services.youtube_sync.get_youtube_service")
+    @patch("services.youtube_sync.db")
+    def test_hug_comment_import_skips_legacy_request(
+        self, mock_db, mock_get_service
+    ):
+        mock_service = MagicMock()
+        mock_get_service.return_value = mock_service
+        mock_service.commentThreads.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "snippet": {
+                        "topLevelComment": {
+                            "id": "comment-legacy",
+                            "snippet": {"textDisplay": "abraço"},
+                        }
+                    }
+                }
+            ]
+        }
+        requests = mock_db.collection.return_value
+        requests.where.return_value.limit.return_value.stream.return_value = [MagicMock()]
+
+        self.assertEqual(fetch_hug_comments_from_youtube(), 0)
+        requests.document.assert_not_called()
+
+    @patch("services.youtube_sync.get_youtube_service")
+    @patch("services.youtube_sync.db")
+    def test_hug_comment_import_deduplicates_concurrent_create(
+        self, mock_db, mock_get_service
+    ):
+        from google.api_core.exceptions import AlreadyExists
+
+        mock_service = MagicMock()
+        mock_get_service.return_value = mock_service
+        mock_service.commentThreads.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "snippet": {
+                        "topLevelComment": {
+                            "id": "comment-1",
+                            "snippet": {"textDisplay": "abraço"},
+                        }
+                    }
+                }
+            ]
+        }
+        mock_db.collection.return_value.document.return_value.create.side_effect = AlreadyExists(
+            "duplicate"
+        )
+
+        self.assertEqual(fetch_hug_comments_from_youtube(), 0)
+
+    @patch("services.youtube_sync.get_youtube_service")
+    def test_hug_comment_import_propagates_remote_failure(self, mock_get_service):
+        mock_get_service.side_effect = RuntimeError("youtube unavailable")
+
+        with self.assertRaisesRegex(RuntimeError, "youtube unavailable"):
+            fetch_hug_comments_from_youtube()
 
 
 if __name__ == "__main__":
