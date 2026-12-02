@@ -149,8 +149,9 @@ flowchart TD
 | **13** | **Código**      | **Execução TDD**                                                                                                                                    | _"Implemente os módulos"_                       | Código fonte coberto por testes unitários/integrados         |
 | **14** | **Código**      | [`code-documentar`](../../skills/software-engineering/code-documentar/SKILL.md)                                                                     | _"Documente as classes e métodos críticos"_     | Docstrings idiomáticas e type annotations sem ruído          |
 | **15** | **Segurança**   | [`security-audit`](../../skills/governance-security/security-audit/SKILL.md)                                                                        | _"Audite a segurança antes de subir"_           | Relatório SAST, OWASP Top 10 e mitigação de vulnerabilidades |
-| **16** | **SEO/AEO**     | [`seo-aeo-geo`](../../skills/seo-marketing/seo-aeo-geo/SKILL.md)                                                                                    | _Se for aplicação web/pública_                  | Schema.org, metadados semânticos e otimização para IA        |
-| **17** | **Release**     | [`commit-e-documentar`](../../skills/software-engineering/commit-e-documentar/SKILL.md)                                                             | _"Finalize e comite a entrega"_                 | Commits atômicos (Conventional Commits) e Changelog          |
+| **16** | **Revisão**     | [`review`](../../skills/software-engineering/review/SKILL.md)                                                                                        | _"Faça um /review no código ou na PR"_          | Auditoria técnica 360° nos 8 eixos com blast radius Graphify |
+| **17** | **SEO/AEO**     | [`seo-aeo-geo`](../../skills/seo-marketing/seo-aeo-geo/SKILL.md)                                                                                    | _Se for aplicação web/pública_                  | Schema.org, metadados semânticos e otimização para IA        |
+| **18** | **Release**     | [`commit-e-documentar`](../../skills/software-engineering/commit-e-documentar/SKILL.md)                                                             | _"Finalize e comite a entrega"_                 | Commits atômicos (Conventional Commits) e Changelog          |
 
 ---
 
@@ -272,7 +273,13 @@ flowchart TD
 - **Ação do agente:** Executa auditoria estática SAST: varre o código contra o OWASP Top 10 (SQL injection, XSS, CSRF, IDOR, SSRF), verifica sanitização de inputs, validação de tokens JWT, exposição de segredos e conformidade com LGPD/GDPR.
 - **Critério de Saída:** Zero vulnerabilidades críticas ou altas no relatório de auditoria.
 
-##### 15. `seo-aeo-geo` _(Condicional para Frontends Públicos)_
+##### 15. `review` _(ou `/review max`)_
+
+- **Quando usar:** Auditoria técnica formal antes de abrir PR, em branches de trabalho ou diffs pendentes.
+- **Ação do agente:** Avalia o código sob os 8 eixos normativos corporativos (corretude, segurança, banco/RCSI, DevOps, resiliência, mobile/desktop, A11y WCAG 2.2/APCA e testes AAA), computando o blast radius estrutural via Graphify e emitindo o parecer no padrão CLI Dashboard de terminal.
+- **Critério de Saída:** Veredito `APROVADO` ou `APROVADO COM RESSALVAS`, com todos os apontamentos `BUG`, `SEC` e `RISK` resolvidos.
+
+##### 16. `seo-aeo-geo` _(Condicional para Frontends Públicos)_
 
 - **Quando usar:** Para websites, landing pages, e-commerces ou plataformas indexáveis.
 - **Ação do agente:** Audita e implementa marcações estruturadas JSON-LD (Schema.org), metadados OpenGraph/Twitter Cards, Core Web Vitals (LCP, INP, CLS) e otimização para motores de resposta com IA (AEO/GEO: Perplexity, ChatGPT Search, Gemini).
@@ -284,7 +291,7 @@ flowchart TD
 
 > **Objetivo:** Encerrar a sessão de trabalho de forma determinística, versionada e auditável.
 
-##### 16. `commit-e-documentar`
+##### 17. `commit-e-documentar`
 
 - **Quando usar:** No encerramento da demanda.
 - **Ação do agente:** Audita o workspace, separa alterações em micro-commits lógicos e atômicos seguindo **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`), atualiza os arquivos `CHANGELOG.md` e `README.md` e prepara o branch para Pull Request.

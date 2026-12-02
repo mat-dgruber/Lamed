@@ -1,8 +1,8 @@
 ---
 title: Guia Completo do Fluxo de Desenvolvimento, Commit, Documentação e Sincronização de Memórias
 description: Manual autossuficiente do ciclo determinístico de desenvolvimento, micro-commits, governança de ADRs, navegação por Graphify e sincronização de memória persistente entre Claude Code e Gemini CLI para projetos modernos.
-version: 1.6.2
-date: 2026-10-14
+version: 1.7.0
+date: 2026-10-27
 ---
 
 <!--
@@ -68,6 +68,10 @@ Data       | Autor          | Descrição da Alteração
 2026-10-14 | Eduardo Batista| v1.6.2 — HARNESS-08 silencia o stderr do `when` (settings ausente
            |                | é o estado "a instalar"); --migrate exige o GEMINI.md inteiro quando
            |                | ele não está versionado e idêntico a HEAD. Bloco na versão 7.
+2026-10-21 | Eduardo Batista| v1.6.3 — HARNESS-06 reprova o CLAUDE.md stub com seção que só
+           |                | repete o AGENTS.md, e o --migrate a remove (seções com linha
+           |                | exclusiva do Claude ficam inteiras). Bloco segue na versão 7.
+2026-10-27 | Matheus Diniz  | v1.7.0 — Incorpora git_branch_ci_radar.py e convergência reversa-sync.
 ================================================================================
 -->
 
@@ -313,6 +317,9 @@ projeto-raiz/                            # Repositório Raiz (Governança, Códi
 >
 > 💡 **Regra de Ouro para Skills (Single Source of Truth)**:  
 > Todas as skills são **compulsoriamente criadas em `.agents/skills/<nome-da-skill>/`** e consumidas pelos harnesses específicos (`.claude/skills/` e `.gemini/skills/`) através de links simbólicos (`ln -s ../../.agents/skills/<nome-da-skill> .claude/skills/<nome-da-skill>`). Nunca duplique arquivos de skills entre pastas.
+>
+> 🧹 **Regra de Ouro para Monorepos, Orçamento de `AGENTS.md` e Retenção de Sessões**:
+> Em monorepos com `AGENTS.md` canônico na raiz, subprojetos (`apps/*`, `packages/*`, `services/*`) mantêm **apenas deltas locais** específicos do subpacote, sem replicar o template global nem subseções off-stack (valide com `merge_agent_md.py --audit AGENTS.md` e pode excessos com `--prune-off-stack AGENTS.md`; subgrafos aninhados devem ser listados no `.graphifyignore` da raiz). Os snapshots automáticos em `docs/ai/sessions/` retêm automaticamente apenas os `30` arquivos mais recentes via `hooks/session_retention.py`.
 
 ---
 
@@ -367,6 +374,27 @@ Antes de gerar o commit, execute o checklist triplo:
 - Utilize `python3 skills/software-engineering/commit-e-documentar/scripts/git_branch_ci_radar.py --markdown` para inspecionar divergências (`ahead`/`behind`) de todas as branches locais/worktrees em relação ao upstream e à branch base (`origin/main`).
 - Se o projeto não possuir esteira de CI/CD (`has_ci: false`), ofereça ou execute `--scaffold-ci` para provisionar `.github/workflows/ci.yml` adaptado às stacks detectadas.
 - Após confirmação do push remoto, monitore ativamente a execução da esteira (`gh run watch --exit-status` / `gh pr checks --watch`) e reporte o status consolidado ao usuário.
+
+##### 1.2 Isolamento de Tarefas e Engenharia de Branches com Git Worktrees (`worktree_manager.py`)
+
+A engenharia de ponta repudia trocas cegas de branch (`git checkout` / `git switch`) no meio de tarefas concorrentes, o que interrompe compilações, invalida caches de IDE e pode corromper dados temporários. O repositório impõe um protocolo profissional de **Worktrees & Trunk-Based Development**:
+
+1. **Pesquisa e Fundamentação Prévia de Melhores Práticas:**
+   - Agentes autônomos e desenvolvedores DEVEM pesquisar e aplicar as melhores práticas contemporâneas de branching (Trunk-Based Development com branches de vida curta $\le 2$ dias, branches protegidas contra force-push e commits determinísticos).
+2. **Zero Poluição da Branch Ativa:**
+   - Para refatorações estruturais, migrações de esquemas de banco de dados, auditorias destrutivas ou execução de suítes de testes pesadas por subagentes especializados, **NUNCA** execute mutações diretamente na working tree principal do desenvolvedor.
+3. **Criação de Worktree Isolada:**
+   - Utilize o utilitário determinístico do repositório:
+     ```bash
+     python3 scripts/worktree_manager.py create <nome-da-tarefa>
+     ```
+   - O script provisiona uma árvore de trabalho independente em `.worktrees/<nome-da-tarefa>` compartilhando o mesmo repositório `.git` local, permitindo compilações, execuções de testes e edições simultâneas sem qualquer risco de conflito com o branch em desenvolvimento.
+4. **Descarte e Limpeza Atômica:**
+   - Concluída a validação ou rejeitada a abordagem, remova a worktree e seus arquivos transitórios:
+     ```bash
+     python3 scripts/worktree_manager.py remove <nome-da-tarefa>
+     ```
+   - Isso mantém o repositório 100% limpo, sem resíduos de branches órfãs ou arquivos travados.
 
 ##### 2. Avaliação Compulsória dos 6 Gatilhos de ADR (Architecture Decision Records)
 

@@ -23,7 +23,7 @@ No frontend, a checagem estática de tipos (`tsc --noEmit`), o lint de templates
 
 Avisos globais:
 - `TESTB-04`: Cobertura backend medida em 67,37%. Conforme a diretriz normativa de `testing-backend`, o piso foi travado em 67% (catraca) sem mascaramento artificial.
-- `ARCH-04`: Débito arquitetural do contrato de dependências frontend devidamente formalizado no ADR canônico `docs/adrs/0003-debito-contrato-camadas-js.md`.
+- `ARCH-04`: Débito arquitetural do contrato de dependências frontend devidamente formalizado no ADR canônico `docs/adrs/0004-debito-contrato-camadas-js.md`.
 - `ZT-05`: Lockfiles criptograficamente íntegros validados na raiz e nos subprojetos.
 
 ## 2. Verificações executadas

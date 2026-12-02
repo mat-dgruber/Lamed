@@ -3,7 +3,18 @@
 # verify-semver.sh
 # Garante de forma automatizada que a versão SemVer seja atualizada antes de realizar merges ou pushes na branch main / develop
 
-COMMAND=$(jq -r '.tool_input.command // empty' 2>/dev/null)
+INPUT_DATA=""
+if [ ! -t 0 ]; then
+    INPUT_DATA=$(cat 2>/dev/null)
+fi
+
+COMMAND=""
+if command -v jq >/dev/null 2>&1; then
+    COMMAND=$(echo "$INPUT_DATA" | jq -r '.tool_input.command // empty' 2>/dev/null)
+fi
+if [ -z "$COMMAND" ] && [ -n "$INPUT_DATA" ]; then
+    COMMAND=$(echo "$INPUT_DATA" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' 2>/dev/null | head -n 1 | cut -d'"' -f4)
+fi
 
 if [ -z "$COMMAND" ]; then
     exit 0
@@ -69,32 +80,56 @@ if [ "$IS_PUSH_PROTECTED" = true ] || [ "$IS_MERGE_INTO_PROTECTED" = true ]; the
         exit 0
     fi
 
-    VERSION_LOCAL=""
-    VERSION_BASE=""
+    # Coleta manifestos candidatos (raiz e subpastas comuns / monorepos)
+    MANIFEST_CANDIDATES=("pyproject.toml" "package.json" "VERSION" "Cargo.toml" "backend/pyproject.toml" "frontend/package.json" "api/pyproject.toml" "web/package.json" "app/pyproject.toml")
 
-    # 1. Python (pyproject.toml)
-    if [ -f "$ROOT_DIR/pyproject.toml" ]; then
-        # Lê a versão da branch que está sendo promovida/mergeada
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+    # Inclui manifestos rastreados pelo git em subdiretórios
+    for extra_manifest in $(git ls-files "*pyproject.toml" "*package.json" "*Cargo.toml" 2>/dev/null | grep -vE "^(\.venv|venv|node_modules|vendor)/" | head -n 10); do
+        [ -n "$extra_manifest" ] && MANIFEST_CANDIDATES+=("$extra_manifest")
+    done
 
-        VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-    # 2. Node / Angular (package.json)
-    elif [ -f "$ROOT_DIR/package.json" ]; then
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-        [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/package.json" 2>/dev/null)
+    for REL_MANIFEST in "${MANIFEST_CANDIDATES[@]}"; do
+        [ ! -f "$ROOT_DIR/$REL_MANIFEST" ] && continue
 
-        VERSION_BASE=$(git show "${BASE_REF}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-    fi
+        VERSION_LOCAL=""
+        VERSION_BASE=""
 
-    if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
-        MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em pyproject.toml ou package.json."
-        echo "{\"continue\": false, \"stopReason\": \"$MSG\"}"
-        exit 0
-    fi
+        case "$REL_MANIFEST" in
+            *pyproject.toml|*Cargo.toml)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                ;;
+            *package.json)
+                if command -v jq >/dev/null 2>&1; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                    [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                fi
+                if [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ]; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                    [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E '"version"' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f4)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                fi
+                ;;
+            *VERSION)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(head -n 1 "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | tr -d '[:space:]')
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                ;;
+        esac
+
+        if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
+            MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) em ${REL_MANIFEST} na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em ${REL_MANIFEST}."
+            printf '{"continue": false, "stopReason": "%s"}\n' "$MSG"
+            exit 0
+        fi
+    done
 fi
 
 exit 0

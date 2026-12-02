@@ -1,9 +1,8 @@
-<div
-  class="modal is-open"
-  [class.is-closing]="isClosing()"
-  role="dialog"
-  aria-modal="true"
+<dialog
+  #dialog
+  class="modal"
   [attr.aria-label]="'Biografia de ' + member.name"
+  (close)="onDialogClose()"
 >
   <div class="modal-content">
     <button
@@ -11,6 +10,7 @@
       class="close-button"
       (click)="close()"
       aria-label="Fechar modal"
+      #closeButton
     >
       <lucide-icon [img]="icons.X" size="32"></lucide-icon>
     </button>
@@ -45,11 +45,4 @@
       }
     }
   </div>
-
-  <button
-    type="button"
-    class="modal-overlay"
-    aria-label="Fechar modal"
-    (click)="close()"
-  ></button>
-</div>
+</dialog>

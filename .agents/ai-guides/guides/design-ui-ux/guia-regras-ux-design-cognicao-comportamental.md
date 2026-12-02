@@ -1,8 +1,8 @@
 ---
 title: Guia Oficial de Regras de UX Design, Psicologia Cognitiva e Arquitetura Comportamental
 description: Manual técnico e framework normativo de UX Design ancorado em Ciência Comportamental, Teoria do Processo Dual, modelos de Fogg e CREATE, arquitetura de hábitos, prevenção de dark patterns e métricas de usabilidade para produtos digitais de alta complexidade.
-version: 1.1.0
-date: 2026-09-18
+version: 1.2.0
+date: 2026-11-12
 author: Matheus Diniz (Engenharia de Software & Design Systems)
 ---
 <!-- markdownlint-disable MD025 MD049 MD060 MD031 -->
@@ -18,6 +18,7 @@ Data       | Autor          | Descrição da Alteração
            |                | heurísticas de Nielsen, Leis de UX, métricas
            |                | atitudinais/comportamentais e filtro anti-dark patterns.
 2026-10-14 | Eduardo Batista| AGENTS.md como instrução única: referência UX-02 passa a ser verificada no AGENTS.md. Bloco na versão 2.
+2026-11-12 | Matheus Diniz  | Atualização das heurísticas de Nielsen (#5/#9), §8.4 e §11 (item 9): campos obrigatórios com `*`, máscaras + validadores (CPF/celular/e-mail/CEP), destaque em vermelho + shake + Toast em portal global e scroll-to-field.
 =================================================================================
 -->
 
@@ -35,7 +36,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: ux-cognicao-comportamental
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: UX-01
@@ -43,8 +44,15 @@ heuristics:
     when: "! test -f .agents/rules/ux-cognicao-comportamental.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/ux-cognicao-comportamental.md" .agents/rules/ux-cognicao-comportamental.md
-    verify: "grep -q 'Funil CREATE' .agents/rules/ux-cognicao-comportamental.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/ux-cognicao-comportamental.md" > .agents/rules/ux-cognicao-comportamental.md
+    update: |
+      if test -f .agents/rules/ux-cognicao-comportamental.md && grep -q '<!-- Fonte canônica:' .agents/rules/ux-cognicao-comportamental.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/ux-cognicao-comportamental.md || ! grep -q '^paths:' .agents/rules/ux-cognicao-comportamental.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/ux-cognicao-comportamental.md" > .agents/rules/ux-cognicao-comportamental.md
+      fi
+      if test -f .claude/rules/ux-cognicao-comportamental.md && grep -q '<!-- Fonte canônica:' .claude/rules/ux-cognicao-comportamental.md && ! grep -q '^paths:' .claude/rules/ux-cognicao-comportamental.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/ux-cognicao-comportamental.md" .claude/rules/ux-cognicao-comportamental.md
+      fi
+    verify: "grep -q 'Funil CREATE' .agents/rules/ux-cognicao-comportamental.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/ux-cognicao-comportamental.md"
 
   - id: UX-02
     title: AGENTS.md referencia o guia
@@ -584,11 +592,11 @@ As 10 Heurísticas de Jakob Nielsen (NN/g) representam o benchmark universal par
 | **2** | **Correspondência Sistema/Mundo Real** | Utilize a linguagem, termos e metáforas do universo de domínio do usuário final, evitando jargões internos de banco de dados ou backend. | Exibir mensagens cruas como `NullPointerException at line 402` ou `ORA-01403: no data found` para o usuário leigo. |
 | **3** | **Controle e Liberdade do Usuário** | Forneça saídas de emergência claras: suporte incondicional a `Desfazer (Undo)`, `Cancelar` seguro e tecla `Escape` em modais e gavetas laterais. | Modais sem botão visível de fechar, com clique fora desabilitado e sem atalho de teclado `Esc`. |
 | **4** | **Consistência e Padrões** | Mantenha consistência interna (mesmo design token, mesmo comportamento) e externa (convenções globais da plataforma e do SO). | Botão primário verde em uma tela e vermelho em outra; links com comportamento de botão de formulário. |
-| **5** | **Prevenção de Erros** | Elimine condições propensas a erro antes que ocorram: desabilite opções inválidas, use máscaras de digitação restritivas e exiba confirmações prévias para ações irreversíveis. | Permitir que o usuário digite letras em campos numéricos de cartão para só acusar o erro após submeter o formulário. |
+| **5** | **Prevenção de Erros** | Elimine condições propensas a erro antes que ocorram: sinalize campos obrigatórios com `*` visível no rótulo (`required` + `aria-required="true"`), aplique máscaras de entrada e validadores semânticos contínuos (CPF/CNPJ módulo 11, celular/DDD, e-mail, CEP) que higienizam colagem sem bloquear digitação, e exiba confirmações prévias para ações irreversíveis. | Permitir que o usuário digite letras em campos numéricos ou descobrir somente após o envio que o CPF/celular estava inválido ou que um campo sem indicação era obrigatório. |
 | **6** | **Reconhecimento em vez de Memorização** | Torne elementos, ações e opções visíveis. O usuário não deve ter que memorizar informações de uma tela para utilizá-las na tela seguinte. | Formulários de múltiplos passos onde o usuário precisa redigitar dados informados na etapa anterior. |
 | **7** | **Flexibilidade e Eficiência de Uso** | Forneça aceleradores para usuários especialistas (atalhos de teclado como `Cmd+K`, macros, filtros avançados) sem poluir o fluxo do novato. | Forçar desenvolvedores seniores a navegar por 6 menus de mouse para executar uma ação diária sem suporte a atalho. |
 | **8** | **Estética e Design Minimalista** | Cada unidade extra de informação visual em uma interface compete com as informações relevantes e diminui sua visibilidade relativa (relação sinal/ruído). | Dashboards abarrotados com 40 gráficos e cards decorativos onde os 3 KPIs críticos não se destacam. |
-| **9** | **Ajuda para Reconhecer, Diagnosticar e Recuperar-se de Erros** | Mensagens de erro devem ser expressas em linguagem clara (sem códigos obscuros), apontar precisamente onde está o problema e sugerir a ação construtiva de correção. | Toast vermelho genérico: *"Erro inesperado. Tente novamente mais tarde"* sem indicar qual campo falhou nem como corrigir. |
+| **9** | **Ajuda para Reconhecer, Diagnosticar e Recuperar-se de Erros** | Ao tentar enviar com campos obrigatórios vazios ou inválidos: destaque o campo em vermelho (`--status-danger` + `aria-invalid="true"` + ícone/mensagem inline), aplique *shake* horizontal curto (GPU-only e subordinado a `prefers-reduced-motion`), dispare **Toast específico nomeando o(s) campo(s) faltante(s)** e **role/foque automaticamente até o primeiro campo pendente**. | Toast vermelho genérico: *"Erro inesperado. Preencha os campos"* sem indicar qual campo falhou, sem destaque visual ou deixando o erro oculto fora da área visível (*scroll*). |
 | **10** | **Ajuda e Documentação Contextual** | A documentação deve ser fácil de pesquisar, focada na tarefa imediata do usuário e apresentada no ponto exato de necessidade (*tooltips*, links *in-situ*). | Exigir que o usuário saia da aplicação para ler um PDF externo de 120 páginas para entender um único campo de formulário. |
 
 ---
@@ -644,24 +652,94 @@ As 10 Heurísticas de Jakob Nielsen (NN/g) representam o benchmark universal par
 #### 8.4. Ability & Execution: Fricção Zero, Affordances e Fechamento Inequívoco
 
 ```html
+<!-- Portal global montado permanentemente para Toasts assertivos (z-index: var(--z-toast)) -->
+<div id="portal-root">
+  <div id="form-toast" class="toast toast--danger" role="alert" aria-live="assertive" aria-atomic="true"></div>
+</div>
+
 <!-- Exemplo de Formulário com Habilidade Máxima (Ability + Execution) -->
 <form class="clean-payment-flow" novalidate>
-  <!-- Autocompletar e Input Masking Nativos -->
+  <p class="field-legend"><span class="field-required" aria-hidden="true">*</span> Campos obrigatórios</p>
+
+  <!-- Campos estruturados com asterisco (*) explícito, máscara e validador semântico -->
   <div class="field-group">
-    <label for="cep">CEP</label>
-    <input 
-      type="text" 
-      id="cep" 
-      name="postal-code" 
-      autocomplete="postal-code" 
-      inputmode="numeric" 
-      placeholder="00000-000"
-      required 
+    <label for="cpf">CPF <span class="field-required" aria-hidden="true">*</span></label>
+    <input
+      type="text"
+      id="cpf"
+      name="cpf"
+      class="field-control"
+      inputmode="numeric"
+      maxlength="14"
+      data-mask="cpf"
+      data-validate="cpf"
+      placeholder="000.000.000-00"
+      aria-describedby="cpf-error"
+      aria-required="true"
+      required
     />
-    <!-- Endereço autopreenchido via API assim que o 8º dígito é digitado -->
-    <p id="address-feedback" class="auto-resolved-hint" aria-live="polite">
-      Av. Paulista, Bela Vista — São Paulo, SP
-    </p>
+    <p id="cpf-error" class="field-error" hidden></p>
+  </div>
+
+  <div class="field-group">
+    <label for="celular">Celular <span class="field-required" aria-hidden="true">*</span></label>
+    <input
+      type="tel"
+      id="celular"
+      name="phone"
+      class="field-control"
+      autocomplete="tel-national"
+      inputmode="tel"
+      maxlength="15"
+      data-mask="phone-br"
+      data-validate="phone-br"
+      placeholder="(00) 00000-0000"
+      aria-describedby="celular-error"
+      aria-required="true"
+      required
+    />
+    <p id="celular-error" class="field-error" hidden></p>
+  </div>
+
+  <div class="field-group">
+    <label for="email">E-mail <span class="field-required" aria-hidden="true">*</span></label>
+    <input
+      type="email"
+      id="email"
+      name="email"
+      class="field-control"
+      autocomplete="email"
+      inputmode="email"
+      data-validate="email"
+      placeholder="nome@empresa.com.br"
+      aria-describedby="email-error"
+      aria-required="true"
+      required
+    />
+    <p id="email-error" class="field-error" hidden></p>
+  </div>
+
+  <!-- Autocompletar e Input Masking Nativos para CEP -->
+  <div class="field-group">
+    <label for="cep">CEP <span class="field-required" aria-hidden="true">*</span></label>
+    <input
+      type="text"
+      id="cep"
+      name="postal-code"
+      class="field-control"
+      autocomplete="postal-code"
+      inputmode="numeric"
+      maxlength="9"
+      data-mask="cep"
+      data-validate="cep"
+      placeholder="00000-000"
+      aria-describedby="cep-error address-feedback"
+      aria-required="true"
+      required
+    />
+    <p id="cep-error" class="field-error" hidden></p>
+    <!-- Preenchido via API após o 8º dígito válido -->
+    <p id="address-feedback" class="auto-resolved-hint" aria-live="polite" hidden></p>
   </div>
 
   <!-- Botão Primário com Ação Específica e Feedback de Carga -->
@@ -672,12 +750,13 @@ As 10 Heurísticas de Jakob Nielsen (NN/g) representam o benchmark universal par
 </form>
 ```
 
-##### Os 4 Mandamentos da Execução de Formulários
+##### Os 5 Mandamentos da Execução de Formulários
 
 1. **Diga exatamente a ação e o custo no CTA:** Substitua `[Enviar]` por `[Pagar R$ 149,00 e Concluir Pedido]`.
-2. **Elimine a Redigitação de Dados Conhecidos:** Se o CEP foi digitado, resolva automaticamente Logradouro, Bairro, Cidade e Estado via consulta em background.
-3. **Affordance Visual Clara:** O botão primário deve ser o elemento com maior peso cromático e luminosidade da tela; botões secundários devem usar contorno (*outlined*) ou formato fantasma (*ghost*).
-4. **Fechamento Inequívoco (Clear Completion):** Desabilite imediatamente o botão no clique para evitar duplo envio e redirecione para uma tela de sucesso com resumo completo, número de protocolo e confirmação por e-mail/push.
+2. **Sinalize Obrigatórios (`*`) e Aplique Máscaras + Validadores Semânticos:** Todo campo obrigatório deve exibir `*` explícito no `<label>` (`required` + `aria-required="true"` + legenda clara no topo); campos estruturados como **CPF, CNPJ, celular/telefone, e-mail e CEP** exigem máscara de formatação resiliente à colagem (`000.000.000-00`, `(00) 00000-0000`, `00000-000`) associada a validador algorítmico/semântico no `blur` (ver referência completa em [`guia-universal-design-ui-ux-acessibilidade.md`](guia-universal-design-ui-ux-acessibilidade.md#104-máscaras-validadores-semânticos-campos-obrigatórios--protocolo-de-erro-no-envio-shake-toast-e-scroll-to-field)).
+3. **Feedback Triplo e Navegação Guiada no Envio Inválido:** Ao tentar submeter com campos obrigatórios vazios ou inválidos, (a) marque cada input inválido em vermelho (`--status-danger` + `aria-invalid="true"` + ícone/mensagem inline), (b) dispare animação curta de *shake* horizontal (GPU-only, subordinada a `prefers-reduced-motion`), (c) exiba **Toast especificando o(s) campo(s) faltante(s) ou inválido(s)** (ex.: *"Preencha o campo obrigatório: Celular"*), e (d) **role e foque automaticamente até o primeiro campo pendente** (`scrollIntoView` centralizado + `.focus({ preventScroll: true })` com `scroll-margin-top` para headers fixos).
+4. **Elimine a Redigitação de Dados Conhecidos:** Se o CEP foi digitado, resolva automaticamente Logradouro, Bairro, Cidade e Estado via consulta em background.
+5. **Affordance Visual Clara & Fechamento Inequívoco:** O botão primário deve ter o maior peso cromático e luminosidade da tela (secundários *outlined* ou *ghost*); ao enviar com dados válidos, desabilite imediatamente o botão para evitar duplo envio e exiba confirmação completa com protocolo.
 
 ---
 
@@ -803,7 +882,7 @@ Antes de promover qualquer tela ou fluxo para homologação e produção, o Tech
 - [ ] **6. Inexistência de Dark Patterns:** Ausência total de Roach Motel, Confirmshaming, Sneak into Basket, contadores falsos de escassez ou armadilhas de cancelamento.
 - [ ] **7. Paridade de Cancelamento:** Cancelar ou reverter a assinatura exige o mesmo número de etapas do que a adesão inicial.
 - [ ] **8. Affordance e Contraste dos CTAs:** A ação primária domina visualmente a hierarquia da tela; seu texto declara explicitamente o verbo de ação e o objeto.
-- [ ] **9. Tratamento Tolerante de Entrada:** Validação de formulário em tempo real (*inline feedback*) sem exigir recarregamento da página; formatos flexíveis para telefones e documentos.
+- [ ] **9. Tratamento Tolerante de Entrada & Recuperação Guiada no Envio:** Campos estruturados (CPF/CNPJ, celular/telefone, e-mail, CEP) possuem máscara + validador semântico sem bloquear colagem; campos obrigatórios exibem `*` explícito; envio inválido marca o input em vermelho com *shake* (`prefers-reduced-motion`), dispara Toast nomeando o campo faltante/inválido e rola/foca automaticamente até ele.
 - [ ] **10. Fechamento Inequívoco de Tarefas:** Feedback imediato de sucesso ($\le 200\text{ms}$) com resumo do que foi efetuado, prevenindo duplo clique acidental.
 - [ ] **11. Transparência de Custos:** Valores totais, taxas e políticas de cobrança são comunicados antes do clique decisivo, sem surpresas ocultas.
 - [ ] **12. Instrumentação e Telemetria:** O fluxo possui rastreamento de eventos de conversão, erros de validação e funil analítico para cálculo de TSR e TTR em produção.

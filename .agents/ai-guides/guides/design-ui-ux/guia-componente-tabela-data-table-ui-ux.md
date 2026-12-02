@@ -47,7 +47,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: data-table-ui-ux
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: TABLE-01
@@ -55,8 +55,15 @@ heuristics:
     when: "! test -f .agents/rules/data-table-ui-ux.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/data-table-ui-ux.md" .agents/rules/data-table-ui-ux.md
-    verify: "grep -q 'Alinhamento de Números' .agents/rules/data-table-ui-ux.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/data-table-ui-ux.md" > .agents/rules/data-table-ui-ux.md
+    update: |
+      if test -f .agents/rules/data-table-ui-ux.md && grep -q '<!-- Fonte canônica:' .agents/rules/data-table-ui-ux.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/data-table-ui-ux.md || ! grep -q '^paths:' .agents/rules/data-table-ui-ux.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/data-table-ui-ux.md" > .agents/rules/data-table-ui-ux.md
+      fi
+      if test -f .claude/rules/data-table-ui-ux.md && grep -q '<!-- Fonte canônica:' .claude/rules/data-table-ui-ux.md && ! grep -q '^paths:' .claude/rules/data-table-ui-ux.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/data-table-ui-ux.md" .claude/rules/data-table-ui-ux.md
+      fi
+    verify: "grep -q 'Alinhamento de Números' .agents/rules/data-table-ui-ux.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/data-table-ui-ux.md"
 
   - id: TABLE-02
     title: Numerais tabulares (tabular-nums/tnum) disponíveis onde há tabelas (§3)
@@ -503,8 +510,15 @@ Uma tabela de dados profissional deve cumprir rigorosamente as diretrizes **WCAG
 
 #### `role="table"` vs. `role="grid"`: Qual Escolher?
 
-- **Use `role="table"`:** Quando o propósito da tabela for primariamente a **leitura sequencial de dados**, navegação com leitor de tela linha a linha e navegação nativa do navegador com `Tab`. Recomendado para 90% dos casos de dashboards.
-- **Use `role="grid"`:** Quando a tabela for interativa estilo planilha editável (células que viram inputs inline com dois cliques), exigindo navegação bidirecional rápida via **setas do teclado** (ArrowUp, ArrowDown, ArrowLeft, ArrowRight) entre as células.
+- **Use `role="table"`:** Quando o propósito da tabela for primariamente a **leitura sequencial de dados**, navegação com leitor de tela linha a linha e navegação nativa do navegador com `Tab`. Recomendado para 90% dos casos de dashboards analíticos simples.
+- **Use `role="grid"` & Roving Tabindex:** Quando a tabela for interativa estilo planilha editável (células que contêm múltiplos botões, inputs inline ou links), exigindo navegação bidirecional rápida via **setas do teclado** entre as células:
+  - **Padrão Roving Tabindex:** Apenas a célula atualmente ativa recebe `tabindex="0"`; todas as demais recebem `tabindex="-1"`. Isso impede que o usuário de teclado tenha que pressionar `Tab` centenas de vezes para atravessar a tabela: um único `Tab` entra no grid, as setas navegam internamente e o próximo `Tab` sai do grid para o elemento seguinte da página.
+  - **Mapeamento de Teclas Canônicas:**
+    - `ArrowRight` / `ArrowLeft`: Move o foco para a célula adjacente na mesma linha.
+    - `ArrowDown` / `ArrowUp`: Move o foco para a mesma coluna na linha inferior/superior.
+    - `Home` / `End`: Salta para a primeira / última célula da linha ativa.
+    - `Ctrl + Home` / `Ctrl + End`: Salta para a primeiríssima célula do cabeçalho / última célula de dados do grid.
+    - `Enter` / `F2`: Ativa o modo de edição inline da célula; `Escape`: Cancela a edição e devolve o foco ao container da célula.
 
 ---
 
@@ -743,11 +757,12 @@ Com uma única Container Query, o componente de tabela comporta-se de forma 100%
 
 Uma tabela com 100 linhas e 15 colunas gera **1.500 elementos `<td>`**, cada um com seus event listeners, tooltips e wrappers. Em listas de 2.000 itens, o navegador engasga, o scroll perde taxa de quadros e o consumo de memória explode.
 
-#### Diretrizes de Performance
+#### Diretrizes de Performance & Arquitetura Headless com TanStack
 
 - **Até 50 itens por página:** Paginação tradicional do lado do servidor ou cliente. DOM extremamente leve e ágil.
-- **Mais de 100 itens contínuos:** É obrigatório o uso de **Virtualização de Lista / Windowing** (ex: `@tanstack/react-virtual`, `cdk-virtual-scroll` no Angular ou `virtual-list`).
-- **Princípio da Virtualização:** Renderiza no DOM apenas as linhas atualmente visíveis na janela de visualização do usuário mais um buffer de segurança de 3 a 5 linhas acima e abaixo (ex: 20 linhas no DOM no total, mesmo para uma lista de 50.000 registros).
+- **Mais de 100 itens contínuos ou Scroll Infinito:** É obrigatório o uso de **Virtualização de Lista / Windowing** (ex.: **`@tanstack/react-virtual`** no React ou `@tanstack/vue-virtual` no Vue, em conjunto com **`@tanstack/react-table` v8**).
+- **Separação Headless de Responsabilidades:** O `TanStack Table v8` gerencia o modelo de dados puro (ordenação, filtros, seleção e agrupamento de colunas) sem acoplamento a HTML ou estilos; o `TanStack Virtual` calcula o subconjunto de linhas visíveis no viewport via `virtualizer.getVirtualItems()`.
+- **Princípio da Virtualização (Windowing):** O DOM mantém renderizadas unicamente as linhas visíveis na tela somadas a um pequeno buffer (*overscan* de 3 a 5 linhas). Espaçadores virtuais superior e inferior (`paddingTop` e `paddingBottom` ou `transform: translateY(...)`) simulam a altura real total da lista, permitindo rolar com suavidade inabalável a 60 FPS por dezenas de milhares de registros sem vazamento de memória nem engasgos no thread principal.
 
 ---
 

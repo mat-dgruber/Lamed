@@ -3,9 +3,9 @@
  * Replay Theater - Visualizador de Diffs e Auditoria no Terminal
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { resolve, relative, isAbsolute, dirname, basename, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 
@@ -20,6 +20,23 @@ const c = {
   gray: '\x1b[90m',
   bgMagenta: '\x1b[45m\x1b[37m',
 };
+
+function safeRealpath(targetPath) {
+  let curr = resolve(targetPath);
+  const segments = [];
+  while (!existsSync(curr)) {
+    const parent = dirname(curr);
+    if (parent === curr) break;
+    segments.unshift(basename(curr));
+    curr = parent;
+  }
+  try {
+    const realCurr = realpathSync(curr);
+    return segments.length > 0 ? join(realCurr, ...segments) : realCurr;
+  } catch {
+    return resolve(targetPath);
+  }
+}
 
 function getHistoryPath() {
   const projectDir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
@@ -51,7 +68,11 @@ function showDiffs() {
   if (files.length === 0) {
     console.log(`${c.gray}Nenhum arquivo modificado recentemente registrado nesta sessão.${c.reset}`);
     try {
-      const gitStatus = execSync('git status --short', { encoding: 'utf-8' }).trim();
+      const gitStatus = execFileSync('git', ['status', '--short'], {
+        encoding: 'utf-8',
+        timeout: 5000,
+        maxBuffer: 2 * 1024 * 1024,
+      }).trim();
       if (gitStatus) {
         console.log(`\n${c.bold}Alterações pendentes no Git:${c.reset}`);
         console.log(gitStatus);
@@ -67,8 +88,71 @@ function showDiffs() {
 
   console.log('\n' + '─'.repeat(60) + '\n');
 
+  const projectDir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const gitCwd = existsSync(projectDir) ? projectDir : process.cwd();
+  let repoRoot;
   try {
-    const diffOutput = execSync('git diff --color=always', { encoding: 'utf-8' });
+    repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: gitCwd,
+      encoding: 'utf-8',
+      timeout: 5000,
+    }).trim();
+  } catch (err) {
+    if (gitCwd !== process.cwd()) {
+      try {
+        repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+          cwd: process.cwd(),
+          encoding: 'utf-8',
+          timeout: 5000,
+        }).trim();
+      } catch (e) {
+        console.log(`${c.red}Não foi possível determinar raiz do repositório Git: ${e.message}${c.reset}`);
+        return;
+      }
+    } else {
+      console.log(`${c.red}Não foi possível determinar raiz do repositório Git: ${err.message}${c.reset}`);
+      return;
+    }
+  }
+
+  const realRepoRoot = safeRealpath(repoRoot);
+
+  const repoRelFiles = [];
+  const seen = new Set();
+  for (const f of files) {
+    let candidate;
+    if (isAbsolute(f)) {
+      candidate = f;
+    } else if (existsSync(resolve(projectDir, f))) {
+      candidate = resolve(projectDir, f);
+    } else if (existsSync(resolve(process.cwd(), f))) {
+      candidate = resolve(process.cwd(), f);
+    } else {
+      candidate = resolve(projectDir, f);
+    }
+    const realCandidate = safeRealpath(candidate);
+    const rel = relative(realRepoRoot, realCandidate);
+    if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+      const normalizedRel = rel.split('\\').join('/');
+      if (!seen.has(normalizedRel)) {
+        seen.add(normalizedRel);
+        repoRelFiles.push(normalizedRel);
+      }
+    }
+  }
+
+  if (repoRelFiles.length === 0) {
+    console.log(`${c.yellow}Nenhum arquivo modificado pertence ao repositório Git atual.${c.reset}`);
+    return;
+  }
+
+  try {
+    const diffOutput = execFileSync('git', ['diff', '--color=always', '--', ...repoRelFiles], {
+      cwd: realRepoRoot,
+      encoding: 'utf-8',
+      timeout: 5000,
+      maxBuffer: 10 * 1024 * 1024,
+    });
     if (diffOutput.trim()) {
       console.log(diffOutput);
     } else {

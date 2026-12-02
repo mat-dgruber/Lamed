@@ -1,0 +1,40 @@
+# Template Canônico de Pipeline DVC (dvc.yaml)
+# Para executar o pipeline completo: dvc repro
+
+stages:
+  prepare_data:
+    cmd: python src/data/preprocessor.py --input data/raw/dataset.parquet --output-dir data/processed/
+    deps:
+      - data/raw/dataset.parquet
+      - src/data/preprocessor.py
+    outs:
+      - data/processed/train.parquet
+      - data/processed/val.parquet
+
+  train_model:
+    cmd: python src/models/train.py --config config/params.yaml
+    deps:
+      - data/processed/train.parquet
+      - data/processed/val.parquet
+      - src/models/train.py
+    params:
+      - train.learning_rate
+      - train.max_depth
+      - train.n_estimators
+    outs:
+      - models/model.safetensors
+    metrics:
+      - reports/metrics.json:
+          cache: false
+
+  evaluate_model:
+    cmd: python src/models/evaluate.py --model models/model.safetensors --test data/processed/val.parquet
+    deps:
+      - models/model.safetensors
+      - data/processed/val.parquet
+      - src/models/evaluate.py
+    plots:
+      - reports/confusion_matrix.json:
+          cache: false
+      - reports/roc_curve.json:
+          cache: false

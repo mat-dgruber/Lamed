@@ -36,7 +36,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: product-design-ciclo
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: PD-01
@@ -44,8 +44,15 @@ heuristics:
     when: "! test -f .agents/rules/product-design-ciclo.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" .agents/rules/product-design-ciclo.md
-    verify: "grep -q 'Zero Hardcoded Values' .agents/rules/product-design-ciclo.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" > .agents/rules/product-design-ciclo.md
+    update: |
+      if test -f .agents/rules/product-design-ciclo.md && grep -q '<!-- Fonte canônica:' .agents/rules/product-design-ciclo.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/product-design-ciclo.md || ! grep -q '^paths:' .agents/rules/product-design-ciclo.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" > .agents/rules/product-design-ciclo.md
+      fi
+      if test -f .claude/rules/product-design-ciclo.md && grep -q '<!-- Fonte canônica:' .claude/rules/product-design-ciclo.md && ! grep -q '^paths:' .claude/rules/product-design-ciclo.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" .claude/rules/product-design-ciclo.md
+      fi
+    verify: "grep -q 'Zero Hardcoded Values' .agents/rules/product-design-ciclo.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/product-design-ciclo.md"
 
   - id: PD-02
     title: AGENTS.md referencia o guia

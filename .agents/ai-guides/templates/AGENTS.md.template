@@ -76,14 +76,6 @@ Consulte e siga os guias canônicos em `.agents/ai-guides/guides/` para cada tar
 - **Resiliência Offline-First:** Siga `.agents/ai-guides/guides/mobile/guia-arquitetura-mobile-offline-first.md` (Local Outbox, banco SQLite/Room/SwiftData/Drift como Single Source of Truth).
 - **Segurança Defensiva Mobile:** Siga `.agents/ai-guides/guides/mobile/guia-seguranca-privacidade-mobile-masvs.md` (OWASP MASVS v2/MASTG, Keychain/Keystore e zero segredos no binário).
 - **Suíte de Testes Mobile:** Siga `.agents/ai-guides/guides/testing/mobile/README.md` (slug `testing-mobile`) para pirâmide de testes com Unit, Widgets e E2E via Maestro.
-
-### 6. Desenvolvimento e Arquitetura de Jogos (Godot 4 & Multiplataforma)
-- **Engenharia de Jogos & Tempo Real:** Siga `.agents/ai-guides/guides/game-development/guia-desenvolvimento-jogos-arquitetura-producao.md` (slug `desenvolvimento-jogos`) para ciclo de execução (Fixed Timestep vs Variable Delta), física/colisão (GJK/EPA/CCD), shaders PBR, multiplayer UDP autoritativo e convenções de Godot 4 / GDScript 2.0.
-- **Arquitetura Desacoplada, Persistência & Netcode:** Siga `.agents/ai-guides/guides/game-development/guia-arquitetura-jogos-estado-persistencia-netcode.md` (separação `Resource` puro vs `Node` visual, Save/Load atômico versionado com `.tmp`/`.bak` e SHA-256, Client-Side Prediction e Server Reconciliation).
-- **Segurança Defensiva & Anti-Cheat:** Siga `.agents/ai-guides/guides/game-development/guia-seguranca-defensiva-anti-cheat-multiplayer.md` (autoridade estrita do servidor, validação cinemática anti-speedhack/anti-noclip, transações econômicas anti-dupe e zero segredos em binários `.pck`).
-- **Game Design, HUD & Acessibilidade:** Siga `.agents/ai-guides/guides/game-development/guia-game-design-hud-ergonomia-acessibilidade.md` (Estado de Flow, *Coyote Time*, *Input Buffering*, HUD diegética, ergonomia Gamepad/Touch e acessibilidade universal).
-- **Suíte de Testes de Jogos:** Siga `.agents/ai-guides/guides/testing/games/README.md` (slug `testing-games`) para pirâmide de testes de jogos (Unitários de `Resource` sem `SceneTree`, Testes de Cena/Física e E2E Headless).
-
 ---
 
 ## 📂 Artefatos de IA em `docs/ai/`

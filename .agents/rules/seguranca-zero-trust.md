@@ -1,8 +1,13 @@
+---
+description: "Segurança Defensiva Zero-Trust, OWASP Top 10, proteção de PII/LGPD e validação de borda."
+trigger: model_decision
+---
+
 # Checklist de Conformidade Zero-Trust (`.agents/rules/seguranca-zero-trust.md`)
 
 <!-- Fonte canônica: templates/rules/seguranca-zero-trust.md (guides/architecture/guia-seguranca-defensiva-zero-trust.md) — instalado por ZT-01 -->
 
-Regra always-on: aplique este checklist em promoção de qualquer serviço, módulo ou rota para produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-seguranca-defensiva-zero-trust.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em promoção de qualquer serviço, módulo ou rota para produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-seguranca-defensiva-zero-trust.md`.
 
 ## 8. Checklist Canônico de Conformidade e Segurança Contínua
 

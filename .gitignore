@@ -59,6 +59,7 @@ backend/certs/
 !frontend/src/assets/**/*.json
 !frontend/public/assets/**/*.json
 !backend/data/bible/**/*.json
+!docs/api/openapi.json
 
 # Large Media / Assets
 *.mp4

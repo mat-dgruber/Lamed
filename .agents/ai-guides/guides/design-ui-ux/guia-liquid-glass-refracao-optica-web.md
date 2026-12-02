@@ -48,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: liquid-glass
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: GLASS-01
@@ -56,8 +56,15 @@ heuristics:
     when: "! test -f .agents/rules/liquid-glass.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" .agents/rules/liquid-glass.md
-    verify: "grep -q 'Refração vs. Névoa' .agents/rules/liquid-glass.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" > .agents/rules/liquid-glass.md
+    update: |
+      if test -f .agents/rules/liquid-glass.md && grep -q '<!-- Fonte canônica:' .agents/rules/liquid-glass.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/liquid-glass.md || ! grep -q '^paths:' .agents/rules/liquid-glass.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" > .agents/rules/liquid-glass.md
+      fi
+      if test -f .claude/rules/liquid-glass.md && grep -q '<!-- Fonte canônica:' .claude/rules/liquid-glass.md && ! grep -q '^paths:' .claude/rules/liquid-glass.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" .claude/rules/liquid-glass.md
+      fi
+    verify: "grep -q 'Refração vs. Névoa' .agents/rules/liquid-glass.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/liquid-glass.md"
 
   - id: GLASS-02
     title: Fallback sólido com prefers-reduced-transparency onde há backdrop-filter (§5 safety check)
@@ -156,11 +163,12 @@ Combinamos a distorção vetorial ao filtro de fundo do CSS:
 2. `blur(3px)`: Um desfoque extremamente leve (3px), suficiente apenas para eliminar arestas pontiagudas do ruído sem transformar o fundo em uma pasta opaca.
 3. `saturate(180%)`: A difração de luz em meios densos naturalmente intensifica os comprimentos de onda cromáticos. Aumentar a saturação em 80% compensa a perda de energia luminosa e devolve riqueza de cores à cena subjacente.
 
-#### Pilar 3: A Iluminação Especular (Borda Interna de Incidência Superior)
+#### Pilar 3: A Iluminação Especular (Borda Interna Zenital & Dithering Anti-Banding)
 
-Nenhum material físico existe sem iluminação ambiente. Uma lâmina de vidro suspensa no espaço reflete a fonte de luz zenital (luz vinda de cima).
+Nenhum material físico existe sem iluminação ambiente. Uma lâmina de vidro suspensa no espaço reflete a fonte de luz zenital (luz vinda de cima):
 
-- `box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4)`: Uma linha de espessura de 1 pixel no topo do cartão simula a luz capturada pelo bisel lapidado da borda superior.
+- **Luz Especular Zenital:** `box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45)`: Uma linha de espessura de 1 pixel no topo do cartão simula a luz capturada pelo bisel lapidado da borda superior.
+- **Dithering Estocástico Anti-Banding:** Em telas de alto alcance dinâmico (OLED / P3), gradientes translúcidos com blur e transparência sofrem comumente de *color banding* (degraus artificiais de cor). A injeção de uma camada microscópica de ruído de granulação estocástica (ruído Perlin monocromático com opacidade de $1.2\%$ a $1.8\%$) dissipa os degraus de quantização de 8-bit, produzindo uma difusão sedosa e realista mesmo em temas escuros profundos.
 
 ---
 

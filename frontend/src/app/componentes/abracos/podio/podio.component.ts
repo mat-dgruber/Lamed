@@ -23,14 +23,6 @@ export class PodioComponent implements OnChanges, AfterViewChecked, OnDestroy {
     return [...this.bases].sort((a, b) => b.hugs_count - a.hugs_count).slice(0, 10);
   }
 
-  get totalHugs(): number {
-    return this.ranked.reduce((acc, b) => acc + b.hugs_count, 0) || 1;
-  }
-
-  getPercentage(count: number): number {
-    return Math.round((count / this.totalHugs) * 100);
-  }
-
   barScale(count: number): number {
     const max = this.ranked[0]?.hugs_count ?? 0;
     return max > 0 ? count / max : 0;

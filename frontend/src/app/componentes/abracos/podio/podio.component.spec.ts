@@ -29,15 +29,15 @@ describe('PodioComponent', () => {
     expect(compiled.textContent).toContain('Base B');
   });
 
-  it('should render proportional bar widths and percentages', () => {
+  it('should render proportional bar widths and hug counts', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const bars = compiled.querySelectorAll<HTMLElement>('.po-barra');
     expect(bars[0].style.transform).toBe('scaleX(1)');
     expect(bars[1].style.transform).toBe('scaleX(0.5)');
 
     const cifras = compiled.querySelectorAll<HTMLElement>('.po-cifra');
-    expect(cifras[0].textContent?.trim()).toBe('67 %');
-    expect(cifras[1].textContent?.trim()).toBe('33 %');
+    expect(cifras[0].textContent?.trim()).toBe('20 abraços');
+    expect(cifras[1].textContent?.trim()).toBe('10 abraços');
   });
 
   it('should mark the leader row', () => {
@@ -65,8 +65,8 @@ describe('PodioComponent', () => {
     expect(bars[0].style.transform).toBe('scaleX(0)');
     expect(bars[1].style.transform).toBe('scaleX(0)');
     const cifras = compiled.querySelectorAll<HTMLElement>('.po-cifra');
-    expect(cifras[0].textContent?.trim()).toBe('0 %');
-    expect(cifras[1].textContent?.trim()).toBe('0 %');
+    expect(cifras[0].textContent?.trim()).toBe('0 abraços');
+    expect(cifras[1].textContent?.trim()).toBe('0 abraços');
   });
 
   it('should reorder rows when hug counts change', () => {

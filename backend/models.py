@@ -149,5 +149,6 @@ class TeenBaseSummary(BaseModel):
     total_bases: int
     total_hugs: int
     top_bases: List[TeenBase]
+    bases: List[TeenBase] = []  # todas as bases ativas (filtro por UF no mapa)
 
 

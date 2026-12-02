@@ -1,11 +1,12 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   EventEmitter,
-  HostListener,
   Input,
   Output,
-  signal
+  ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, X } from 'lucide-angular';
@@ -19,25 +20,33 @@ import { TeamMember } from '../../sobre/sobre';
   templateUrl: './team-modal.component.html',
   styleUrl: './team-modal.component.scss'
 })
-export class TeamModalComponent {
+export class TeamModalComponent implements AfterViewInit {
   @Input({ required: true }) member!: TeamMember;
   @Output() readonly closed = new EventEmitter<void>();
 
+  @ViewChild('dialog', { static: true }) private dialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('closeButton', { static: true }) private closeButton!: ElementRef<HTMLButtonElement>;
+
   readonly icons = { X } as const;
-  readonly isClosing = signal(false);
   hasImageError = false;
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    this.close();
+  ngAfterViewInit(): void {
+    // listener no TS: clique no backdrop é conveniência do mouse; teclado fecha com Esc/botão
+    this.dialog.nativeElement.addEventListener('click', (e) => this.onBackdropClick(e));
+    this.dialog.nativeElement.showModal();
+    this.closeButton.nativeElement.focus();
   }
 
   close(): void {
-    if (this.isClosing()) return;
-    this.isClosing.set(true);
-    setTimeout(() => {
-      this.closed.emit();
-    }, 250);
+    this.dialog.nativeElement.close();
+  }
+
+  onDialogClose(): void {
+    this.closed.emit();
+  }
+
+  onBackdropClick(event: MouseEvent): void {
+    if (event.target === this.dialog.nativeElement) this.close();
   }
 
   onImageError(): void {

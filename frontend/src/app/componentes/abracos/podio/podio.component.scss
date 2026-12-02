@@ -18,8 +18,9 @@
 .po-barra { position: absolute; inset: 0; background: var(--po-barra); opacity: 0.15; transform-origin: 0 50%; transition: transform .4s ease; }
 .po-fila.is-lider .po-barra { opacity: 0.3; }
 .po-puesto, .po-nombre, .po-cifra { position: relative; z-index: 1; color: var(--po-texto); }
+.po-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .po-nombre small { color: var(--po-suave); margin-left: 4px; }
-.po-cifra { font-weight: 600; font-variant-numeric: tabular-nums; }
+.po-cifra { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   .po-barra { transition: none; }

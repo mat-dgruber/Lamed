@@ -298,3 +298,14 @@ it('validates email formats on registration', function (string $email, int $expe
     ['@domain.com', 422],
 ]);
 ```
+
+---
+
+## Testes de Integração Efêmeros com Testcontainers
+
+Para testes de integração confiáveis em `@pytest.mark.integration`, bancos em memória simplificados (como SQLite) mascaram comportamentos específicos de produção (tipos JSONB, locks de concorrência pessimista, extensions vetoriais pgvector ou isolamento RCSI).
+
+Adota-se o padrão **Testcontainers** (`testcontainers-python` / `testcontainers-php`):
+- **Contêineres Efêmeros e Determinísticos:** Sobe uma instância real de PostgreSQL, Redis ou Kafka via Docker gerenciada pelo próprio runner de teste.
+- **Ciclo de Sessão Rápido:** A instância do banco é inicializada uma única vez no escopo da sessão (`scope="session"`) aplicando migrations oficiais (Alembic/Flyway/Laravel), e cada teste opera sob transação limpa com rollback automático.
+- **Zero Mocks Mentirosos:** As queries, triggers, constraints de integridade e índices compostos são executados com 100% de paridade com o ambiente de produção.

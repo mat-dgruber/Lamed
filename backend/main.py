@@ -41,8 +41,6 @@ origins = [
     "https://lamed148.com.br"
 ]
 
-from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -51,8 +49,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Trust proxy headers (X-Forwarded-Proto, etc.) for redirects
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+# Cloud Run proxy identity is not allowlisted here; do not trust client-supplied
+# X-Forwarded-* headers for request identity.
 
 # Security Headers Middleware
 @app.middleware("http")

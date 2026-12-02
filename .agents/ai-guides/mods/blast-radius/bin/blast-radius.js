@@ -6,7 +6,6 @@
 
 import { existsSync, statSync, readdirSync } from 'node:fs';
 import { resolve, normalize, basename } from 'node:path';
-import { execSync } from 'node:child_process';
 
 // Cores ANSI para saída no terminal
 const c = {
@@ -140,7 +139,7 @@ function splitCommands(command) {
       parts.push(current);
       current = '';
       i++;
-    } else if (!inSingle && !inDouble && (char === ';' || char === '|')) {
+    } else if (!inSingle && !inDouble && (char === ';' || char === '|' || char === '\n' || char === '\r')) {
       parts.push(current);
       current = '';
     } else {
@@ -149,6 +148,20 @@ function splitCommands(command) {
   }
   if (current) parts.push(current);
   return parts;
+}
+
+function expandCommandSubstitutions(subcmds) {
+  const expanded = [];
+  for (const subcmd of subcmds) {
+    expanded.push(subcmd);
+    for (const match of subcmd.matchAll(/\$\(([^)]+)\)|`([^`]+)`/g)) {
+      const inner = (match[1] || match[2] || '').trim();
+      if (inner) {
+        expanded.push(...splitCommands(inner));
+      }
+    }
+  }
+  return expanded;
 }
 
 function analyzeCommand(command) {
@@ -175,7 +188,7 @@ function analyzeCommand(command) {
     },
     {
       type: 'Git Push Forçado (risco de sobrescrita remota)',
-      check: /git\s+push\s+.*(--force|-f\b)/,
+      check: /git\s+push\s+.*(?:--force(?!-with-lease)\b|-f\b)/,
       critical: true,
     },
     {
@@ -195,8 +208,8 @@ function analyzeCommand(command) {
     },
   ];
 
-  // ponytail: divide encadeamentos/pipes respeitando aspas para isolar comandos seguros
-  const subcmds = splitCommands(command);
+  // ponytail: divide encadeamentos/pipes/newlines respeitando aspas e expande $(...) / `...`
+  const subcmds = expandCommandSubstitutions(splitCommands(command));
 
   for (const rawSubcmd of subcmds) {
     const subcmd = rawSubcmd.trim();
@@ -206,11 +219,12 @@ function analyzeCommand(command) {
     const cleanSubcmd = subcmd.replace(/'[^']*'|"[^"]*"/g, ' ').trim();
     const unquotedSubcmd = subcmd.replace(/["']/g, '').trim();
 
-    // Se o sub-comando sem aspas iniciar com comandos informativos/seguros, ignora
+    // Se o sub-comando sem aspas iniciar com comandos informativos/seguros e sem command substitution, ignora
+    const hasSubstitution = /\$\(|`/.test(subcmd);
     const isSafe = SAFE_COMMANDS.some(
       (safe) => cleanSubcmd === safe || cleanSubcmd.startsWith(safe + ' ') || cleanSubcmd.startsWith(safe + '\t')
     );
-    if (isSafe) continue;
+    if (isSafe && !hasSubstitution) continue;
 
     // Se contiver o comando crítico após a limpeza de aspas, aplica as regras de análise
     for (const p of patterns) {
@@ -285,16 +299,13 @@ async function main() {
   if (!commandToInspect) {
     if (isDirectCli) {
       console.log(`\n${c.bgYellow} 🛡️ BLAST RADIUS - GUARDIÃO DE COMANDOS CRÍTICOS ${c.reset}\n`);
-      console.log(`┌────────────────────────────────────────────────────────┐`);
-      console.log(`│ ${c.bold}Padrão Monitorado${c.reset}           │ ${c.bold}Nível de Risco${c.reset}                 │`);
-      console.log(`├────────────────────────────────────────────────────────┤`);
-      console.log(`│ rm -rf                       │ ${c.red}Destruição Recursiva Forçada${c.reset}   │`);
-      console.log(`│ git reset --hard             │ ${c.red}Perda de Código Não Salvo${c.reset}      │`);
-      console.log(`│ git clean -f                 │ ${c.yellow}Exclusão de Não Rastreados${c.reset}     │`);
-      console.log(`│ drop database / drop schema  │ ${c.red}Exclusão Estrutural de BD${c.reset}      │`);
-      console.log(`│ git push --force             │ ${c.red}Sobrescrita do Remoto${c.reset}          │`);
-      console.log(`└────────────────────────────────────────────────────────┘`);
-      console.log(`${c.bold}• Status:${c.reset} ${c.green}Ativo em PreToolUse Hook (Bash)${c.reset}`);
+      console.log(`${c.bold}Padrões Monitorados:${c.reset}`);
+      console.log(`  ▸ ${c.bold}rm -rf${c.reset} · ${c.red}Destruição Recursiva Forçada${c.reset}`);
+      console.log(`  ▸ ${c.bold}git reset --hard${c.reset} · ${c.red}Perda de Código Não Salvo${c.reset}`);
+      console.log(`  ▸ ${c.bold}git clean -f${c.reset} · ${c.yellow}Exclusão de Não Rastreados${c.reset}`);
+      console.log(`  ▸ ${c.bold}drop database / drop schema${c.reset} · ${c.red}Exclusão Estrutural de BD${c.reset}`);
+      console.log(`  ▸ ${c.bold}git push --force${c.reset} · ${c.red}Sobrescrita do Remoto${c.reset}`);
+      console.log(`\n${c.bold}• Status:${c.reset} ${c.green}Ativo em PreToolUse Hook (Bash)${c.reset}`);
       console.log(`${c.gray}Simulação de risco: $blast-radius <comando> (ex: $blast-radius rm -rf temp/)${c.reset}\n`);
       process.exit(0);
     }

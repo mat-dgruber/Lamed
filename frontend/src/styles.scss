@@ -67,6 +67,7 @@ app-root {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 main {
@@ -3325,6 +3326,29 @@ body.dark-mode .content-section {
 
 body.dark-mode .content-section.background-light {
   background-color: #5a452e; /* A contrasting darker brown */
+}
+
+body.dark-mode .lamed-symbolism-card,
+body.dark-mode .focus-item,
+body.dark-mode .card-front {
+  background-color: var(--dark-surface);
+  color: var(--dark-text);
+}
+
+body.dark-mode .lamed-symbolism-card h4,
+body.dark-mode .focus-item h3,
+body.dark-mode .card-front h3 {
+  color: var(--dark-text-headings);
+}
+
+body.dark-mode .lamed-symbolism-card p,
+body.dark-mode .focus-item p,
+body.dark-mode .card-front .team-member-role {
+  color: var(--dark-text);
+}
+
+body.dark-mode .team-member-hint {
+  color: var(--dark-text-headings);
 }
 
 body.dark-mode .btn-primary,

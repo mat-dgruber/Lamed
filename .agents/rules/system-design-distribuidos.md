@@ -1,8 +1,13 @@
+---
+description: "Checklist de System Design e Arquitetura de Sistemas Distribuídos (CAP/PACELC, Sharding, Cache, Mensageria)."
+trigger: model_decision
+---
+
 # Checklist de Review de System Design (`.agents/rules/system-design-distribuidos.md`)
 
 <!-- Fonte canônica: templates/rules/system-design-distribuidos.md (guides/architecture/guia-system-design-sistemas-distribuidos.md) — instalado por SYSD-01 -->
 
-Regra always-on: aplique este checklist em sabatinas arquiteturais, design reviews e go-live de sistemas distribuídos. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-system-design-sistemas-distribuidos.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em sabatinas arquiteturais, design reviews e go-live de sistemas distribuídos. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-system-design-sistemas-distribuidos.md`.
 
 ## ✅ 13. Checklist de Homologação e Review de System Design
 

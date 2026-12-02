@@ -4,9 +4,6 @@
  * Compatível com Claude Code e OpenClaude (Protocolo Stdin/Stdout JSON)
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 const c = {
   reset: '\x1b[0m',
   bold: '\x1b[1m',
@@ -41,16 +38,6 @@ async function readStdin() {
   });
 }
 
-function getRecentGitContext() {
-  try {
-    const gitHead = resolve(process.cwd(), '.git/HEAD');
-    if (existsSync(gitHead)) {
-      return 'git-repo';
-    }
-  } catch {}
-  return 'workspace';
-}
-
 function generateDefaultSuggestions() {
   return [
     { label: 'rodar testes automatizados', prompt: 'executar a suíte de testes e validar alterações' },
@@ -60,17 +47,7 @@ function generateDefaultSuggestions() {
 }
 
 async function main() {
-  const stdinData = await readStdin();
-  let eventPayload = null;
-
-  if (stdinData) {
-    try {
-      eventPayload = JSON.parse(stdinData);
-    } catch {
-      // payload em texto livre
-    }
-  }
-
+  await readStdin();
   const suggestions = generateDefaultSuggestions();
 
   if (process.argv.includes('--status') || process.argv.includes('--json')) {

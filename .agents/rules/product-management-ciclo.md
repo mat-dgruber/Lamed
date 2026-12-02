@@ -1,8 +1,13 @@
+---
+description: "Ciclo de Product Management, PRDs, BDD Given/When/Then, telemetria de funil e Go-To-Market."
+trigger: model_decision
+---
+
 # Checklist de Lançamento e Homologação de Produto (GTM & Release) (`.agents/rules/product-management-ciclo.md`)
 
 <!-- Fonte canônica: templates/rules/product-management-ciclo.md (guides/product-management/guia-product-management-ciclo-completo.md) — instalado por PM-01 -->
 
-Regra always-on: aplique este checklist em liberação de qualquer funcionalidade ou produto. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/product-management/guia-product-management-ciclo-completo.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em liberação de qualquer funcionalidade ou produto. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/product-management/guia-product-management-ciclo-completo.md`.
 
 ## 15. Checklist Canônico de Lançamento e Homologação de Produto (GTM & Release)
 

@@ -20,7 +20,8 @@
    TEMA 1: CLARO (Light Theme - Padrão Corporativo Arejado)
    ========================================================================== */
 :root,
-.theme-light {
+.theme-light,
+body:not(.dark-mode) {
   /* Superfícies & Fundos */
   --surface-canvas: #f8fafc;
   --surface-card: #ffffff;
@@ -62,8 +63,10 @@
 /* ==========================================================================
    TEMA 2: ESCURO (Dark Mode - Conforto Visual & Profundidade)
    ========================================================================== */
-@media (prefers-color-scheme: dark), [data-theme="dark"], .theme-dark {
-  :root {
+/* O tema escuro só é aplicado quando selecionado explicitamente; a preferência do SO não deve sobrepor o modo claro do app. */
+:root[data-theme="dark"],
+:root.theme-dark,
+body.dark-mode {
     /* Superfícies em Camadas — Elevação por Luminosidade, não por sombra */
     --surface-canvas: #0f172a;
     --surface-card: #1e293b;
@@ -96,16 +99,16 @@
     --glass-bg: rgba(15, 23, 42, 0.82);
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-blur: blur(12px) saturate(180%);
-  }
 }
 
 /* ==========================================================================
    TEMA 3: ALTO CONTRASTE (High Contrast - WCAG AAA & Baixa Visão)
    ========================================================================== */
-@media (prefers-contrast: more),
-  [data-theme="high-contrast"],
-  .theme-high-contrast {
-  :root {
+@media (prefers-contrast: more) {
+  :root,
+  body,
+  body.dark-mode,
+  body:not(.dark-mode) {
     --surface-canvas: #000000;
     --surface-card: #090d16;
     --surface-subtle: #172033;
@@ -139,6 +142,50 @@
     --glass-border: var(--border-default);
     --glass-blur: none;
   }
+}
+
+/* Seleção manual do tema Alto Contraste (independe da preferência do SO) */
+:root[data-theme="hc"],
+:root[data-theme="high-contrast"],
+:root.theme-high-contrast,
+:root[data-theme="hc"] body,
+:root[data-theme="high-contrast"] body,
+:root.theme-high-contrast body,
+body[data-theme="hc"],
+body[data-theme="high-contrast"],
+body.theme-high-contrast {
+  --surface-canvas: #000000;
+  --surface-card: #090d16;
+  --surface-subtle: #172033;
+  --surface-overlay: rgba(0, 0, 0, 0.85);
+
+  --text-primary: #ffffff; /* Contraste ≥ 15:1 */
+  --text-secondary: #facc15; /* Amarelo de altíssima legibilidade */
+  --text-muted: #fef08a;
+  --text-inverse: #000000;
+  --text-on-primary: #000000;
+
+  --border-subtle: #facc15;
+  --border-default: #facc15;
+  --border-strong: #ffffff;
+  --border-focus: #ffffff;
+
+  --color-primary: #facc15;
+  --color-primary-hover: #eab308;
+  --color-primary-subtle: rgba(250, 204, 21, 0.2);
+  --status-success: #4ade80;
+  --status-success-subtle: rgba(74, 222, 128, 0.2);
+  --status-warning: #facc15;
+  --status-warning-subtle: rgba(250, 204, 21, 0.2);
+  --status-danger: #f87171;
+  --status-danger-subtle: rgba(248, 113, 113, 0.2);
+  --status-info: #38bdf8;
+  --status-info-subtle: rgba(56, 189, 248, 0.2);
+
+  /* Glass completamente desabilitado no alto contraste */
+  --glass-bg: var(--surface-card);
+  --glass-border: var(--border-default);
+  --glass-blur: none;
 }
 
 /* ==========================================================================

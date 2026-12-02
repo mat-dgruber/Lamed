@@ -15,7 +15,7 @@ Data       | Autor          | Descrição
 | **Escopo Principal** | Conclusão do Setup Canônico, Harness Nível 3, CI/CD, Acessibilidade e Auditorias Consolidadas |
 | **Commits Gerados** | 5 micro-commits atômicos |
 | **Arquivos Modificados** | 332 arquivos (harness, workflows, docs, ADRs, backend e frontend) |
-| **ADRs Vinculadas / Geradas** | `docs/adrs/0001-integracao-google-analytics-data-api.md`, `docs/adrs/0002-motor-biblico-e-drawer-de-estudo-interativo.md`, `docs/adrs/0003-debito-contrato-camadas-js.md` |
+| **ADRs Vinculadas / Geradas** | `docs/adrs/0001-integracao-google-analytics-data-api.md`, `docs/adrs/0002-motor-biblico-e-drawer-de-estudo-interativo.md`, `docs/adrs/0004-debito-contrato-camadas-js.md` |
 
 ---
 
@@ -28,7 +28,7 @@ Data       | Autor          | Descrição
 - **Decisões Registradas:**
   - `docs/adrs/0001-integracao-google-analytics-data-api.md`: Integração com Google Analytics Data API para métricas de engajamento.
   - `docs/adrs/0002-motor-biblico-e-drawer-de-estudo-interativo.md`: Motor bíblico reativo e drawer de estudo interativo no frontend.
-  - `docs/adrs/0003-debito-contrato-camadas-js.md`: Formalização de débito técnico no acoplamento das camadas do frontend até refatoração de infraestrutura.
+  - `docs/adrs/0004-debito-contrato-camadas-js.md`: Formalização de débito técnico no acoplamento das camadas do frontend até refatoração de infraestrutura.
 - **Diagrama de Relações e Fluxos:**
 
 ```mermaid
@@ -77,7 +77,7 @@ graph TD
 ### `docs(architecture): documentar adrs canonicas, system design e modelagem firestore` (4baa1a0)
 - **Razão da alteração:** Atender às heurísticas canônicas de documentação de arquitetura, decisões e dados.
 - **Comportamento atual:** ADRs 0001, 0002 e 0003 registradas, System Design completo e schema de coleções NoSQL formalizado.
-- **Decisões técnicas & ADRs:** `docs/adrs/0003-debito-contrato-camadas-js.md`.
+- **Decisões técnicas & ADRs:** `docs/adrs/0004-debito-contrato-camadas-js.md`.
 
 ### `feat(backend): implementar health probes livez e readyz e configurar import-linter` (814b7f0)
 - **Razão da alteração:** Melhorar a observabilidade de orquestração do container e garantir separação de camadas.

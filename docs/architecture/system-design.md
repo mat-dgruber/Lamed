@@ -97,4 +97,4 @@ graph TD
 | :--- | :--- |
 | [ADR 0001](../adrs/0001-integracao-google-analytics-data-api.md) | Integração com Google Analytics Data API para métricas de engajamento |
 | [ADR 0002](../adrs/0002-motor-biblico-e-drawer-de-estudo-interativo.md) | Motor bíblico reativo e drawer de estudo interativo no frontend |
-| [ADR 0003](../adrs/0003-debito-contrato-camadas-js.md) | Adiar aplicação do contrato de dependências frontend até refatoração de camadas |
+| [ADR 0004](../adrs/0004-debito-contrato-camadas-js.md) | Adiar aplicação do contrato de dependências frontend até refatoração de camadas |

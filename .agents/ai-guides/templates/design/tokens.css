@@ -49,6 +49,7 @@
   --status-warning: #f59e0b;
   --status-warning-subtle: #fffbeb;
   --status-danger: #ef4444;
+  --status-danger-text: #b91c1c; /* Contraste >= 5.91:1 sobre #ffffff e #fef2f2 (WCAG 2.2 AA) */
   --status-danger-subtle: #fef2f2;
   --status-info: #0284c7;
   --status-info-subtle: #f0f9ff;
@@ -62,8 +63,8 @@
 /* ==========================================================================
    TEMA 2: ESCURO (Dark Mode - Conforto Visual & Profundidade)
    ========================================================================== */
-@media (prefers-color-scheme: dark), [data-theme="dark"], .theme-dark {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(.theme-light):not([data-theme="high-contrast"]):not(.theme-high-contrast) {
     /* Superfícies em Camadas — Elevação por Luminosidade, não por sombra */
     --surface-canvas: #0f172a;
     --surface-card: #1e293b;
@@ -89,6 +90,7 @@
     --status-warning: #fbbf24;
     --status-warning-subtle: rgba(251, 191, 36, 0.12);
     --status-danger: #f87171;
+    --status-danger-text: #fca5a5;
     --status-danger-subtle: rgba(248, 113, 113, 0.12);
     --status-info: #38bdf8;
     --status-info-subtle: rgba(56, 189, 248, 0.12);
@@ -99,13 +101,49 @@
   }
 }
 
+:root[data-theme="dark"],
+:root.theme-dark,
+[data-theme="dark"],
+.theme-dark {
+  --surface-canvas: #0f172a;
+  --surface-card: #1e293b;
+  --surface-subtle: #334155;
+  --surface-overlay: rgba(0, 0, 0, 0.6);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #0f172a;
+  --text-on-primary: #ffffff;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: #334155;
+  --border-strong: #475569;
+  --border-focus: #60a5fa;
+
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-primary-subtle: rgba(59, 130, 246, 0.12);
+  --status-success: #34d399;
+  --status-success-subtle: rgba(52, 211, 153, 0.12);
+  --status-warning: #fbbf24;
+  --status-warning-subtle: rgba(251, 191, 36, 0.12);
+  --status-danger: #f87171;
+  --status-danger-text: #fca5a5;
+  --status-danger-subtle: rgba(248, 113, 113, 0.12);
+  --status-info: #38bdf8;
+  --status-info-subtle: rgba(56, 189, 248, 0.12);
+
+  --glass-bg: rgba(15, 23, 42, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(12px) saturate(180%);
+}
+
 /* ==========================================================================
    TEMA 3: ALTO CONTRASTE (High Contrast - WCAG AAA & Baixa Visão)
    ========================================================================== */
-@media (prefers-contrast: more),
-  [data-theme="high-contrast"],
-  .theme-high-contrast {
-  :root {
+@media (prefers-contrast: more) {
+  :root:not([data-theme="light"]):not(.theme-light) {
     --surface-canvas: #000000;
     --surface-card: #090d16;
     --surface-subtle: #172033;
@@ -130,6 +168,7 @@
     --status-warning: #facc15;
     --status-warning-subtle: rgba(250, 204, 21, 0.2);
     --status-danger: #f87171;
+    --status-danger-text: #fecaca;
     --status-danger-subtle: rgba(248, 113, 113, 0.2);
     --status-info: #38bdf8;
     --status-info-subtle: rgba(56, 189, 248, 0.2);
@@ -139,6 +178,44 @@
     --glass-border: var(--border-default);
     --glass-blur: none;
   }
+}
+
+:root[data-theme="high-contrast"],
+:root.theme-high-contrast,
+[data-theme="high-contrast"],
+.theme-high-contrast {
+  --surface-canvas: #000000;
+  --surface-card: #090d16;
+  --surface-subtle: #172033;
+  --surface-overlay: rgba(0, 0, 0, 0.85);
+
+  --text-primary: #ffffff;
+  --text-secondary: #facc15;
+  --text-muted: #fef08a;
+  --text-inverse: #000000;
+  --text-on-primary: #000000;
+
+  --border-subtle: #facc15;
+  --border-default: #facc15;
+  --border-strong: #ffffff;
+  --border-focus: #ffffff;
+
+  --color-primary: #facc15;
+  --color-primary-hover: #eab308;
+  --color-primary-subtle: rgba(250, 204, 21, 0.2);
+  --status-success: #4ade80;
+  --status-success-subtle: rgba(74, 222, 128, 0.2);
+  --status-warning: #facc15;
+  --status-warning-subtle: rgba(250, 204, 21, 0.2);
+  --status-danger: #f87171;
+  --status-danger-text: #fecaca;
+  --status-danger-subtle: rgba(248, 113, 113, 0.2);
+  --status-info: #38bdf8;
+  --status-info-subtle: rgba(56, 189, 248, 0.2);
+
+  --glass-bg: var(--surface-card);
+  --glass-border: var(--border-default);
+  --glass-blur: none;
 }
 
 /* ==========================================================================
@@ -206,4 +283,69 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
+}
+
+/* ==========================================================================
+   FORMULÁRIOS, OBRIGATORIEDADE (*) & FEEDBACK DE ERRO (§10.4)
+   ========================================================================== */
+.field-required,
+.field-error {
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+
+.field-required {
+  margin-inline-start: 0.25rem;
+}
+
+.field-error {
+  margin-block-start: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.field-control {
+  scroll-margin-top: 6rem; /* WCAG 2.4.11 Focus Not Obscured sob header sticky */
+  scroll-margin-bottom: 5rem; /* Protege campo contra barra/CTA fixa inferior */
+  border: 1px solid var(--border-default);
+}
+
+.field-control[aria-invalid="true"] {
+  border-color: var(--status-danger);
+  background-color: var(--status-danger-subtle);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-danger) 20%, transparent);
+}
+
+.field-control[aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--surface-card),
+    0 0 0 4px var(--border-focus);
+}
+
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.field-control.is-shaking {
+  animation: field-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-control.is-shaking {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Imunidade a tradutores em fontes de ícones (Material Symbols / Icons) via ::before (§3.4) */
+.material-symbols-outlined[data-icon]::before,
+.material-icons[data-icon]::before {
+  content: attr(data-icon);
+  content: attr(data-icon) / "";
 }

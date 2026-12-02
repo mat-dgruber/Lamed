@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:8000',
+  apiUrl: 'http://127.0.0.1:8011',
   firebase: {
     projectId: 'lamed-148',
     appId: '1:957958728332:web:54e2654652c944048729a9',

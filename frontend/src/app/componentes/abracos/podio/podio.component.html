@@ -1,11 +1,11 @@
 <!-- Atribuição: Moxen Podio Engine Port (Lamed Theme Adapt) -->
-<ol class="po-lista" aria-live="polite">
+<ol class="po-lista" aria-label="Ranking das bases com mais abraços">
   @for (base of ranked; track base.normalized_key; let i = $index) {
   <li class="po-fila" #fila [attr.data-key]="base.normalized_key" [class.is-lider]="i === 0">
     <span class="po-barra" aria-hidden="true" [style.transform]="'scaleX(' + barScale(base.hugs_count) + ')'"></span>
     <span class="po-puesto" aria-hidden="true"><b>{{ i + 1 }}</b></span>
     <span class="po-nombre">{{ base.name }} <small>({{ base.city }}/{{ base.uf }})</small></span>
-    <span class="po-cifra">{{ getPercentage(base.hugs_count) }} %</span>
+    <span class="po-cifra">{{ base.hugs_count }} {{ base.hugs_count === 1 ? 'abraço' : 'abraços' }}</span>
   </li>
   }
 </ol>

@@ -30,6 +30,7 @@ export interface TeenBaseSummary {
   total_bases: number;
   total_hugs: number;
   top_bases: TeenBase[];
+  bases?: TeenBase[];
 }
 
 @Injectable({ providedIn: 'root' })

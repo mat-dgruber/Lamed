@@ -1,17 +1,28 @@
-# Regras Always-On do Repositório (`.agents/rules/core-skills.md`)
+---
+trigger: always_on
+---
 
-<!-- Fonte canônica: templates/harness/core-skills.md (guia-construcao-harness.md, Pilar 4) — instalado por HN3-07 -->
+# Regras Universais de Engenharia de Agentes (Core Skills)
 
-Regras compartilhadas por todos os harnesses (Claude Code / OpenClaude, Gemini CLI / Antigravity). Valem em toda sessão, sem invocação.
+Este projeto opera sob disciplina estrita de Engenharia de Agentes. Voce **DEVE** seguir estes protocolos:
 
-1. **Graphify antes de Grep/Glob.** Consulte `graphify query|path|explain` antes de qualquer busca textual; `graphify update .` após editar código de produção.
-2. **Skills são Single Source of Truth em `.agents/skills/`.** `.claude/skills` e `.gemini/skills` são symlinks; nunca duplique.
-3. **Guias normativos em `.agents/ai-guides/guides/`.** Siga-os; o `/setup` os aplica e prova (`docs/ai/setup-manifest.yaml`).
-4. **ADR obrigatória** em `docs/adrs/` (ou `docs/adr/`, se o projeto já o usa) para os 6 gatilhos (dependência, persistência, contrato, segurança, infraestrutura, IA).
-5. **Conventional Commits + SemVer.** Micro-commits atômicos; bump de versão e `CHANGELOG.md` antes de promover para `main`.
-6. **Memória de equipe versionada** em `.claude/memory/team/` e `.gemini/memory/team/`; memória privada fora do git.
-7. **Segredos nunca em texto puro.** `.env` fora do git e referências `op://` (1Password); o hook `protect-secrets.sh` bloqueia leitura de arquivos sensíveis.
-8. **Subagentes recebem a diretiva Graphify** como primeira ação de contexto ao serem despachados.
-9. **Modos de Eficiência Sempre Ativos no Boot (`token_economy_runtime.py`).** Toda sessão inicia por padrão com `/token-economy on`, `/stoneage ultra` e `/ponytail ultra` ativos e propagados para subagentes.
-10. **Teste de Estresse Obrigatório com `/plan-criticize`.** Toda spec (`docs/ai/specs/`) e todo plano (`docs/ai/plans/`) devem passar obrigatoriamente pelo `/plan-criticize` (`plan_critic.py`, meta Risk Score $\le 15$) antes de solicitar a aprovação do usuário.
-11. **Governança de Branches, CI/CD e Documentação Reversa.** No ciclo de `/commit-e-documentar`, audite a topologia de branches (`ahead`/`behind`), provisione `.github/workflows/ci.yml` caso o projeto ainda não possua CI/CD e monitore a pipeline pós-push até a conclusão.
+## 1. TDD Rigoroso
+1. **RED:** Escreva um teste automatizado que falhe para o comportamento desejado.
+2. **GREEN:** Implemente o codigo minimo necessario para passar no teste.
+3. **REFACTOR:** Limpe o codigo mantendo os testes verdes.
+*Proibicao:* Nunca escreva codigo de producao antes do teste salvo autorizacao explicita.
+
+## 2. Debugging Sistematico
+1. **Reproduzir e Isolar:** Leia o stack trace completo e reproduza de forma deterministica.
+2. **Formular Hipotese:** Identifique a causa raiz antes de propor mudancas.
+3. **Corrigir e Provar:** Crie um teste que reproduza o bug, aplique a correcao e valide.
+*Proibicao:* Nunca faca tentativas cegas sem diagnosticar a causa raiz.
+
+## 3. Verificacao Antes da Conclusao
+Nunca declare uma tarefa como "pronta" sem evidencia real no terminal:
+- Rode a suite de testes relevante (`pytest`, `npm test`, `cargo test`, `go test`).
+- Rode os linters e verificadores de tipo do projeto.
+
+## 4. Navegacao Inteligente (Graphify antes de Grep)
+Se `graphify-out/graph.json` existir, execute `graphify query "<termo>"` ou `graphify explain "<no>"` **ANTES** de buscas amplas com `Grep` ou `Glob`.
+- **Fast-Path:** Em tarefas `SIMPLE CODE` ou `SURVEY` restritas a `<= 1` arquivo conhecido, edite/leia diretamente sem overhead de subagentes.

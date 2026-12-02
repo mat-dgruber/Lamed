@@ -4,7 +4,7 @@
  * Compatível com Claude Code e OpenClaude (Protocolo Stdin/Stdout JSON)
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -33,10 +33,16 @@ function loadHistory() {
 
 function saveHistory(history) {
   const filePath = getStoragePath();
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   try {
     mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(history, null, 2), 'utf-8');
-  } catch {}
+    writeFileSync(tmpPath, JSON.stringify(history, null, 2), 'utf-8');
+    renameSync(tmpPath, filePath);
+  } catch {
+    try {
+      if (existsSync(tmpPath)) unlinkSync(tmpPath);
+    } catch {}
+  }
 }
 
 async function readStdin() {

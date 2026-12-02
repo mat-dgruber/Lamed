@@ -1,0 +1,2 @@
+# ADRs legadas congeladas pelo /setup (guia padrao-criacao-adrs, ADR-04): ignoradas pelo validador.
+# ADR nova não entra aqui: corrija-a. Apagar este arquivo volta a validar todas.

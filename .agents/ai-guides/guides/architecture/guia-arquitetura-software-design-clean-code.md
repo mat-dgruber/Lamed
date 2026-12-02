@@ -2,8 +2,8 @@
 
 title: Guia Definitivo de Arquitetura de Software, Design Patterns e Clean Code
 description: Manual técnico e framework de engenharia de software para arquiteturas resilientes, Clean Architecture, Hexagonal, Monólitos Modulares, princípios SOLID rigorosos, Clean Code e padrões de refatoração contínua.
-version: 1.2.5
-date: 2026-09-28
+version: 1.3.0
+date: 2026-10-28
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -32,6 +32,9 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 | 2026-09-28    | Eduardo Batista                                            | v1.2.5 — ARCH-02 faz pre-flight (ruff check --select); com violação e lint verde no     |
 |               |                                                            | baseline, não liga a regra (⚠️ com motivo): o setup não quebra CI que passava.         |
 | 2026-10-14    | Eduardo Batista                                            | AGENTS.md como instrução única: referência ARCH-05 passa a ser verificada no AGENTS.md. Bloco na versão 6. |
+| 2026-10-28    | Eduardo Batista                                            | v1.3.0 — Reconhece a variante enxuta `ddd-pragmatico`: callout na §5.3.1, ressalvas no |
+|               |                                                            | Anemic (§10.6) e nos itens A.1/A.3 (§12), linha de UoW/Outbox na §11 e ARCH-03 com      |
+|               |                                                            | `containers` quando `ddd_detect.sh adotado`. Bloco na versão 7.                         |
 
 =================================================================================
 -->
@@ -46,7 +49,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: arquitetura-clean-code
-version: 6
+version: 9
 requires: [padrao-criacao-adrs]
 heuristics:
   - id: ARCH-01
@@ -54,8 +57,15 @@ heuristics:
     when: "! test -f .agents/rules/arquitetura-clean-code.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/arquitetura-clean-code.md" .agents/rules/arquitetura-clean-code.md
-    verify: "grep -q 'Soberania do Domínio' .agents/rules/arquitetura-clean-code.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/arquitetura-clean-code.md" > .agents/rules/arquitetura-clean-code.md
+    update: |
+      if test -f .agents/rules/arquitetura-clean-code.md && grep -q '<!-- Fonte canônica:' .agents/rules/arquitetura-clean-code.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/arquitetura-clean-code.md || ! grep -q '^paths:' .agents/rules/arquitetura-clean-code.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/arquitetura-clean-code.md" > .agents/rules/arquitetura-clean-code.md
+      fi
+      if test -f .claude/rules/arquitetura-clean-code.md && grep -q '<!-- Fonte canônica:' .claude/rules/arquitetura-clean-code.md && ! grep -q '^paths:' .claude/rules/arquitetura-clean-code.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/arquitetura-clean-code.md" .claude/rules/arquitetura-clean-code.md
+      fi
+    verify: "grep -q 'Soberania do Domínio' .agents/rules/arquitetura-clean-code.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/arquitetura-clean-code.md"
 
   - id: ARCH-02
     title: "Ruff fiscaliza Clean Code (§7.5: except silencioso E722/BLE001/S110; §7.2: complexidade C901)"
@@ -87,16 +97,46 @@ heuristics:
       sqlalchemy, requests e httpx — nunca com o pacote raiz inteiro (ex.: `src.app`) em source_modules: routers e
       repositories importam o framework por definição, e a dívida vira falsa. Adicione import-linter às dependências de
       desenvolvimento.
+      Estilo DDD enxuto: se `sh "$AI_GUIDES_RUNTIME/templates/architecture/ddd_detect.sh" adotado` sair 0 (projeto adota o
+      estilo enxuto: backend_style enxuto no manifesto, ou ADR ddd-pragmatico sem estilo declarado no manifesto; manifesto
+      purista não adota), o contrato é type = "layers" com `containers` por módulo (vertical slices) e a ordem canônica
+      `router > use_cases > service | policies > repository > models | schemas > exceptions`, ajustada às camadas reais do
+      projeto e decidida pelo pre-flight. Forma completa (o arquivo precisa da tabela [tool.importlinter] com root_packages,
+      o pacote raiz importável, prefixo de todos os containers: `["src"]` para módulos `src.app.<modulo>`; sem a chave o
+      lint-imports falha com KeyError. containers lista cada pacote de módulo, não o pacote raiz: os nomes em layers são
+      relativos a cada container; `src.app.<modulo>` é placeholder, liste cada módulo real):
+        [tool.importlinter]
+        root_packages = ["src"]
+
+        [[tool.importlinter.contracts]]
+        name = "Camadas por módulo (ddd-pragmatico)"
+        type = "layers"
+        containers = ["src.app.<modulo-a>", "src.app.<modulo-b>"]
+        layers = ["router", "(use_cases)", "service | (policies)", "repository", "models | schemas", "(exceptions)"]
+      Camada que não existe em algum módulo, inclusive uma irmã dentro de `|`: tire-a de layers ou marque-a opcional com
+      parênteses, como `(use_cases)` (sem os parênteses o lint-imports aborta com "Missing layer"). `|` separa irmãs
+      independentes dentro de uma mesma camada: irmãs (`|`) não se importam entre si, então `schemas` que importa `models`
+      (enums e tipos, convenção comum) quebra o contrato. Se essa é a convenção do projeto, o pre-flight põe `schemas` como
+      camada própria acima de `models` (`"schemas", "models", "(exceptions)"`): é ajuste às camadas reais, não dívida.
+      `exceptions` fica abaixo de `models` porque o modelo levanta as exceções de domínio do próprio módulo.
+      Se o import-linter instalado rejeitar a forma, o pre-flight falha: ajuste (ex.: um contrato por módulo) antes de
+      gravar qualquer coisa. Saída diferente de 0: contrato clássico acima.
       Pre-flight (obrigatório, antes de gravar o contrato): grave-o com a ferramenta de edição em
-      .importlinter-preflight.toml (formato [tool.importlinter]; contrato forbidden com pacote externo exige
-      include_external_packages = true) e rode com o runner e o PYTHONPATH do projeto, sem instalar nada no ambiente
-      global — ex.: `PYTHONPATH=src uv run --with import-linter lint-imports --config .importlinter-preflight.toml`
-      (poetry: `poetry run`; sem runner: `uvx --from import-linter lint-imports`). Apague o arquivo depois.
+      .importlinter-preflight.toml (tabela [tool.importlinter] com root_packages = ["<pacote raiz importável>"], também no
+      contrato clássico; contrato forbidden com pacote externo exige include_external_packages = true) e rode com o runner
+      e o PYTHONPATH do projeto, sem instalar nada no ambiente global — ex.:
+      `PYTHONPATH=. uv run --with import-linter lint-imports --config .importlinter-preflight.toml` (o diretório atual já
+      está no sys.path: `src` como pacote raiz resolve assim; se o pacote raiz fica dentro de `src/`, ex. `app`, use
+      `PYTHONPATH=src`; poetry: `poetry run`; sem runner: `uvx --from import-linter lint-imports`). Apague o arquivo depois.
+      Saída ≠ 0 com contratos "broken" é o sinal esperado de violações (siga o ramo "Há violações"), não é falha da
+      ferramenta: não repita o comando nem trate como erro de execução.
       Sem a saída desse comando NÃO registre ADR de dívida nem afirme violações: reporte que o pre-flight não rodou.
       NUNCA grave no projeto um contrato que o código atual viole.
       - Passou limpo: grave [tool.importlinter] no pyproject.toml e inclua lint-imports no alvo de lint.
       - Há violações: não grave o contrato ativo nem o ligue ao lint/CI. Registre a dívida numa ADR
-        NNNN-debito-contrato-camadas-python.md no diretório de ADRs do projeto (docs/adr/ se existir, senão docs/adrs/; próximo número, template de ADR do projeto) com o contrato
+        NNNN-debito-contrato-camadas-python.md no diretório de ADRs do projeto (docs/adr/ se existir, senão docs/adrs/;
+        próximo número, template de ADR do projeto; nome e estrutura do padrão do guia padrao-criacao-adrs — o
+        python3 .agents/scripts/adr/validate_adrs.py tem de seguir passando) com o contrato
         proposto e, copiadas da saída do pre-flight, as linhas `a.b -> c.d (l.N)` de cada import violador (o ARCH-06
         confere); deixe o contrato comentado no pyproject.toml apontando para a ADR. Não afrouxe o
         domínio nem refatore o código do usuário para passar. Enquanto a dívida existir, esta heurística fica ⚠️ e o
@@ -117,7 +157,9 @@ heuristics:
       ao projeto (pre-flight):
       - Passou limpo: crie o script "lint:deps": "depcruise src" e inclua-o no lint.
       - Há violações: não ligue lint:deps ao lint/CI; registre a dívida numa ADR
-        NNNN-debito-contrato-camadas-js.md no diretório de ADRs do projeto (docs/adr/ se existir, senão docs/adrs/; próximo número, template de ADR do projeto) com cada import
+        NNNN-debito-contrato-camadas-js.md no diretório de ADRs do projeto (docs/adr/ se existir, senão docs/adrs/;
+        próximo número, template de ADR do projeto; nome e estrutura do padrão do guia padrao-criacao-adrs — o
+        python3 .agents/scripts/adr/validate_adrs.py tem de seguir passando) com cada import
         violador e reporte ⚠️. Se a ADR já existe e ainda há violações, não mude nada.
     verify: |
       sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all node "ls .dependency-cruiser.* >/dev/null 2>&1"
@@ -187,6 +229,9 @@ Este documento compõe a tríade fundamental de engenharia de sistemas deste rep
      - [5.3.2. Clean Architecture no Frontend (Client-side)](#532-clean-architecture-no-frontend-client-side)
      - [5.3.3. Matriz Comparativa: Simetria Hexagonal Frontend vs Backend](#533-matriz-comparativa-simetria-hexagonal-frontend-vs-backend)
      - [5.3.4. Exemplo Conceitual Ilustrativo: Hexagonal / Clean Architecture](#534-exemplo-conceitual-ilustrativo-não-normativo--poliglota-hexagonal--clean-architecture)
+     - [5.3.5. Vertical Slice Architecture (VSA)](#535-vertical-slice-architecture-vsa)
+     - [5.3.6. Functional Core, Imperative Shell (FCIS)](#536-functional-core-imperative-shell-fcis)
+     - [5.3.7. Railway-Oriented Programming (ROP / Result Pattern)](#537-railway-oriented-programming-rop--result-pattern)
    - [5.4. Microsserviços e Sistemas Distribuídos](#54-microsserviços-e-sistemas-distribuídos)
    - [5.5. Event-Driven Architecture (EDA), CQRS e Event Sourcing](#55-event-driven-architecture-eda-cqrs-e-event-sourcing)
    - [5.6. Estilos Complementares: Microkernel, Space-Based e Blackboard](#56-estilos-complementares-microkernel-space-based-e-blackboard)
@@ -521,6 +566,7 @@ A engenharia de ponta repudia documentações em wikis desatualizadas ou PDFs es
 - **Diagrams-as-Code:** Diagramas são declarados textualmente com ferramentas determinísticas (**Mermaid**, **PlantUML** ou **Structurizr DSL**), permitindo diffs limpos em code review.
 - **arc42 Template:** Estrutura canônica de 12 seções (Introdução, Objetivos, Contexto/Escopo, Estratégia de Solução, Building Block View, Runtime View, Deployment View, Cross-cutting Concepts, Decisões de Design, Riscos e Glossário). Trate o arc42 como um armário: preencha apenas as gavetas relevantes para sua fase atual.
 - **Fitness Functions Automatizadas:** O conceito de *Building Evolutionary Architectures* (Neal Ford, Rebecca Parsons, Patrick Kua) propõe que restrições arquiteturais não devem depender apenas da disciplina humana no Code Review; elas devem ser **testes unitários e de integração automáticos executados no pipeline de CI**.
+- **Ingestão Canônica de Documentações Externas (Context7 MCP):** No desenvolvimento contemporâneo apoiado por agentes autônomos, alucinações e uso de APIs obsoletas ou depreciadas em frameworks/SDKs externos degradam a arquitetura. Adota-se o **Context7 MCP** (skill `context7-mcp` com `resolve-library-id` e `query-docs`) como fonte primária para consultar documentações oficiais versionadas e contratos tipados em tempo real antes de desenhar adaptadores ou integrar novas bibliotecas.
 
 **Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota):** Fitness Function automatizada para validação de regras de dependência (ilustrado em TypeScript/Node.js):
 
@@ -711,6 +757,8 @@ No desenvolvimento de serviços de backend, a arquitetura concêntrica garante q
              └─────────────────────────────────────────────────┘
                            LADO DRIVEN (Outbound)
 ```
+
+> **Variante Enxuta Sancionada (`ddd-pragmatico`):** backends com invariantes locais a uma entidade, um store transacional dominante, banco estável e equipe pequena/média podem adotar o estilo DDD enxuto: vertical slices (`router`, `service`, `repository`, `models`, `schemas`, `policies`, `exceptions`), o modelo ORM como entidade de domínio (sem Mappers obrigatórios) e, opcionalmente, Use Cases e Unit of Work. A variante só vale quando o projeto adota o estilo enxuto (`backend_style: enxuto` no manifesto, ou ADR `ddd-pragmatico` sem estilo declarado no manifesto; manifesto `purista` mantém o item), e tem gatilhos de graduação de volta ao purista (invariantes entre entidades, regras que não cabem no modelo ORM, domínio que exige banco para ser testado, segundo adaptador de persistência). Critérios na [Matriz de Escolha (§1.1)](guia-ddd-pragmatico-unit-of-work-use-cases.md#11-matriz-de-escolha) e gatilhos em [§1.2](guia-ddd-pragmatico-unit-of-work-use-cases.md#12-gatilhos-de-graduação-para-o-purista); o modelo híbrido está na [§3](guia-ddd-pragmatico-unit-of-work-use-cases.md#3-modelo-híbrido-orm-como-entidade-de-domínio) e a fronteira transacional (UoW com critério, persistência poliglota, Outbox) na [§6](guia-ddd-pragmatico-unit-of-work-use-cases.md#6-uow-com-critério-fronteira-transacional-persistência-poliglota-e-performance). Guia completo: `guia-ddd-pragmatico-unit-of-work-use-cases.md`.
 
 ##### 5.3.2. Clean Architecture no Frontend (Client-side)
 
@@ -947,6 +995,104 @@ export class PostgresOrderRepositoryAdapter implements OrderRepositoryPort {
 }
 ```
 
+##### 5.3.5. Vertical Slice Architecture (VSA)
+
+Proposta por Jimmy Bogard como contraponto à rigidez das camadas técnicas horizontais tradicionais, a **Vertical Slice Architecture** organiza o sistema em torno de **casos de uso ou funcionalidades de negócio completas (fatias verticais)**:
+
+```mermaid
+flowchart TD
+    subgraph Horizontal["Horizontal Slicing (Camadas Técnicas Tradicionais)"]
+        direction LR
+        Ctrl[Controllers] --> Svc[Services] --> Repo[Repositories] --> Ent[Entities]
+    end
+
+    subgraph Vertical["Vertical Slice Architecture (Fatiamento por Feature)"]
+        subgraph F1["Features/Orders/Create/"]
+            direction TB
+            EP1[CreateOrderEndpoint] --> Cmd1[CreateOrderCommand]
+            Cmd1 --> Val1[CreateOrderValidator] --> Hdl1[CreateOrderHandler]
+        end
+        subgraph F2["Features/Orders/GetDetails/"]
+            direction TB
+            EP2[GetOrderEndpoint] --> Qry2[GetOrderQuery]
+            Qry2 --> Raw2[GetOrderRawSqlHandler] --> Res2[GetOrderResponse]
+        end
+    end
+```
+
+- **Alta Coesão e Baixo Acoplamento:** Cada fatia vertical é autônoma. Alterar as regras do `CreateOrder` tem impacto zero em `CancelOrder` ou `GetOrderDetails`.
+- **Complexidade Proporcional por Fatia:** Fatias de leitura pura (*Queries*) podem executar projeções diretas em SQL/Dapper sem o custo desnecessário de carregar agregados e mapear entidades; fatias de escrita complexas (*Commands*) empregam validação profunda e invariantes ricas de domínio.
+- **Sinergia com CQRS:** Cada fatia vertical atua como um Command Handler ou Query Handler isolado (padrão MediatR / Dispatcher).
+
+##### 5.3.6. Functional Core, Imperative Shell (FCIS)
+
+Formulado por Gary Bernhardt, o padrão **Functional Core, Imperative Shell** estrutura a computação em duas zonas de fronteira estrita:
+
+```mermaid
+graph TD
+    subgraph Shell["Imperative Shell — Orquestrador com Efeitos Colaterais"]
+        HTTP[Recebe Requisição HTTP]
+        ReadDB[Lê Dados Brutos do Banco / APIs]
+        WriteDB[Persiste Alterações / Emite Mensagens]
+    end
+
+    subgraph Core["Functional Core — Núcleo Puro, Imutável e Determinístico"]
+        PureLogic[Funções Puras de Domínio / Regras Matemáticas]
+    end
+
+    HTTP --> ReadDB
+    ReadDB -->|Dados Puros| PureLogic
+    PureLogic -->|Decisão / Novo Estado| WriteDB
+```
+
+1. **Functional Core (Núcleo Funcional Puro):** Composto exclusivamente por funções puras e estruturas de dados imutáveis. Dado o mesmo input, produz incondicionalmente o mesmo output. Não executa operações de I/O, chamadas de rede, consultas a banco de dados ou leitura de relógio não-injetado.
+2. **Imperative Shell (Casca Imperativa):** Camada orquestradora que interage com o mundo externo impuro. Coleta todas as entradas necessárias (I/O, banco, relógio), alimenta o núcleo funcional puro, recolhe a decisão computada e executa os efeitos colaterais de persistência e comunicação.
+3. **Testabilidade Máxima:** 90% da lógica reside no Functional Core e é testada com testes unitários em microssegundos sem mocks, fakes ou contêineres de banco.
+
+##### 5.3.7. Railway-Oriented Programming (ROP / Result Pattern)
+
+Popularizado por Scott Wlaschin, o **Railway-Oriented Programming** substitui o lançamento indiscriminado de exceções para controle de fluxo pelo tratamento explícito de caminhos de sucesso e falha através de tipos discriminados (`Result<T, E>`):
+
+```text
+Entrada ──► [Validação de Schema] ──► [Regra de Saldo] ──► [Persistência] ──► Sucesso (Ok)
+                  │                          │                   │
+                  └── Falha ─────────────────┴── Falha ──────────┴──────────► Falha (Err)
+```
+
+- **Trilhos Paralelos (Dois Caminhos):** Toda operação retorna `Result<TValue, TError>`. Funções encadeadas via composição monádica (`flatMap` / `and_then`) são executadas sequencialmente apenas enquanto o resultado permanecer no trilho de sucesso (`Ok`). Se qualquer etapa falhar (`Err`), o fluxo é imediatamente chaveado para o trilho de erro, contornando as etapas seguintes.
+- **Erros de Negócio como Cidadãos de Primeira Classe:** Erros previstos de domínio (ex.: `CustomerNotFoundError`, `InsufficientFundsError`) não são tratados como exceções inesperadas, mas como retornos tipados tipificados e exaustivos em tempo de compilação.
+- **Exceções Reservadas a Desastres:** `try/catch` é restrito a falhas não recuperáveis do ambiente (ex.: queda de conexão física, OutOfMemoryError).
+
+**Exemplo Prático em TypeScript (Padrão Result / ROP):**
+
+```typescript
+// Contrato de Tipo Discriminado Result<T, E>
+export type Result<T, E> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
+
+export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
+
+// Composição monádica (flatMap)
+export const flatMap = <T, E, U>(
+  result: Result<T, E>,
+  fn: (val: T) => Result<U, E>
+): Result<U, E> => (result.ok ? fn(result.value) : result);
+
+// Exemplo de Use Case sem try/catch para regras de negócio
+export function transferFunds(
+  sourceAccount: Account,
+  targetAccount: Account,
+  amount: number
+): Result<TransferReceipt, InsufficientFundsError | InactiveAccountError> {
+  const step1 = validateAccountActive(sourceAccount);
+  const step2 = flatMap(step1, () => checkSufficientFunds(sourceAccount, amount));
+  const step3 = flatMap(step2, () => executeTransfer(sourceAccount, targetAccount, amount));
+  return step3;
+}
+```
+
 #### 5.4. Microsserviços e Sistemas Distribuídos
 
 Microsserviços são serviços implantáveis e executáveis de forma independente, modelados em torno de um domínio de negócio específico, comunicando-se através de protocolos de rede agnósticos (HTTP/REST, gRPC, Filas/Tópicos).
@@ -1027,6 +1173,8 @@ Em sistemas de altíssima escala e concorrência, o modelo tradicional CRUD sín
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Monólito Modular** | Baixo a Médio | Alta | Altíssima | Mínimo | Alta (Vertical / Réplicas) | 90% das empresas, startups e sistemas em expansão. |
 | **Clean / Hexagonal** | Mínimo | Máxima (Isolada) | Alta | Mínimo a Baixo | Alta | Domínios ricos, regras de negócio complexas, sistemas duráveis. |
+| **Vertical Slice (VSA)** | Mínimo entre features | Alta por fatia | Altíssima | Baixo | Alta | APIs REST/GraphQL focadas em casos de uso, CQRS prático. |
+| **Functional Core (FCIS)** | Zero no Core | Extrema (Zero Mocks) | Alta | Mínimo | Alta | Mecanismos de cálculo, regras financeiras, faturamento, gaming. |
 | **Microsserviços** | Baixo (Lógico) | Média (Exige Mocks/E2E) | Complexa | Altíssimo | Extrema (Granular) | Múltiplas equipes grandes, cargas heterogêneas extremas. |
 | **Event-Driven / EDA** | Mínimo (Temporal) | Desafiadora | Média a Complexa | Alto | Máxima | Processamento assíncrono, telemetria, streaming e IoT. |
 | **Microkernel (Plugins)** | Baixo | Alta | Alta | Baixo | Média | Ferramentas de desenvolvedor, extensões de produtos SaaS. |
@@ -1680,6 +1828,8 @@ Criar estruturas complexas de herança, fábricas genéricas e classes abstratas
 #### 6. Anemic Domain Model (Modelo de Domínio Anêmico)
 Entidades de negócio são reduzidas a sacos passivos de dados contendo apenas *getters* e *setters*, enquanto toda a lógica e validações de negócio são sequestradas por classes monolíticas de "Serviço" (`OrderService` com 4.000 linhas). Viola os princípios básicos da orientação a objetos e destrói o encapsulamento.
 
+> **Ressalva (variante `ddd-pragmatico`):** Quando o projeto adota o estilo enxuto (`backend_style: enxuto` no manifesto, ou ADR `ddd-pragmatico` sem estilo declarado no manifesto; manifesto `purista` mantém o item), a regra de negócio morando em um *service* coeso e testável é trade-off aceito, não anti-padrão, desde que o modelo ORM mantenha as invariantes locais (modelo híbrido). Vira dívida quando o service cresce até virar *God Service* (múltiplos atores de negócio, regra duplicada entre services, arquivo inavegável): é o sinal para extrair domain service/agregado ou graduar o módulo ao purista (gatilhos na [§1.2](guia-ddd-pragmatico-unit-of-work-use-cases.md#12-gatilhos-de-graduação-para-o-purista) do guia `ddd-pragmatico`).
+
 #### 7. Distributed Monolith (Monólito Distribuído)
 Um sistema fragmentado em dezenas de microsserviços que compartilham o mesmo banco de dados relacional e dependem de cadeias síncronas de chamadas HTTP para completar qualquer transação. Reúne o pior dos dois mundos: toda a complexidade operacional da rede com todo o acoplamento do pior monólito.
 
@@ -1699,6 +1849,7 @@ Esta matriz atua como manual de diagnóstico rápido para Tech Leads identificar
 | Erros de "NullReferenceException" ou "TypeError: cannot read properties of undefined" frequentes em produção. | Ausência de validação em fronteiras e uso permissivo de valores nulos. | **Value Objects** auto-validados + **Null Object Pattern** + Tipos Opcionais. |
 | Dificuldade extrema para escrever testes unitários sem levantar Docker e bancos reais. | Núcleo de domínio acoplado a frameworks e bibliotecas concretas de persistência (DIP violado). | **Hexagonal Architecture (Ports & Adapters)** com inversão de dependências. |
 | Código monolítico legado inavegável, mas o negócio não pode parar as entregas. | Débito técnico acumulado e risco fatal de uma reescrita Big Bang. | **Strangler Fig Pattern** com roteamento gradual via API Gateway. |
+| Transação longa (HTTP externo ou e-mail com a sessão aberta) ou Unit of Work atravessando stores distintos (relacional + BigQuery/Mongo/Redis). | Fronteira transacional sem critério: o UoW virou "sessão global" e o ganho de atomicidade só existe dentro de um único recurso transacional. | **Unit of Work com critério** (curto, um store por UoW, `commit` só no Use Case/service) + **Transactional Outbox** para consistência entre stores (guia `ddd-pragmatico`, [§6](guia-ddd-pragmatico-unit-of-work-use-cases.md#6-uow-com-critério-fronteira-transacional-persistência-poliglota-e-performance)). |
 
 ---
 
@@ -1707,9 +1858,9 @@ Esta matriz atua como manual de diagnóstico rápido para Tech Leads identificar
 Utilize este checklist em sessões de revisão de design técnico (RFCs) e aprovação de Pull Requests críticos:
 
 #### A. Soberania do Domínio e Fronteiras
-- [ ] As entidades do domínio são puras e não dependem de decorators ou classes de ORMs (ex.: TypeORM, SQLAlchemy, Eloquent)?
+- [ ] As entidades do domínio são puras e não dependem de decorators ou classes de ORMs (ex.: TypeORM, SQLAlchemy, Eloquent)? *(Não se aplica quando o projeto adota o estilo enxuto (`backend_style: enxuto` no manifesto, ou ADR `ddd-pragmatico` sem estilo declarado no manifesto; manifesto `purista` mantém o item): no modelo híbrido o modelo ORM é a entidade de domínio.)*
 - [ ] A regra de dependência incondicional está sendo preservada (as camadas internas desconhecem a infraestrutura externa)?
-- [ ] Mapeadores de fronteira (Mappers) traduzem explicitamente os DTOs de entrada e modelos do banco para entidades de domínio?
+- [ ] Mapeadores de fronteira (Mappers) traduzem explicitamente os DTOs de entrada e modelos do banco para entidades de domínio? *(Não se aplica quando o projeto adota o estilo enxuto (`backend_style: enxuto` no manifesto, ou ADR `ddd-pragmatico` sem estilo declarado no manifesto; manifesto `purista` mantém o item): schemas na borda e modelo ORM no núcleo bastam; o Mapper só entra onde houver ganho real.)*
 
 #### B. Rigor em Princípios de Design e Clean Code
 - [ ] Cada classe ou use case possui um único ator como razão para mudar (SRP)?
@@ -1723,6 +1874,11 @@ Utilize este checklist em sessões de revisão de design técnico (RFCs) e aprov
 - [ ] Há testes unitários herméticos garantindo a integridade dos Use Cases sem depender de rede ou banco de dados externo?
 - [ ] A solução evita abstrações prematuras e obedece ao princípio YAGNI?
 - [ ] As exceções lançadas são tipadas semanticamente dentro do domínio de negócio?
+
+#### D. Arquiteturas Contemporâneas e Fluxos Funcionais
+- [ ] Quando adotada Vertical Slice Architecture (VSA), cada fatia encapsula seu próprio comando/query, handler e DTOs sem acoplamento horizontal entre fatias?
+- [ ] Quando adotado Functional Core, Imperative Shell (FCIS), a lógica de negócio pura reside no núcleo imutável livre de efeitos colaterais, delegando I/O à casca imperativa?
+- [ ] Fluxos de negócio com múltiplas etapas utilizam Railway Oriented Programming (ROP) retornando tipos `Result<T, E>` sem fluxo de controle oculto por exceções?
 
 ---
 

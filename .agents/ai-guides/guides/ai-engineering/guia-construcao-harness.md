@@ -1,7 +1,7 @@
 # 🚀 Guia Prático de Construção e Operação de Harness de Alta Maturidade para Agentes de IA
 
 **Data**: 28 de Setembro de 2026
-**Versão**: 1.3.4 — `AGENTS.md` como instrução única (Pilar 1, §6.2, §6.2.1, checklist); HN3-12 verifica a referência do guia no `AGENTS.md`. 1.3.3 — scripts de sincronização de memória copiam os `.md` sem `rsync`, que o Git Bash (Windows) não tem. 1.3.2 — HN3-08 confere os servidores `sequential_thinking` e `context7` em `mcpServers` (antes bastava a chave, mesmo vazia). 1.3.1 — hooks de governança resolvem a raiz do projeto (funcionam a partir de subdiretórios) e HN3-04/HN3-05 atualizam qualquer hook de governança que não resolva a raiz em projetos já configurados; verify-semver.sh sai sem rodar git em comandos que não são push/merge; exemplos de hook sem `.md` no regex do Graphify. 1.3.0 — Heurísticas Executáveis (slug `construcao-harness`) com tabela de cobertura pelos guias `harness-commit-memoria`, `graph-engineering`, `semver-versioning` e `testing-backend`
+**Versão**: 1.4.0 — HN3-13/HN3-14 (opt-in) instalam o runtime de Token Economy e seus hooks via `/setup`. 1.3.4 — `AGENTS.md` como instrução única (Pilar 1, §6.2, §6.2.1, checklist); HN3-12 verifica a referência do guia no `AGENTS.md`. 1.3.3 — scripts de sincronização de memória copiam os `.md` sem `rsync`, que o Git Bash (Windows) não tem. 1.3.2 — HN3-08 confere os servidores `sequential_thinking` e `context7` em `mcpServers` (antes bastava a chave, mesmo vazia). 1.3.1 — hooks de governança resolvem a raiz do projeto (funcionam a partir de subdiretórios) e HN3-04/HN3-05 atualizam qualquer hook de governança que não resolva a raiz em projetos já configurados; verify-semver.sh sai sem rodar git em comandos que não são push/merge; exemplos de hook sem `.md` no regex do Graphify. 1.3.0 — Heurísticas Executáveis (slug `construcao-harness`) com tabela de cobertura pelos guias `harness-commit-memoria`, `graph-engineering`, `semver-versioning` e `testing-backend`
 **Status**: Aprovado / Guia Operacional
 **Escopo**: Dual-Harness (OpenClaude / Claude Code & Gemini CLI)
 **Autor**: Equipe de Engenharia de IA & Arquitetura de Sistemas
@@ -32,7 +32,7 @@ O que resta — ferramentas auxiliares, scripts de governança e hooks de bloque
 
 ```yaml heuristics
 guide: construcao-harness
-version: 4
+version: 6
 requires: [harness-commit-memoria, graph-engineering, semver-versioning]
 heuristics:
   - id: HN3-01
@@ -74,10 +74,12 @@ heuristics:
     depends_on: [HN3-01, HN3-03]
 
   - id: HN3-06
-    title: Formatação e lint zero-turn em .py (PostToolUse Write|Edit → make format && make lint)
-    when: "grep -qs '^lint:' Makefile && grep -qs '^format:' Makefile && ! grep -q 'make format' .claude/settings.json 2>/dev/null"
+    title: Formatação rápida em .py (PostToolUse Write|Edit → make format)
+    when: "grep -qs '^format:' Makefile && ! grep -q 'make format' .claude/settings.json 2>/dev/null"
     do: |
       python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PostToolUse --matcher 'Write|Edit'
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PostToolUse --matcher 'Write|Edit' --replace 'make format && make lint'
     verify: "grep -q 'make format' .claude/settings.json"
     depends_on: [HN3-01]
     optional: true
@@ -88,16 +90,45 @@ heuristics:
     do: |
       mkdir -p .agents/rules
       cp "$AI_GUIDES_RUNTIME/templates/harness/core-skills.md" .agents/rules/core-skills.md
+    update: |
+      for dst in .agents/rules/core-skills.md .claude/rules/core-skills.md; do
+        if test -f "$dst" && grep -q 'Graphify antes de Grep' "$dst"; then
+          cp "$AI_GUIDES_RUNTIME/templates/harness/core-skills.md" "$dst"
+          if test -d docs/adr && ! test -d docs/adrs; then
+            sed 's#docs/adrs/#docs/adr/#g' "$dst" > "$dst.tmp" && mv "$dst.tmp" "$dst"
+          fi
+        fi
+      done
     verify: "grep -q 'Graphify antes de Grep' .agents/rules/core-skills.md"
 
+  - id: HN3-13
+    title: Runtime de Token Economy copiado para .claude/ (opt-in; grava estado em ~/.config/stoneage e ~/.config/ponytail)
+    when: "! cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py\" .claude/token_economy_runtime.py 2>/dev/null"
+    do: |
+      mkdir -p .claude
+      cp "$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py" .claude/token_economy_runtime.py
+    verify: "cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py\" .claude/token_economy_runtime.py"
+    optional: true
+
+  - id: HN3-14
+    title: Hooks SessionStart/SubagentStart/UserPromptSubmit do Token Economy registrados (opt-in)
+    when: "! python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" \"$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json\" .claude/settings.json --check 2>/dev/null"
+    do: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json" .claude/settings.json
+    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" \"$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json\" .claude/settings.json --check"
+    depends_on: [HN3-13]
+    optional: true
+
   - id: HN3-08
-    title: Gemini CLI com MCPs sequential_thinking e context7 (.gemini/settings.json)
-    when: "! python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'sequential_thinking','context7'} <= {k.replace('-','_') for k in m})\" 2>/dev/null"
+    title: Gemini CLI com MCP context7 (.gemini/settings.json)
+    when: "! python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'context7'} <= set(m))\" 2>/dev/null"
     do: |
       agent: Faça merge em .gemini/settings.json (crie se não existir) das chaves "general", "experimental" e "mcpServers"
       de "$AI_GUIDES_RUNTIME/templates/harness/gemini-mcp.json", preservando "hooks" e demais chaves existentes.
       Valide com: python3 -c "import json; json.load(open('.gemini/settings.json'))".
-    verify: "python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'sequential_thinking','context7'} <= {k.replace('-','_') for k in m})\""
+    update: |
+      python3 -c "import json,pathlib; p=pathlib.Path('.gemini/settings.json'); d=json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}; m=d.setdefault('mcpServers',{}); m.pop('sequential_thinking',None); m.pop('sequential-thinking',None); m.setdefault('context7',{'command':'npx','args':['-y','@upstash/context7-mcp@latest']}); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')"
+    verify: "python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'context7'} <= set(m))\""
     optional: true
 
   - id: HN3-09
@@ -748,6 +779,36 @@ flowchart TD
 
 ---
 
+#### 4.3 Ecossistema de Extensões Externas & Servidores MCP Especializados
+
+Além das skills nativas e processuais, o Harness se integra ao ecossistema de ferramentas externas, servidores MCP (*Model Context Protocol*) e CLIs de alta especialização para elevar a precisão técnica e eliminar alucinações:
+
+| Extensão / Ferramenta | Protocolo / Tipo | Gatilhos & Missão no Fluxo | Benefício Arquitetural no Harness |
+| :--- | :--- | :--- | :--- |
+| **Context7 (`context7-mcp`)** | Servidor MCP | Pesquisa de bibliotecas, APIs e frameworks modernos (`resolve-library-id`, `query-docs`). | Injeta documentação oficial viva e tipada no contexto, impedindo que o agente alucine APIs obsoletas de bibliotecas (Next.js 15, FastAPI, Tailwind v4). |
+| **Chrome DevTools (`chrome-devtools`)** | Servidor MCP | Inspeção ao vivo de runtime, testes de acessibilidade (`a11y-debugging`), heap memory leaks (`memory-leak-debugging`) e cookies (`cookie-debugging`). | Permite ao agente auditar interfaces web em navegadores reais, inspecionando contrastes visuais, erros de console e vazamentos de memória no DOM. |
+| **Scrapling (`scrapling-official`)** | Skill / CLI Python | Web scraping adaptativo, bypass de anti-bots (Cloudflare Turnstile, Altcha), stealth browsing e renderização JS. | Extração automatizada e indetectável de dados web externos quando APIs oficiais não estão disponíveis, sem ser bloqueado por WAFs. |
+| **Mobbin (`mobbin`)** | Plugin / Skill | Benchmarks visuais de UI/UX reais de mercado para iOS, Android e Web. | Base empírica de produtos reais para desenhar fluxos de onboarding, autenticação, checkout e configurações sem criar interfaces genéricas. |
+| **Genjutsu Suite (`genjutsu`, `cast`, `paint`, `bunshin`)** | Plugin / Skills | Direção de arte anti-AI-slop, micro-interações, efeitos visuais avançados e creative coding em CSS/GSAP/Three.js. | Eleva interfaces além de templates genéricos, criando wow-factor visual alinhado a Motion Design e Tokens. |
+| **Reverse Engineer Anything & Reversa (`reversa`, `reverse-engineer-anything`)** | Skills / Ferramentas | Engenharia reversa de binários nativos, firmwares, apps Electron/JS empacotados e análise forense de monolitos legados. | Extração de especificações e feature maps de artefatos compilados ou bases legadas sem documentação prévia. |
+| **Vídeo Programático (`remotion-best-practices`, `video-use`)** | Skills Especializadas | Criação programática de vídeo em React (Remotion) e edição/transcrição/legendagem conversacional de vídeo. | Automação completa de pipelines de vídeo para marketing, tutoriais de produto e apresentações técnicas. |
+
+#### 4.4 O Padrão Arquitetural MCP 1.0 (Model Context Protocol) e Transports Contemporâneos
+
+O **Model Context Protocol (MCP)** é o padrão aberto universal da indústria para conectar modelos de linguagem a ferramentas, dados e serviços externos. O Harness adota os seguintes princípios de engenharia MCP:
+
+1. **Transports Canônicos:**
+   - **`stdio` (Standard Input/Output):** Transporte local primário para processos subprocessos na mesma máquina (scripts Python, executáveis Node.js/Rust, CLI wrappers). Baixíssima latência e isolamento seguro de processo sem abertura de portas de rede.
+   - **`sse` (Server-Sent Events) & HTTP Streaming:** Transporte para servidores MCP remotos ou desacoplados em contêineres e clusters de nuvem, viabilizando streaming contínuo e determinístico de eventos do servidor para o cliente.
+2. **Primitivas Fundamentais de MCP:**
+   - **Tools (Ferramentas):** Funções computacionais executáveis com schemas JSON rigorosamente tipados que o agente invoca de forma determinística.
+   - **Resources (Recursos):** Dados contextuais somente-leitura anexáveis dinamicamente à memória de trabalho do modelo (arquivos, logs, registros de banco).
+   - **Prompts (Modelos de Interação):** Templates estruturados e reutilizáveis guiando o modelo em tarefas canônicas especializadas.
+3. **Lazy-Loading de Ferramentas e Otimização de Janela de Contexto:**
+   - Em ecossistemas com múltiplos servidores e dezenas de ferramentas, injetar antecipadamente todos os schemas de ferramentas consome até 30% do orçamento de tokens da sessão. O Harness adota resolução preguiçosa (*lazy-loading via `call_mcp_tool`* e schemas sob demanda), preservando o contexto ativo para o código real.
+
+---
+
 ### 🧠 5. Memória Persistente, Estratégias de Git Hooks e Dual-Harness
 
 À medida que um repositório evolui e múltiplos agentes e desenvolvedores interagem com a codebase, o conhecimento sobre decisões arquiteturais, bugs superados, refinamentos de esquema e convenções de teste não pode ficar restrito a janelas de contexto temporárias ou à memória volátil do modelo de linguagem. A infraestrutura do Harness deve garantir a **persistência determinística de memória** e a **sincronização automática entre o time** via versionamento no Git.
@@ -959,8 +1020,8 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "(jq -r '.tool_response.filePath // .tool_input.file_path' | grep -E '\\.py$' && make format && make lint) || true",
-            "statusMessage": "Formatando e corrigindo lint com Ruff..."
+            "command": "(jq -r '.tool_response.filePath // .tool_input.file_path' | grep -E '\\.py$' && make format) || true",
+            "statusMessage": "Formatando código com Ruff..."
           }
         ]
       },
@@ -969,8 +1030,19 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(jq -r \".tool_response.filePath // .tool_input.file_path\"); if echo \"$FILE\" | grep -q \"\\.graphifyignore$\"; then /Users/<SEU_USER>/.local/bin/graphify extract . --force --code-only; elif echo \"$FILE\" | grep -qE \"\\.(py|ts|js|go|rs|java|php|cs)$\"; then /Users/<SEU_USER>/.local/bin/graphify update .; fi || true",
-            "statusMessage": "Atualizando grafo de conhecimento com Graphify..."
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" mark",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" flush --background --prune-cache",
+            "statusMessage": "Disparando atualização assíncrona do Grafo de Conhecimento em background..."
           }
         ]
       }
@@ -1016,7 +1088,18 @@ exit 0
 # verify-semver.sh
 # Garante de forma automatizada que a versão SemVer seja atualizada antes de realizar merges ou pushes na branch main / develop
 
-COMMAND=$(jq -r '.tool_input.command // empty' 2>/dev/null)
+INPUT_DATA=""
+if [ ! -t 0 ]; then
+    INPUT_DATA=$(cat 2>/dev/null)
+fi
+
+COMMAND=""
+if command -v jq >/dev/null 2>&1; then
+    COMMAND=$(echo "$INPUT_DATA" | jq -r '.tool_input.command // empty' 2>/dev/null)
+fi
+if [ -z "$COMMAND" ] && [ -n "$INPUT_DATA" ]; then
+    COMMAND=$(echo "$INPUT_DATA" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' 2>/dev/null | head -n 1 | cut -d'"' -f4)
+fi
 
 if [ -z "$COMMAND" ]; then
     exit 0
@@ -1082,32 +1165,56 @@ if [ "$IS_PUSH_PROTECTED" = true ] || [ "$IS_MERGE_INTO_PROTECTED" = true ]; the
         exit 0
     fi
 
-    VERSION_LOCAL=""
-    VERSION_BASE=""
+    # Coleta manifestos candidatos (raiz e subpastas comuns / monorepos)
+    MANIFEST_CANDIDATES=("pyproject.toml" "package.json" "VERSION" "Cargo.toml" "backend/pyproject.toml" "frontend/package.json" "api/pyproject.toml" "web/package.json" "app/pyproject.toml")
 
-    # 1. Python (pyproject.toml)
-    if [ -f "$ROOT_DIR/pyproject.toml" ]; then
-        # Lê a versão da branch que está sendo promovida/mergeada
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+    # Inclui manifestos rastreados pelo git em subdiretórios
+    for extra_manifest in $(git ls-files "*pyproject.toml" "*package.json" "*Cargo.toml" 2>/dev/null | grep -vE "^(\.venv|venv|node_modules|vendor)/" | head -n 10); do
+        [ -n "$extra_manifest" ] && MANIFEST_CANDIDATES+=("$extra_manifest")
+    done
 
-        VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-    # 2. Node / Angular (package.json)
-    elif [ -f "$ROOT_DIR/package.json" ]; then
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-        [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/package.json" 2>/dev/null)
+    for REL_MANIFEST in "${MANIFEST_CANDIDATES[@]}"; do
+        [ ! -f "$ROOT_DIR/$REL_MANIFEST" ] && continue
 
-        VERSION_BASE=$(git show "${BASE_REF}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-    fi
+        VERSION_LOCAL=""
+        VERSION_BASE=""
 
-    if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
-        MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em pyproject.toml ou package.json."
-        echo "{\"continue\": false, \"stopReason\": \"$MSG\"}"
-        exit 0
-    fi
+        case "$REL_MANIFEST" in
+            *pyproject.toml|*Cargo.toml)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                ;;
+            *package.json)
+                if command -v jq >/dev/null 2>&1; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                    [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                fi
+                if [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ]; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                    [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E '"version"' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f4)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                fi
+                ;;
+            *VERSION)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(head -n 1 "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | tr -d '[:space:]')
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                ;;
+        esac
+
+        if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
+            MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) em ${REL_MANIFEST} na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em ${REL_MANIFEST}."
+            printf '{"continue": false, \"stopReason\": \"%s\"}\n' "$MSG"
+            exit 0
+        fi
+    done
 fi
 
 exit 0
@@ -1217,13 +1324,9 @@ O Gemini CLI utiliza seu próprio arquivo de configuração com nomenclatura dif
     "autoMemory": true
   },
   "mcpServers": {
-    "sequential_thinking": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"]
-    },
     "context7": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"]
+      "args": ["-y", "@upstash/context7-mcp@latest"]
     }
   },
   "hooks": {
