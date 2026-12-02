@@ -48,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: resiliencia-defensiva
-version: 6
+version: 8
 requires: []
 heuristics:
   - id: RESIL-01
@@ -56,8 +56,15 @@ heuristics:
     when: "! test -f .agents/rules/resiliencia-defensiva.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" .agents/rules/resiliencia-defensiva.md
-    verify: "grep -q 'Timeouts Granulares' .agents/rules/resiliencia-defensiva.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" > .agents/rules/resiliencia-defensiva.md
+    update: |
+      if test -f .agents/rules/resiliencia-defensiva.md && grep -q '<!-- Fonte canônica:' .agents/rules/resiliencia-defensiva.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/resiliencia-defensiva.md || ! grep -q '^paths:' .agents/rules/resiliencia-defensiva.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" > .agents/rules/resiliencia-defensiva.md
+      fi
+      if test -f .claude/rules/resiliencia-defensiva.md && grep -q '<!-- Fonte canônica:' .claude/rules/resiliencia-defensiva.md && ! grep -q '^paths:' .claude/rules/resiliencia-defensiva.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" .claude/rules/resiliencia-defensiva.md
+      fi
+    verify: "grep -q 'Timeouts Granulares' .agents/rules/resiliencia-defensiva.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/resiliencia-defensiva.md"
 
   - id: RESIL-02
     title: "Ruff fiscaliza requisições sem timeout (§I Timeout: S113)"
@@ -119,14 +126,23 @@ heuristics:
   - id: RESIL-06
     title: "Respostas de erro padronizadas em RFC 9457 (application/problem+json) por padrão em projetos novos ou evolução sugerida de RFC 7807 (§4.2)"
     when: |
-      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -Eq --untracked 'application/problem\+json|RFC[ -]?9457|ProblemDetails|problem_details' -- ':!.agents' ':!docs' ':!*.md'
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -Eq --untracked 'application/problem\+json|RFC[ -]?9457|ProblemDetails?|APPLICATION_PROBLEM_JSON|problem_details' -- ':!.agents' ':!docs' ':!*.md'
     do: |
       agent: Conforme §4.2, inspecione como a API backend formata respostas HTTP de erro (4xx/5xx):
       1. **Projeto novo ou sem tratamento padronizado de erro / sem RFC:** implemente **por padrão a RFC 9457 (Problem Details for HTTP APIs)** (`Content-Type: application/problem+json`) em um exception handler centralizado da stack, retornando os campos canônicos `type` (URI/identificador estável do erro; use `"about:blank"` apenas quando `title` for idêntico à razão HTTP padrão), `title`, `status`, `detail`, `instance` e a extensão `errors` (array de falhas por campo em erros 400/422), sem jamais expor stack traces ou exceções de banco, e escreva teste automatizado provando o retorno `application/problem+json`.
       2. **Projeto existente que já possui RFC 7807 ou envelope próprio de erro em produção:** **NÃO force a troca destrutiva** para não quebrar consumidores ativos.
          - Se o projeto já usa **RFC 7807** (formalmente obsoletada pela RFC 9457 em jul/2023): sugira ao usuário atualizar para a **RFC 9457** (100% retrocompatível no media type `application/problem+json`, adicionando a extensão `errors[]` para múltiplos problemas e disciplina de `type: "about:blank"`) e anote a referência `RFC 9457` no handler de erros.
          - Se o projeto usa envelope legado próprio: sugira adotar a **RFC 9457** em novas rotas/versões (`/api/v2`) ou via negociação `Accept: application/problem+json` e documente a diretriz `RFC 9457` no handler central ou ADR de contrato para satisfazer o verify sem quebrar clientes legados.
-    verify: "git grep -Eq --untracked 'application/problem\\+json|RFC[ -]?9457|ProblemDetails|problem_details' -- ':!.agents' ':!docs' ':!*.md'"
+    update: |
+      agent: Atualização incremental para a v6 do guia de Resiliência Defensiva (§4.2 — RFC 9457 Problem Details):
+      1. Se a API já possui handler RFC 7807 (`application/problem+json`), evolua de forma 100% retrocompatível para a
+         **RFC 9457** (garantindo `type: "about:blank"` quando aplicável e extensão `errors` em validações 400/422) e
+         registre a referência `RFC 9457` no handler.
+      2. Se a API não possui Problem Details nem envelope legado congelado, adicione o exception handler RFC 9457
+         (`Content-Type: application/problem+json`) com teste automatizado provando o retorno.
+      3. Se a API usa envelope legado consumido em produção que não pode mudar agora, documente a diretriz `RFC 9457`
+         para novas rotas no handler central sem quebrar os consumidores atuais.
+    verify: "git grep -Eq --untracked 'application/problem\\+json|RFC[ -]?9457|ProblemDetails?|APPLICATION_PROBLEM_JSON|problem_details' -- ':!.agents' ':!docs' ':!*.md'"
     optional: true
 ```
 
@@ -494,6 +510,17 @@ export class EstoqueService {
 
 - **Cascata Decrescente Obrigatória:** Se a experiência do usuário tem teto de $5s$, a camada de borda deve ter timeout de $<5s$, o backend de $<4s$ e a chamada interna de banco/API de $<3s$ ($A > B > C$). Se o serviço interno tiver timeout maior que o externo, o chamador desistirá antes e o processamento interno será descartado como lixo (_wasted compute_).
 - **Calibragem por Métricas Reais:** Nunca defina timeouts por intuição. Utilize $p99 \times 1.5$. Timeouts agressivos demais convertem variações saudáveis de latência em falhas prematuras.
+
+##### ⏱️ Padrão Avançado: Distributed Deadlines (Deadlines Distribuídos e Fail-Fast via W3C Baggage)
+
+Em sistemas distribuídos com chamadas encadeadas em múltiplos saltos ($A \to B \to C \to D$), timeouts estáticos isolados por nó falham em evitar processamento zumbi (*Wasted Compute*):
+
+- **Propagação do Prazo Residual:** O ponto de entrada (API Gateway / BFF) calcula o prazo absoluto da transação (`deadline = now() + 2500ms`) e propaga esse timestamp nos cabeçalhos de contexto distribuído via **W3C Baggage** (`baggage: request-deadline-ms=1730000000000`) e OpenTelemetry Context.
+- **Fail-Fast Pró-Ativo no Downstream:** Cada microsserviço subsequente na cadeia calcula o tempo restante antes de executar qualquer operação intensiva:
+  $$\text{tempo\_residual} = \text{deadline} - \text{agora}()$$
+  Se $\text{tempo\_residual} < \text{custo\_mínimo\_op}$ (ex.: restam $20\text{ms}$ para uma query que exige pelo menos $50\text{ms}$), o serviço aborta preventivamente com `HTTP 504 Gateway Timeout` e header `X-Deadline-Exceeded: true`, poupando banco de dados, CPU e conexões de transações que o cliente já abandonou.
+- **Premissa de Relógio Sincronizado (NTP & Clock Drift):** O padrão assume que os nós do cluster mantêm relógios sincronizados via NTP (ex.: Amazon Time Sync Service / Chrony). Para absorver drifts de 1 a 10ms típicos entre zonas de disponibilidade, utilize margem de tolerância:
+  $$\text{tempo\_residual} < \text{custo\_mínimo\_op} + 50\text{ms}$$
 
 ---
 
@@ -1172,6 +1199,23 @@ export class BuscaItensComponent {
   }
 }
 ```
+
+##### 🚦 Padrão Avançado: Adaptive Concurrency Limits (Limitação Adaptativa via Lei de Little)
+
+Limites estáticos de concorrência (`max_connections = 100`) são perigosos: ou subutilizam o hardware em períodos normais ou causam esgotamento de threads quando o banco fica momentaneamente lento. A limitação adaptativa aplica a **Lei de Little** ($L = \lambda W$) e algoritmos de controle de congestionamento de rede (**TCP Vegas / CoDel / Netflix Concurrency Limits**):
+
+- **Monitoramento de RTT:** O limitador mede continuamente o tempo mínimo de resposta em carga ideal ($RTT_{\min}$) e o tempo de resposta mediano da janela recente ($RTT$).
+- **Detecção de Filas:** Quando $RTT > RTT_{\min} \times \alpha$, o sistema detecta que o hardware começou a enfileirar requisições em vez de processá-las em paralelo.
+- **Ajuste Dinâmico (AIMD):** O teto de concorrência permitida é reduzido multiplicativamente para proteger o servidor contra colapso (*Load Shedding* descartando requisições com `HTTP 503` ou `HTTP 429`); quando a latência volta ao $RTT_{\min}$, o teto é ampliado aditivamente.
+
+##### 🛡️ Padrão Avançado: Defesas contra Cache Stampede (Dogpiling / Thundering Herd em Caching)
+
+Quando uma chave de cache muito consultada expira, múltiplos nós podem emitir simultaneamente queries pesadas contra o banco primário:
+
+1. **XFetch Probabilístico:** Algoritmo estatístico que antecipa a revalidação da chave em background antes da expiração:
+   $$\Delta t - \beta \cdot \delta \cdot \ln(\text{rand}()) < 0$$
+   Onde $\Delta t$ é o tempo até expirar, $\delta$ é o tempo de computação da chave e $\beta > 0$ é a agressividade (calibragem padrão $\beta = 1.0$). A função $\text{rand}()$ deve ser um gerador pseudo-aleatório leve da biblioteca padrão (ex.: `random.random()` em Python ou `Math.random()` em TypeScript), dispensando geradores criptográficos (`secrets`). À medida que o TTL se aproxima do fim, a chance de um cliente recomputar a chave silenciosamente em background sobe assintoticamente para 100%, eliminando o instante de *cache miss* total.
+2. **Single-Flight Distributed Mutex:** Utiliza lock atômico distribuído no Redis (`SET lock_key token NX PX 5000`) para que apenas um único worker execute o cálculo pesado no banco de dados, enquanto os demais aguardam ou servem temporariamente o valor *stale* (*Stale-While-Revalidate*).
 
 ---
 

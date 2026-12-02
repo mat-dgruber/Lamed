@@ -1,8 +1,15 @@
+---
+description: "Psicologia Cognitiva em UX, Leis de Hick/Fitts/Miller/Jakob e prevenção de Dark Patterns."
+trigger: model_decision
+paths: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/components/**", "**/pages/**", "**/views/**", "**/flows/**"]
+globs: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/components/**", "**/pages/**", "**/views/**", "**/flows/**"]
+---
+
 # Checklist de UX Comportamental e Cognição (`.agents/rules/ux-cognicao-comportamental.md`)
 
 <!-- Fonte canônica: templates/rules/ux-cognicao-comportamental.md (guides/design-ui-ux/guia-regras-ux-design-cognicao-comportamental.md) — instalado por UX-01 -->
 
-Regra always-on: aplique este checklist em homologação de telas e fluxos. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-regras-ux-design-cognicao-comportamental.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em homologação de telas e fluxos. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-regras-ux-design-cognicao-comportamental.md`.
 
 ## 11. Checklist de Homologação e Auditoria de UX
 
@@ -20,7 +27,7 @@ Antes de promover qualquer tela ou fluxo para homologação e produção, o Tech
 - [ ] **6. Inexistência de Dark Patterns:** Ausência total de Roach Motel, Confirmshaming, Sneak into Basket, contadores falsos de escassez ou armadilhas de cancelamento.
 - [ ] **7. Paridade de Cancelamento:** Cancelar ou reverter a assinatura exige o mesmo número de etapas do que a adesão inicial.
 - [ ] **8. Affordance e Contraste dos CTAs:** A ação primária domina visualmente a hierarquia da tela; seu texto declara explicitamente o verbo de ação e o objeto.
-- [ ] **9. Tratamento Tolerante de Entrada:** Validação de formulário em tempo real (*inline feedback*) sem exigir recarregamento da página; formatos flexíveis para telefones e documentos.
+- [ ] **9. Tratamento Tolerante de Entrada & Recuperação Guiada no Envio:** Campos estruturados (CPF/CNPJ, celular/telefone, e-mail, CEP) possuem máscara + validador semântico sem bloquear colagem; campos obrigatórios exibem `*` explícito; envio inválido marca o input em vermelho com *shake* (`prefers-reduced-motion`), dispara Toast nomeando o campo faltante/inválido e rola/foca automaticamente até ele.
 - [ ] **10. Fechamento Inequívoco de Tarefas:** Feedback imediato de sucesso ($\le 200\text{ms}$) com resumo do que foi efetuado, prevenindo duplo clique acidental.
 - [ ] **11. Transparência de Custos:** Valores totais, taxas e políticas de cobrança são comunicados antes do clique decisivo, sem surpresas ocultas.
 - [ ] **12. Instrumentação e Telemetria:** O fluxo possui rastreamento de eventos de conversão, erros de validação e funil analítico para cálculo de TSR e TTR em produção.

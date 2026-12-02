@@ -69,6 +69,7 @@ O `ai-jail` (desenvolvido por Fábio Akita) atua como um wrapper leve e de altí
 
 * **macOS:** Utiliza o mecanismo nativo `sandbox-exec` do macOS via linguagens de perfil SBPL (Sandbox Profile Language). Não requer dependências adicionais e possui overhead próximo de zero microsegundos.
 * **Linux / WSL2:** Utiliza `bubblewrap` (`bwrap`) para criar unprivileged user namespaces, isolando montagens de arquivos, processos e rede.
+* **Mitigação de Escape e Menor Privilégio:** O isolamento desabilita primitivas de tracing (`ptrace`), restringe permissões administrativas de kernel e isola `/proc` e `/sys` no Linux, impedindo que ferramentas executadas pelo agente enumerem outros processos do host ou realizem escalada de privilégios. Sockets sensíveis do host (como o agente do 1Password ou Docker daemon) só devem ser mapeados quando estritamente necessários para a tarefa técnica.
 
 ---
 

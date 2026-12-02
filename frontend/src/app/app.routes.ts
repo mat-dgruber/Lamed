@@ -20,8 +20,16 @@ export const routes: Routes = [
             description: 'Assista a pregações e estudos bíblicos em vídeo.' 
         }
     },
-    { 
-        path: 'artigos', 
+    {
+        path: 'abracos',
+        loadComponent: () => import('./componentes/abracos/abracos').then(m => m.Abbracos),
+        data: {
+            title: 'Abraços — Bases Teen',
+            description: 'Veja o mapa das bases Teen do Lamed e peça um abraço de oração.'
+        }
+    },
+    {
+        path: 'artigos',
         loadComponent: () => import('./componentes/artigos/artigos').then(m => m.Artigos),
         data: { 
             title: 'Artigos', 

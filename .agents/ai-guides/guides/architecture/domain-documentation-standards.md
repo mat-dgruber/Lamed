@@ -10,7 +10,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: domain-documentation-standards
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: DOM-01
@@ -32,12 +32,19 @@ heuristics:
     depends_on: [DOM-01]
 
   - id: DOM-03
-    title: Regra always-on de documentação de domínio (§3) em .agents/rules/domain-documentation-standards.md
+    title: Regra sob demanda de documentação de domínio (§3) em .agents/rules/domain-documentation-standards.md
     when: "! test -f .agents/rules/domain-documentation-standards.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" .agents/rules/domain-documentation-standards.md
-    verify: "grep -q 'docs/domains/<nome_em_snake_case>/' .agents/rules/domain-documentation-standards.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" > .agents/rules/domain-documentation-standards.md
+    update: |
+      if test -f .agents/rules/domain-documentation-standards.md && grep -q '<!-- Fonte canônica:' .agents/rules/domain-documentation-standards.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/domain-documentation-standards.md || ! grep -q '^paths:' .agents/rules/domain-documentation-standards.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" > .agents/rules/domain-documentation-standards.md
+      fi
+      if test -f .claude/rules/domain-documentation-standards.md && grep -q '<!-- Fonte canônica:' .claude/rules/domain-documentation-standards.md && ! grep -q '^paths:' .claude/rules/domain-documentation-standards.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" .claude/rules/domain-documentation-standards.md
+      fi
+    verify: "grep -q 'docs/domains/<nome_em_snake_case>/' .agents/rules/domain-documentation-standards.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/domain-documentation-standards.md"
 
   - id: DOM-04
     title: AGENTS.md referencia o guia

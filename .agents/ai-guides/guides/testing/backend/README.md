@@ -19,7 +19,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: testing-backend
-version: 4
+version: 6
 requires: []
 heuristics:
   - id: TESTB-01
@@ -113,6 +113,21 @@ heuristics:
       "- **Suíte de Testes:** Siga `.agents/ai-guides/guides/testing/backend/README.md` (pirâmide Unit/Integration/E2E,
       padrão AAA, cobertura ≥ 80%)." Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'testing/backend' AGENTS.md"
+
+  - id: TESTB-09
+    title: Checklist canônico de testes automatizados backend em .agents/rules/testing-backend.md
+    when: "! test -f .agents/rules/testing-backend.md"
+    do: |
+      mkdir -p .agents/rules
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" > .agents/rules/testing-backend.md
+    update: |
+      if test -f .agents/rules/testing-backend.md && grep -q '<!-- Fonte canônica:' .agents/rules/testing-backend.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/testing-backend.md || ! grep -q '^paths:' .agents/rules/testing-backend.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" > .agents/rules/testing-backend.md
+      fi
+      if test -f .claude/rules/testing-backend.md && grep -q '<!-- Fonte canônica:' .claude/rules/testing-backend.md && ! grep -q '^paths:' .claude/rules/testing-backend.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" .claude/rules/testing-backend.md
+      fi
+    verify: "grep -q 'Padrão AAA' .agents/rules/testing-backend.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/testing-backend.md"
 ```
 
 ---

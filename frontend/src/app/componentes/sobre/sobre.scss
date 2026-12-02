@@ -142,8 +142,8 @@
 }
 
 .lamed-symbolism-card {
-    background-color: var(--surface-card, var(--surface-color));
-    color: var(--text-color);
+    background-color: var(--surface-card, #ffffff);
+    color: var(--text-primary, #0f172a);
     padding: 1.5rem;
     border-radius: 12px;
     text-align: center;
@@ -176,16 +176,17 @@
     }
 }
 
-.lamed-symbolism-text h4 {
+.lamed-symbolism-card .lamed-symbolism-text h4 {
     font-size: 1.15rem;
     font-weight: bold;
     margin-bottom: 0.5rem;
-    color: var(--highlight-color, #940311);
+    color: var(--text-primary, #0f172a);
 }
 
 .lamed-symbolism-text p {
     font-size: 0.95rem;
     text-align: center;
+    color: var(--text-secondary, #475569);
 }
 
 /* Animations scoped to descendants (no ::ng-deep) */
@@ -253,13 +254,13 @@
 }
 
 .focus-item {
-    background-color: #ffffff;
-    color: var(--text-color);
+    background-color: var(--surface-card, #ffffff);
+    color: var(--text-primary, #0f172a);
     padding: 2rem 1.5rem;
     border-radius: 16px;
     text-align: center;
     box-shadow: 0 4px 14px var(--shadow-color, rgba(0, 0, 0, 0.06));
-    border: 1px solid rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
     transition: box-shadow 0.3s, transform 0.3s;
 
     &:hover {
@@ -268,14 +269,14 @@
     }
 
     h3 {
-        color: var(--highlight-color, #940311);
+        color: var(--text-primary, #0f172a);
         font-size: 1.5rem;
         margin-bottom: 1rem;
         font-weight: bold;
     }
 
     p {
-        color: var(--text-color);
+        color: var(--text-primary, #0f172a);
         font-size: 1rem;
         line-height: 1.6;
         margin: 0;
@@ -377,50 +378,58 @@
     align-items: center;
     padding: 20px;
     box-shadow: 0 5px 15px var(--shadow-color, rgba(0, 0, 0, 0.1));
-    background: var(--surface-card, var(--surface-color));
-    color: var(--text-color);
+    background: var(--surface-card, #ffffff);
+    color: var(--text-primary, #0f172a);
 }
 
 .card-front {
     z-index: 2;
     transform: rotateY(0deg);
+
+    h3 {
+        color: var(--text-primary, #0f172a);
+    }
+
+    .team-member-role {
+        color: var(--text-secondary, #475569);
+    }
 }
 
 .card-back {
     background: linear-gradient(
         135deg,
-        var(--highlight-color, #940312) 0%,
-        var(--highlight-color-dark, #7a000c) 100%
+        var(--color-primary, #1e6ef4) 0%,
+        var(--color-primary-hover, #1557c0) 100%
     );
-    color: var(--text-on-accent, #fff) !important;
+    color: var(--text-on-primary, #ffffff) !important;
     transform: rotateY(180deg);
     z-index: 1;
 
     h4 {
         font-size: 1.5rem;
         margin-bottom: 1rem;
-        color: var(--text-on-accent, #fff) !important;
+        color: var(--text-on-primary, #ffffff) !important;
     }
 
     p {
-        color: var(--text-on-accent, #fff) !important;
+        color: var(--text-on-primary, #ffffff) !important;
     }
 }
 
 .card-front p {
     text-align: center;
-    color: var(--text-muted, #666);
+    color: var(--text-secondary, #475569);
 }
 
 .team-member-verse {
-    color: var(--text-on-accent, #fff) !important;
+    color: var(--text-on-primary, #ffffff) !important;
     font-size: 1rem;
     font-style: italic;
     text-align: center;
 }
 
 .team-member-hint {
-    color: rgba(255, 255, 255, 0.8) !important;
+    color: var(--text-on-primary, #ffffff);
     font-size: 0.85rem;
     text-align: center;
     margin-top: 1rem;
@@ -473,7 +482,9 @@
 }
 
 /* High contrast theme */
-:root[data-theme='hc'] {
+:root[data-theme='hc'],
+:root[data-theme='high-contrast'],
+:root.theme-high-contrast {
     --highlight-color: #ffd400;
     --main-color: #ffd400;
     --highlight-color-dark: #b39700;
@@ -483,6 +494,7 @@
     --text-color: #fff;
     --text-muted: #ddd;
     --text-on-accent: #000;
+    --text-on-primary: #000;
     --shadow-color: rgba(255, 255, 255, 0.2);
     --shadow-color-strong: rgba(255, 255, 255, 0.4);
     --modal-overlay: rgba(0, 0, 0, 0.95);
@@ -491,6 +503,12 @@
 
 :root[data-theme='hc'] .lamed-symbolism-card,
 :root[data-theme='hc'] .team-member-card,
-:root[data-theme='hc'] .focus-item {
+:root[data-theme='hc'] .focus-item,
+:root[data-theme='high-contrast'] .lamed-symbolism-card,
+:root[data-theme='high-contrast'] .team-member-card,
+:root[data-theme='high-contrast'] .focus-item,
+:root.theme-high-contrast .lamed-symbolism-card,
+:root.theme-high-contrast .team-member-card,
+:root.theme-high-contrast .focus-item {
     border: 2px solid currentColor;
 }

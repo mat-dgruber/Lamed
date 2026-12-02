@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import {
   LucideAngularModule,
   Check,
@@ -22,6 +23,7 @@ describe('Apoie', () => {
     await TestBed.configureTestingModule({
       imports: [
         Apoie,
+        HttpClientTestingModule,
         LucideAngularModule.pick({
           Check,
           Tv,

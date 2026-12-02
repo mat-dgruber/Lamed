@@ -3,6 +3,8 @@ command = ["openclaude"]
 
 # Mapeamentos de Leitura e Escrita (Read-Write): memória, caches e ferramentas dos agentes
 rw_maps = [
+  "~/.openclaude",
+  "~/.claude",
   "~/.gemini",
   "~/.cache",
   "~/.local"
@@ -10,7 +12,5 @@ rw_maps = [
 
 # Mapeamentos de Somente Leitura (Read-Only)
 ro_maps = [
-  "~/.openclaude",
-  "~/.claude",
   "~/.gitconfig"
 ]

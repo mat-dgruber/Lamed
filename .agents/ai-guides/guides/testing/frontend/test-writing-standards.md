@@ -353,5 +353,46 @@ describe('authInterceptor', () => {
     req.flush({});
   });
 });
-```
 
+---
+
+## Testes E2E com Playwright: Autenticação Otimizada via `storageState`
+
+Em suítes End-to-End (E2E) com Playwright, repetir formulários de login a cada teste individual é um anti-padrão que multiplica o tempo de execução e introduz flakiness.
+
+Adote o padrão **`storageState` com Setup Global de Autenticação**:
+
+1. **Setup de Autenticação (`e2e/auth.setup.ts`):** Executa o fluxo de login uma única vez e persiste cookies, tokens e localStorage:
+   ```typescript
+   import { test as setup, expect } from '@playwright/test';
+
+   const authFile = 'playwright/.auth/user.json';
+
+   setup('autenticar usuario corporativo', async ({ page }) => {
+     await page.goto('/login');
+     await page.getByLabel('E-mail').fill('usuario@empresa.com');
+     await page.getByLabel('Senha').fill('SenhaForte123!');
+     await page.getByRole('button', { name: 'Entrar' }).click();
+     await page.waitForURL('/dashboard');
+
+     await page.context().storageState({ path: authFile });
+   });
+   ```
+
+2. **Reutilização Instantânea nos Testes (`playwright.config.ts`):** O projeto dependente reutiliza a sessão salva sem abrir a tela de login:
+   ```typescript
+   export default defineConfig({
+     projects: [
+       { name: 'setup', testMatch: /.*\.setup\.ts/ },
+       {
+         name: 'chromium',
+         use: {
+           ...devices['Desktop Chrome'],
+           storageState: 'playwright/.auth/user.json',
+         },
+         dependencies: ['setup'],
+       },
+     ],
+   });
+   ```
+   Acelera a esteira E2E em até 80%, eliminando gargalos de rede e falhas transitórias de autenticação.

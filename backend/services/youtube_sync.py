@@ -3,6 +3,7 @@ import os
 import re
 from datetime import datetime, timezone
 from config import db
+from google.api_core.exceptions import AlreadyExists
 from google.cloud.firestore import FieldFilter
 from googleapiclient.discovery import build
 from models import BundleCreate, VideoData
@@ -341,3 +342,67 @@ def sync_videos():
         logger.error(f"Failed to auto-deactivate missing videos: {e}")
 
     return {"status": "completed", "imported": synced_count, "errors": errors}
+
+
+def fetch_hug_comments_from_youtube() -> int:
+    """Import matching top-level comments as pending, exclusively-created requests."""
+    service = get_youtube_service()
+    response = (
+        service.commentThreads()
+        .list(
+            part="snippet",
+            allThreadsRelatedToChannelId=CHANNEL_ID,
+            maxResults=100,
+            textFormat="plainText",
+        )
+        .execute()
+    )
+
+    imported_count = 0
+    requests = db.collection("hug_requests")
+    for item in response.get("items", []):
+        thread_snippet = item.get("snippet", {})
+        top_level_comment = thread_snippet.get("topLevelComment", {})
+        top_level = top_level_comment.get("snippet", {})
+        comment_id = top_level_comment.get("id")
+        text = top_level.get("textDisplay", "")
+        text_lower = text.lower()
+        if not comment_id or not any(
+            term in text_lower for term in ("abraço", "abracos", "abraco", "base")
+        ):
+            continue
+
+        legacy_match = (
+            requests.where(
+                filter=FieldFilter("youtube_comment_id", "==", comment_id)
+            )
+            .limit(1)
+            .stream()
+        )
+        if next(iter(legacy_match), None):
+            continue
+
+        now = datetime.now(timezone.utc)
+        try:
+            requests.document(comment_id).create(
+                {
+                    "base_name": text[:100],
+                    "city": "",
+                    "uf": "",
+                    "origin": "youtube",
+                    "status": "pending",
+                    "youtube_comment_id": comment_id,
+                    "youtube_video_id": thread_snippet.get("videoId"),
+                    "comment_text": text,
+                    "author_name": top_level.get("authorDisplayName", ""),
+                    "created_at": top_level.get("publishedAt") or now,
+                    "resolved_at": None,
+                    "resolved_by": None,
+                }
+            )
+        except AlreadyExists:
+            continue
+        imported_count += 1
+
+    return imported_count
+

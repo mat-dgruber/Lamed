@@ -34,7 +34,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: system-design-distribuidos
-version: 2
+version: 4
 requires: [padrao-criacao-adrs]
 heuristics:
   - id: SYSD-01
@@ -42,8 +42,15 @@ heuristics:
     when: "! test -f .agents/rules/system-design-distribuidos.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" .agents/rules/system-design-distribuidos.md
-    verify: "grep -q 'Review de System Design' .agents/rules/system-design-distribuidos.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" > .agents/rules/system-design-distribuidos.md
+    update: |
+      if test -f .agents/rules/system-design-distribuidos.md && grep -q '<!-- Fonte canônica:' .agents/rules/system-design-distribuidos.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/system-design-distribuidos.md || ! grep -q '^paths:' .agents/rules/system-design-distribuidos.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" > .agents/rules/system-design-distribuidos.md
+      fi
+      if test -f .claude/rules/system-design-distribuidos.md && grep -q '<!-- Fonte canônica:' .claude/rules/system-design-distribuidos.md && ! grep -q '^paths:' .claude/rules/system-design-distribuidos.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" .claude/rules/system-design-distribuidos.md
+      fi
+    verify: "grep -q 'Review de System Design' .agents/rules/system-design-distribuidos.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/system-design-distribuidos.md"
 
   - id: SYSD-02
     title: docs/architecture/system-design.md com escopo, QARs e estimativas preenchidos (§1, 4-Step Blueprint)

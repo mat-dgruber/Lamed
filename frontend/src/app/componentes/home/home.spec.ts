@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import {
@@ -32,6 +33,7 @@ describe('Home', () => {
     await TestBed.configureTestingModule({
       imports: [
         Home,
+        HttpClientTestingModule,
         LucideAngularModule.pick({
           Sparkles,
           BookOpen,

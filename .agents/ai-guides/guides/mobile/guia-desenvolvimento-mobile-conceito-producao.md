@@ -34,7 +34,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: desenvolvimento-mobile
-version: 1
+version: 3
 requires: [padrao-criacao-adrs]
 heuristics:
   - id: MOB-01
@@ -42,8 +42,15 @@ heuristics:
     when: "sh \"$AI_GUIDES_RUNTIME/templates/detect_stack.sh\" mobile && ! test -f .agents/rules/desenvolvimento-mobile.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/desenvolvimento-mobile.md" .agents/rules/desenvolvimento-mobile.md
-    verify: "grep -q 'Checklist Canônico de Engenharia Mobile' .agents/rules/desenvolvimento-mobile.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/desenvolvimento-mobile.md" > .agents/rules/desenvolvimento-mobile.md
+    update: |
+      if test -f .agents/rules/desenvolvimento-mobile.md && grep -q '<!-- Fonte canônica:' .agents/rules/desenvolvimento-mobile.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/desenvolvimento-mobile.md || ! grep -q '^paths:' .agents/rules/desenvolvimento-mobile.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/desenvolvimento-mobile.md" > .agents/rules/desenvolvimento-mobile.md
+      fi
+      if test -f .claude/rules/desenvolvimento-mobile.md && grep -q '<!-- Fonte canônica:' .claude/rules/desenvolvimento-mobile.md && ! grep -q '^paths:' .claude/rules/desenvolvimento-mobile.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/desenvolvimento-mobile.md" .claude/rules/desenvolvimento-mobile.md
+      fi
+    verify: "grep -q 'Checklist Canônico de Engenharia Mobile' .agents/rules/desenvolvimento-mobile.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/desenvolvimento-mobile.md"
 
   - id: MOB-02
     title: Proteção de segredos no cliente (zero chaves privadas ou tokens em código fonte)
@@ -99,6 +106,7 @@ Um aplicativo móvel vive em um ambiente sobre o qual **não possui controle tot
 4. **Não confie em tamanhos ou resoluções fixas de tela:** Projete interfaces fluidas compatíveis com telas pequenas (ex.: iPhone SE), tablets, dobráveis, fontes ampliadas por acessibilidade (Dynamic Type / Font Scaling) e teclados virtuais dinâmicos.
 5. **Nunca meça performance apenas em simuladores/emuladores de desktop:** Faça medições de profiling de CPU, memória e FPS em compilações de release e em aparelhos físicos de entrada.
 6. **Código do cliente não é cofre de segredos:** O pacote compilado (APK, AAB, IPA) reside no dispositivo e pode ser descompilado via engenharia reversa. Chaves privadas, tokens mestres e autorização autoritativa pertencem exclusivamente ao servidor.
+7. **Benchmark empírico e referências reais antes de desenhar telas:** Utilize benchmarks visuais de produção via **Mobbin** (skill `mobbin` com `search_screens` e `search_flows`) para auditar convenções de navegação, fluxos de autenticação, estados de checkout e padrões de componentes consolidados no iOS e Android antes de criar layouts arbitrários.
 
 ---
 
@@ -507,6 +515,11 @@ Em compilações de `release`, o compilador R8 executa minificação, encolhimen
 
 #### Kotlin Multiplatform (KMP):
 Para projetos com compartilhamento de código entre Android e iOS, o KMP permite compartilhar 100% da lógica de negócio (Domínio, Repositórios, Regras de Validação, Networking com Ktor e Banco de Dados com Room/SQLDelight) enquanto preserva interfaces de usuário totalmente nativas (Compose no Android e SwiftUI no iOS).
+
+#### Tooling de Agentes com Android CLI e Compose Preview:
+No ciclo de desenvolvimento assistido por agentes de IA e automação de terminal, integre as seguintes ferramentas canônicas:
+- **`android` CLI (plugin `android-cli-plugin`):** Automação completa de ciclo de vida Android via terminal. Permite criação de novos projetos, gerenciamento de AVDs (Android Virtual Devices), execução de testes instrumentados, inspeção de UI em emuladores e captura de screenshots headless via comandos diretos (`android run`, `android devices`, `android emulators`).
+- **Compose Preview Sidecar (`compose-preview`):** Permite a agentes inspecionarem visualmente componentes Jetpack Compose sem necessidade de abrir a IDE gráfica. Através do comando `android preview render`, a função anotada com `@Preview` é compilada e renderizada diretamente no painel do sidecar, viabilizando ciclos rápidos de feedback visual e refatoração de UI orientada a código.
 
 #### Fontes Desta Seção:
 - Kotlin Documentation: [kotlinlang.org/docs/home.html](https://kotlinlang.org/docs/home.html)
@@ -1012,7 +1025,19 @@ A validação de software mobile obedece à pirâmide pragmática de testes:
 
 1. **Testes Unitários Rápidos (JVM / Node / Swift):** Validam regras de validação de formulários, parsers de JSON, conversores de modelo e lógica de ViewModel sem necessidade de emuladores ou dispositivos físicos.
 2. **Testes de Componente / UI Isolada:** Provam que os componentes renderizam corretamente os estados `Loading`, `Content`, `Empty` e `Error` e reagem a toques com base em semântica e acessibilidade.
-3. **Testes End-to-End (E2E):** Exercitam fluxos críticos reais (login, checkout, sincronização offline) instalando o binário em emuladores ou dispositivos reais com ferramentas como **Maestro**.
+3. **Testes End-to-End (E2E) com Maestro:** Exercitam fluxos críticos reais instalando o binário compilado em emuladores ou aparelhos físicos. Adota-se o **Maestro** como ferramenta canônica para automação E2E mobile declarativa:
+   - **Fluxos Declarativos em YAML:** Cenários de teste são descritos em arquivos YAML legíveis por humanos e agentes de IA, sem scripts complexos de Appium ou seletores frágeis:
+     ```yaml
+     appId: com.empresa.app
+     ---
+     - launchApp
+     - tapOn: "Entrar"
+     - inputText: "usuario@empresa.com"
+     - tapOn: "Continuar"
+     - assertVisible: "Dashboard"
+     ```
+   - **Smart Waiting Integrado:** O Maestro aguarda automaticamente o término de animações e carregamentos de rede antes de interagir com o próximo elemento, eliminando 95% do *flakiness* típico de suítes mobile tradicionais.
+   - **Paridade Cross-Platform:** O mesmo fluxo YAML roda de forma idêntica no iOS Simulator e no Android Emulator.
 
 ---
 

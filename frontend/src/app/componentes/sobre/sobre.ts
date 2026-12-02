@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  HostListener,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -194,13 +193,6 @@ export class Sobre implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.swiperInstance?.destroy(true, true);
-  }
-
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.selectedMember()) {
-      this.closeModal();
-    }
   }
 
   toggleHistory(): void {

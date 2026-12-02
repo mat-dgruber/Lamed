@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from scalar_fastapi import Layout, Theme, get_scalar_api_reference
 from config import settings
-from routes import bundles, admin, articles, videos, seo, analytics, bible
+from routes import bundles, admin, articles, videos, seo, analytics, bible, teen_bases, admin_teen_bases
 from api.dependencies import is_storage_configured
 
 logger = logging.getLogger("uvicorn.error")
@@ -41,8 +41,6 @@ origins = [
     "https://lamed148.com.br"
 ]
 
-from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -51,8 +49,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Trust proxy headers (X-Forwarded-Proto, etc.) for redirects
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+# Cloud Run proxy identity is not allowlisted here; do not trust client-supplied
+# X-Forwarded-* headers for request identity.
 
 # Security Headers Middleware
 @app.middleware("http")
@@ -99,6 +97,8 @@ app.include_router(videos.router, prefix="/videos", tags=["videos"])
 app.include_router(analytics.router, tags=["analytics"])
 app.include_router(seo.router, tags=["seo"])
 app.include_router(bible.router, prefix="/bible", tags=["bible"])
+app.include_router(teen_bases.router, prefix="/teen-bases", tags=["teen-bases"])
+app.include_router(admin_teen_bases.router, prefix="/admin/teen-bases", tags=["admin-teen-bases"])
 
 @app.post("/api/sync-videos", tags=["system"])
 def trigger_video_sync(x_sync_token: str = Header(None)):

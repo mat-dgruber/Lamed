@@ -34,7 +34,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: scalar-openapi
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: SCALAR-01
@@ -93,12 +93,19 @@ heuristics:
     optional: true
 
   - id: SCALAR-05
-    title: Regra always-on de DX de API (§6-7) em .agents/rules/scalar-openapi.md
+    title: Regra sob demanda de DX de API (§6-7) em .agents/rules/scalar-openapi.md
     when: "! test -f .agents/rules/scalar-openapi.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/scalar-openapi.md" .agents/rules/scalar-openapi.md
-    verify: "grep -q 'Rota canônica' .agents/rules/scalar-openapi.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/scalar-openapi.md" > .agents/rules/scalar-openapi.md
+    update: |
+      if test -f .agents/rules/scalar-openapi.md && grep -q '<!-- Fonte canônica:' .agents/rules/scalar-openapi.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/scalar-openapi.md || ! grep -q '^paths:' .agents/rules/scalar-openapi.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/scalar-openapi.md" > .agents/rules/scalar-openapi.md
+      fi
+      if test -f .claude/rules/scalar-openapi.md && grep -q '<!-- Fonte canônica:' .claude/rules/scalar-openapi.md && ! grep -q '^paths:' .claude/rules/scalar-openapi.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/scalar-openapi.md" .claude/rules/scalar-openapi.md
+      fi
+    verify: "grep -q 'Rota canônica' .agents/rules/scalar-openapi.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/scalar-openapi.md"
 
   - id: SCALAR-06
     title: AGENTS.md referencia o guia
@@ -612,6 +619,16 @@ components:
 security:
   - BearerAuth: []
 ```
+
+#### D. Especificação de Webhooks Seguros no OpenAPI 3.1
+
+No OpenAPI 3.1, notificações assíncronas enviadas pelo sistema para clientes externos são declaradas formalmente sob a chave raiz `webhooks:`. Toda integração de webhooks corporativos deve implementar a seguinte blindagem criptográfica:
+
+1. **Assinatura HMAC-SHA256 do Payload:** O cabeçalho `X-Webhook-Signature: sha256=<hex>` (ou `X-Hub-Signature-256`) é computado assinando os bytes exatos do corpo da mensagem com segredo compartilhado, garantindo autenticidade e integridade da carga.
+2. **Janela de Tolerância Anti-Replay de 300 Segundos:** O emissor anexa `X-Webhook-Timestamp: <timestamp_utc_epoch>`. O consumidor valida obrigatoriamente se:
+   $$|\text{now}() - \text{timestamp}| \le 300\text{ segundos}$$
+   Requisições recebidas fora da janela de 5 minutos são imediatamente descartadas com `HTTP 400 Bad Request`, neutralizando ataques de repetição (*Replay Attacks*) de pacotes interceptados.
+3. **Idempotência por Identificador de Evento:** O cabeçalho `X-Webhook-Event-Id: <uuidv4>` identifica atomicamente a ocorrência. O consumidor armazena o ID com TTL temporário no Redis para prevenir processamento duplicado em caso de retentativas automáticas da rede.
 
 ---
 

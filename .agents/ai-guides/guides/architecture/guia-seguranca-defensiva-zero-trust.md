@@ -13,6 +13,7 @@
 | 2026-09-28    | Eduardo Batista                                            | ZT-06 faz pre-flight (ruff check --no-fix --select S); com violação e lint verde no baseline, não liga a regra (⚠️ com motivo). |
 | 2026-10-09    | Comitê Corporativo de Arquitetura & Engenharia de Software | v2.2.0 — Defesa Anti-Brute-Force AD/LDAP, Pre-Flight Rate Limit, Auditoria SIEM e Hardening de DC. |
 | 2026-10-14    | Eduardo Batista                                            | AGENTS.md como instrução única: referência ZT-07 passa a ser verificada no AGENTS.md. Bloco na versão 4. |
+| 2026-11-11    | Matheus Diniz                                              | ZT-02, ZT-03 e ZT-04 opcionais com explicação e confirmação via AskUserQuestion, priorizando uso empresarial 100% gratuito (Gitleaks CLI MIT sem `GITLEAKS_LICENSE` e Dependabot gratuito sem GHAS). Bloco na versão 5. |
 
 =================================================================================
 -->
@@ -25,13 +26,17 @@ Este guia estabelece o padrão canônico de segurança defensiva corporativa, co
 
 ---
 
+> 🔗 **Veja também:** [`guides/web-platform/guia-plataforma-web-moderna.md`](../web-platform/guia-plataforma-web-moderna.md) — defesas no cliente (Trusted Types, Sanitizer API, SRI) com faixas de suporte e fallback.
+
+---
+
 ## ⚙️ Heurísticas Executáveis
 
 Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`verify` são shell (cwd = raiz do projeto, `AI_GUIDES_RUNTIME` aponta para `.agents/ai-guides`). `do` é shell ou começa com `agent:`.
 
 ```yaml heuristics
 guide: seguranca-zero-trust
-version: 4
+version: 7
 requires: []
 heuristics:
   - id: ZT-01
@@ -39,44 +44,65 @@ heuristics:
     when: "! test -f .agents/rules/seguranca-zero-trust.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" .agents/rules/seguranca-zero-trust.md
-    verify: "grep -q 'Zero JWT em LocalStorage' .agents/rules/seguranca-zero-trust.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" > .agents/rules/seguranca-zero-trust.md
+    update: |
+      if test -f .agents/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .agents/rules/seguranca-zero-trust.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/seguranca-zero-trust.md || ! grep -q '^paths:' .agents/rules/seguranca-zero-trust.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" > .agents/rules/seguranca-zero-trust.md
+      fi
+      if test -f .claude/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .claude/rules/seguranca-zero-trust.md && ! grep -q '^paths:' .claude/rules/seguranca-zero-trust.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" .claude/rules/seguranca-zero-trust.md
+      fi
+    verify: "grep -q 'Zero JWT em LocalStorage' .agents/rules/seguranca-zero-trust.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/seguranca-zero-trust.md"
 
   - id: ZT-02
-    title: Scanner de segredos gitleaks no pre-commit framework (§5.B)
+    title: Scanner de segredos Gitleaks CLI (MIT, gratuito) no pre-commit framework (§5.B)
     when: "test -f .pre-commit-config.yaml && ! grep -q gitleaks .pre-commit-config.yaml"
     do: |
-      agent: Acrescente ao .pre-commit-config.yaml o repo https://github.com/gitleaks/gitleaks (rev na tag estável mais
-      recente, hook id gitleaks) e rode pre-commit install.
+      agent: Explique ao usuário o que o **Gitleaks no pre-commit** faz: bloqueia localmente commits com chaves de API, senhas,
+      tokens ou certificados antes de irem para o histórico do Git (`git diff --cached`), usando o binário oficial
+      **`gitleaks/gitleaks` (licença MIT, 100% gratuito em ambiente empresarial, sem limites e sem chave de licença)**. Pergunte
+      via `AskUserQuestion` se deseja adicioná-lo ao `.pre-commit-config.yaml` (Sim, instalar Gitleaks no pre-commit · Não,
+      pular por enquanto). Se aceitar, acrescente ao `.pre-commit-config.yaml` o repo `https://github.com/gitleaks/gitleaks`
+      (`rev` na tag estável mais recente, hook `id: gitleaks`) e rode `pre-commit install`. Se recusar (ou em modo headless sem
+      confirmação no prompt), não altere o `.pre-commit-config.yaml` e passe `--skip ZT-02` ao `verify`.
     verify: "grep -q gitleaks .pre-commit-config.yaml"
     optional: true
 
   - id: ZT-03
-    title: Scanner de segredos gitleaks no CI (§5.B)
-    when: "test -d .github/workflows && ! grep -rqs gitleaks .github/workflows"
-    do: 'cp "$AI_GUIDES_RUNTIME/templates/architecture/gitleaks.yml" .github/workflows/gitleaks.yml'
-    verify: "grep -qs 'gitleaks/gitleaks-action' .github/workflows/gitleaks.yml"
+    title: Scanner de segredos Gitleaks CLI (MIT, gratuito para Organizations) no CI (§5.B)
+    when: "test -d .github/workflows && { ! grep -rqs gitleaks .github/workflows || grep -rqs 'gitleaks-action' .github/workflows; }"
+    do: |
+      agent: Explique ao usuário o que o **Gitleaks no CI** (`.github/workflows/gitleaks.yml`) faz: audita pushes e Pull
+      Requests em busca de credenciais e segredos vazados no histórico do Git usando o binário oficial **Gitleaks CLI (licença
+      MIT, 100% gratuito em repositórios privados e GitHub Organizations, sem exigir `GITLEAKS_LICENSE` nem a action comercial
+      `gitleaks/gitleaks-action`)**. Pergunte via `AskUserQuestion` se deseja habilitá-lo (Sim, instalar Gitleaks CLI no CI ·
+      Não, pular por enquanto). Se aceitar, copie `"$AI_GUIDES_RUNTIME/templates/architecture/gitleaks.yml"` para
+      `.github/workflows/gitleaks.yml`. Se recusar (ou em modo headless sem confirmação no prompt), não crie o arquivo e passe
+      `--skip ZT-03` ao `verify`.
+    update: |
+      agent: Se `.github/workflows/gitleaks.yml` (ou outro workflow em `.github/workflows/`) utilizar a action legada
+      `gitleaks/gitleaks-action`, explique ao usuário a vantagem de migrar para o binário oficial **Gitleaks CLI (licença MIT,
+      100% gratuito em Organizations, sem restrições de licença)** usando `"$AI_GUIDES_RUNTIME/templates/architecture/gitleaks.yml"`.
+      Pergunte via `AskUserQuestion` se deseja migrar (Sim, migrar para Gitleaks CLI · Não, manter como está). Se aceitar,
+      substitua `.github/workflows/gitleaks.yml` pelo template canônico `"$AI_GUIDES_RUNTIME/templates/architecture/gitleaks.yml"`.
+      Se recusar (ou em modo headless sem confirmação no prompt), não altere o workflow e passe `--skip ZT-03` ao `verify`.
+    verify: "grep -qs 'gitleaks' .github/workflows/gitleaks.yml && ! grep -qs 'gitleaks-action' .github/workflows/gitleaks.yml"
     optional: true
 
   - id: ZT-04
-    title: Dependabot auditando as dependências dos ecossistemas presentes (§5.D Supply Chain)
-    when: "! test -f .github/dependabot.yml && { test -d .github || git remote -v 2>/dev/null | grep -q 'github\\.com'; } && { test -d .github/workflows || (for a in node python php go rust docker; do sh \"$AI_GUIDES_RUNTIME/templates/detect_stack.sh\" $a --list 2>/dev/null | grep -q . && exit 0; done; exit 1); }"
+    title: Dependabot gratuito auditando as dependências dos ecossistemas presentes (§5.D Supply Chain)
+    when: "! test -f .github/dependabot.yml && { test -d .github || git remote -v 2>/dev/null | grep -q 'github\\.com'; } && { test -d .github/workflows || (for a in node python php go rust java docker; do sh \"$AI_GUIDES_RUNTIME/templates/detect_stack.sh\" $a --list 2>/dev/null | grep -q . && exit 0; done; exit 1); }"
     do: |
-      mkdir -p .github
-      D="$AI_GUIDES_RUNTIME/templates/detect_stack.sh"
-      # um bloco por ecossistema E por diretório (monorepo: apps/web, services/api, …)
-      eco() { sh "$D" "$2" --list 2>/dev/null | sed "s|^\.||;s|^$|/|" | while read -r d; do
-                printf '  - package-ecosystem: %s\n    directory: "%s"\n    schedule:\n      interval: weekly\n' "$1" "${d:-/}"; done; }
-      { printf 'version: 2\nupdates:\n'
-        eco npm node
-        eco pip python
-        eco composer php
-        eco gomod go
-        eco cargo rust
-        eco docker docker
-        test -d .github/workflows && printf '  - package-ecosystem: github-actions\n    directory: "/"\n    schedule:\n      interval: weekly\n'
-        true; } > .github/dependabot.yml
+      agent: Explique ao usuário o que o **Dependabot** faz: monitora os manifestos de dependências do repositório
+      (`npm`, `pip`, `composer`, `gomod`, `cargo`, `maven`, `gradle`, `docker`, `github-actions`), emite **Dependabot Alerts** de CVEs conhecidas
+      e abre Pull Requests semanais automáticos (**Security & Version Updates**). Destaque que **Dependabot Alerts, Security
+      Updates e Version Updates via `.github/dependabot.yml` são 100% gratuitos em repositórios privados e GitHub
+      Organizations** (sem necessidade de licença paga do GitHub Advanced Security / GHAS, usando apenas os recursos gratuitos).
+      Pergunte via `AskUserQuestion` se deseja criar `.github/dependabot.yml` (Sim, configurar Dependabot gratuito · Não, pular
+      por enquanto). Se aceitar, execute `sh "$AI_GUIDES_RUNTIME/templates/architecture/generate_dependabot.sh"`. Se recusar
+      (ou em modo headless sem confirmação no prompt), não crie `.github/dependabot.yml` e passe `--skip ZT-04` ao `verify`.
     verify: "grep -q 'package-ecosystem' .github/dependabot.yml"
+    optional: true
 
   - id: ZT-05
     title: Lockfile versionado com integridade criptográfica (§5.D)
@@ -156,6 +182,7 @@ heuristics:
    - [B. Pre-commit Hooks & Detecção de Credenciais](#b-pre-commit-hooks--detecção-de-credenciais)
    - [C. Sandboxing e Isolamento de Processos e Ferramentas Locais de IA](#c-sandboxing-e-isolamento-de-processos-e-ferramentas-locais-de-ia)
    - [D. Supply Chain Security & Pinning Criptográfico](#d-supply-chain-security--pinning-criptográfico)
+   - [E. Identidade Criptográfica de Cargas de Trabalho (SPIFFE / SPIRE & mTLS Dinâmico)](#e-identidade-criptográfica-de-cargas-de-trabalho-spiffe--spire--mtls-dinâmico)
 6. [PARTE V: Estudos de Caso Full-Stack Aplicados (Padrões Canônicos)](#6-parte-v-estudos-de-caso-full-stack-aplicados-padrões-canônicos)
    - [Estudo 1: Documentos Digitais com Validade Jurídica, Não-Repúdio e Selo Criptográfico](#estudo-1-documentos-digitais-com-validade-jurídica-não-repúdio-e-selo-criptográfico)
    - [Estudo 2: Telemetria Geoespacial Defensiva, Timestamp Autoritativo e Antifraude Cinemático](#estudo-2-telemetria-geoespacial-defensiva-timestamp-autoritativo-e-antifraude-cinemático)
@@ -252,6 +279,24 @@ export const apiHttpClientConfig = {
   }
 };
 ```
+
+##### DPoP: Proof-of-Possession no Nível da Aplicação (RFC 9449)
+
+Em arquiteturas que consomem APIs através de tokens de acesso OAuth 2.0 (como BFFs, mobile apps e SPAs modernas), os *Bearer Tokens* tradicionais são vulneráveis: se um atacante interceptar o token (via log vazado, tráfego ou malware), ele pode reutilizá-lo livremente.
+
+A **RFC 9449 (DPoP)** resolve essa vulnerabilidade vinculando criptograficamente o token de acesso à chave privada efêmera do cliente:
+- O cliente gera um par de chaves assimétricas na memória (ou via Web Crypto API não-extraível).
+- Ao solicitar o token, o cliente prova a posse da chave enviando uma prova DPoP assinada.
+- O token emitido contém a *confirmation claim* (`cnf.jkt`), que é o thumbprint SHA-256 da chave pública do cliente.
+- Em cada requisição subsequente, o cliente anexa o cabeçalho `DPoP: <jwt-assinado>` contendo método HTTP (`htm`), URI de destino (`htu`), timestamp (`iat`) e nonce anti-replay.
+- O backend valida a assinatura do header DPoP contra a chave vinculada ao token de acesso. Se o token for interceptado por um terceiro, **ele é inutilizável**, pois o invasor não possui a chave privada do cliente legítimo.
+
+##### Autenticação Passwordless Resistente a Phishing: Passkeys (FIDO2 / WebAuthn)
+
+A autenticação tradicional baseada em senhas compartilhadas e fatores secundários vulneráveis (SMS, e-mail e TOTP sujeito a *reverse proxy phishing*) é substituída pelo padrão **FIDO2 / WebAuthn (Passkeys)**:
+- **Criptografia Assimétrica em Hardware:** O dispositivo do usuário (Secure Enclave no iOS/macOS, TPM no Windows/Linux, Titan M2 no Android) gera um par de chaves exclusivo para o domínio da aplicação (`origin-bound`).
+- **Zero Segredos Compartilhados:** A chave privada nunca deixa o hardware do usuário e é liberada apenas por biometria local (Face ID, Touch ID, Windows Hello). O servidor armazena unicamente a chave pública do usuário.
+- **Resistência Absoluta a Phishing:** Como o navegador assina o desafio com a origem criptograficamente verificada do site (`rpId: 'empresa.com'`), um site clonado de phishing (`empresa-login.com`) não consegue solicitar a assinatura da chave associada ao domínio legítimo.
 
 ---
 
@@ -1372,9 +1417,10 @@ O princípio de **Zero Segredos em Código ou Disco** determina que nenhuma cred
 
 #### B. Pre-commit Hooks & Detecção de Credenciais
 
-A esteira de integração local deve conter barreiras que impeçam a realização de commits acidentais de segredos:
-- Ferramentas de verificação estática de segredos (como detectores de credenciais e scanners de chaves privadas) devem ser executadas síncronamente via **Git Pre-commit Hooks**.
+A esteira de integração local e de CI deve conter barreiras que impeçam a realização de commits acidentais de segredos:
+- Ferramentas de verificação estática de segredos (como detectores de credenciais e scanners de chaves privadas) podem ser habilitadas opcionalmente via **Git Pre-commit Hooks** (`ZT-02`) e/ou **CI** (`ZT-03`), sempre explicando ao usuário e solicitando confirmação antes da criação.
 - Caso uma chave RSA, token de serviço ou senha em texto claro seja detectada na área de staging (`git diff --cached`), o commit é abortado imediatamente com código de erro diferente de zero.
+- **Uso Empresarial 100% Gratuito (`gitleaks` MIT CLI):** em repositórios de **GitHub Organizations** e repositórios privados corporativos, adote estritamente o binário/hook oficial **`gitleaks/gitleaks` sob licença MIT** (executado diretamente no pre-commit ou em passo CLI do Actions via `templates/architecture/gitleaks.yml`). Evite o wrapper `gitleaks/gitleaks-action`, que exige `GITLEAKS_LICENSE` comercial paga em Organizations.
 
 ---
 
@@ -1391,9 +1437,21 @@ Agentes de desenvolvimento assistidos por IA e ferramentas de automação local 
 A cadeia de suprimentos de software (*Software Supply Chain*) tornou-se um dos principais alvos de ataques cibernéticos modernos (ataques de *Typosquatting*, sequestro de pacotes e injeção de scripts maliciosos em dependências transitórias).
 
 1. **Lockfiles com Pinning Criptográfico SHA-512:** Todo repositório deve versionar compulsoriamente seus arquivos de trava de dependências (`package-lock.json`, `uv.lock` ou equivalentes). Cada dependência deve possuir seu hash criptográfico SHA-512 verificado no momento da instalação.
-2. **Auditoria Contínua de Dependências:** O pipeline de CI/CD deve rejeitar builds que contenham vulnerabilidades conhecidas (CVEs) de severidade Alta ou Crítica:
+2. **Auditoria Contínua de Dependências (Dependabot Gratuito em Orgs/Privados):** O pipeline de CI/CD deve rejeitar builds que contenham vulnerabilidades conhecidas (CVEs) de severidade Alta ou Crítica:
+   - O **Dependabot** (`ZT-04`, opcional com explicação e confirmação prévia via `AskUserQuestion`) habilita **Dependabot Alerts**, **Security Updates** e **Version Updates** (`.github/dependabot.yml`) — recursos **100% gratuitos** em repositórios públicos e privados de contas Free, Team e Enterprise, sem exigir licença **GitHub Advanced Security (GHAS)** (reservada apenas a extras como *auto-triage rules* customizadas ou *Dependency Review* avançado).
    - Verificação de locks e dependências (scanners de pacotes e auditores de segurança).
    - Scanner de vulnerabilidades em imagens de contêineres Docker antes da publicação em registros corporativos.
+
+---
+
+#### E. Identidade Criptográfica de Cargas de Trabalho (SPIFFE / SPIRE & mTLS Dinâmico)
+
+Em clusters modernos de microsserviços e nuvens híbridas, gerenciar senhas estáticas de banco, API tokens e certificados TLS de longa duração em arquivos `.env` ou ConfigMaps é um risco intolerável de exfiltração:
+
+- **SPIFFE (Secure Production Identity Framework for Everyone):** Define um padrão aberto para atribuir identidade criptográfica a processos de software através do **SPIFFE ID** estruturado (URI canônica: `spiffe://empresa.com/ns/finance/sa/payment-service`).
+- **SPIRE (SPIFFE Runtime Environment):** Atua como o emissor automatizado de credenciais. O agente SPIRE atesta as propriedades do processo em execução (UID do processo, namespace Linux, cgroup, hash do binário ou service account Kubernetes) sem intervenção humana.
+- **SVIDs de Curta Duração (X.509 SVID):** Uma vez atestado o processo, o SPIRE injeta em memória um certificado X.509 de vida efêmera (renovado compulsoriamente a cada 1 hora).
+- **mTLS Automático e Sem Senhas:** Toda comunicação inter-serviços (e com bancos de dados compatíveis) ocorre via TLS mútuo (mTLS), onde cliente e servidor validam criptograficamente o SPIFFE ID um do outro no handshake TLS, eliminando credenciais estáticas em texto claro em todo o ecossistema.
 
 ---
 
@@ -1780,6 +1838,7 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 #### 1. Checklist de Frontend & Clientes Web
 - [ ] **Sessão Protegida:** Cookies de autenticação configurados exclusivamente com `HttpOnly`, `Secure` e `SameSite=Lax/Strict`.
 - [ ] **Zero JWT em LocalStorage:** Nenhuma credencial de longa duração ou token de sessão é armazenado em `localStorage` ou `sessionStorage`.
+- [ ] **DPoP & Passkeys:** APIs sensíveis utilizam DPoP (RFC 9449) para vincular tokens à chave privada do cliente e Passkeys (FIDO2/WebAuthn) para autenticação resistente a phishing.
 - [ ] **Web Crypto Segura:** Caches locais sensíveis utilizam AES-256-GCM com chaves `extractable: false` persistidas em IndexedDB.
 - [ ] **Higienização de DOM:** Interpolações dinâmicas de HTML utilizam DOMPurify e Trusted Types; ausência de bypass sem validação.
 - [ ] **Anti-SVG XSS:** Uploads ou renderizações de SVGs passam por sanitização ativa de tags `<script>` e manipuladores inline.
@@ -1809,4 +1868,5 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Pre-commit Hooks:** Scanners de segredos rodam de forma síncrona nos hooks do Git antes de cada commit.
 - [ ] **Sandboxing de Processos de IA:** Ferramentas locais de IA operam com diretivos restritos e arquivos confidenciais do SO montados em modo somente-leitura.
 - [ ] **Supply Chain Security:** Versionamento estrito de lockfiles com integridade criptográfica SHA-512 e auditoria contínua de vulnerabilidades em CI/CD.
+- [ ] **Identidade SPIFFE/SPIRE:** Cargas de trabalho e microsserviços utilizam identidades criptográficas dinâmicas SPIFFE/SPIRE com rotação contínua de certificados X.509 e mTLS sem segredos estáticos.
 - [ ] **Trilha Estruturada de Auditoria:** Eventos críticos gravam JSON estruturado com ID do usuário, IP de origem, User-Agent e timestamp UTC oficial.

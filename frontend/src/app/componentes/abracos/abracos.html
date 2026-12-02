@@ -1,0 +1,176 @@
+<main class="abracos-page">
+  <section class="hero">
+    <div class="container">
+      <h1>Abraços — Bases Teen</h1>
+      <p class="subtitle">
+        Veja onde estão as bases Teen do Lamed e peça um abraço de oração para o seu grupo.
+      </p>
+      <button type="button" class="cta-button" (click)="scrollToForm()">Pedir um abraço</button>
+    </div>
+  </section>
+
+  <section class="content">
+    <div class="container">
+      @if (loading()) {
+        <p class="loading-message" role="status">Carregando bases…</p>
+      }
+
+      @if (error(); as msg) {
+        <div class="error-box" role="alert">
+          <p class="error-message">{{ msg }}</p>
+          <button type="button" class="retry-button" (click)="loadData()">Tentar novamente</button>
+        </div>
+      }
+
+      @if (summary(); as data) {
+        <div class="stats" role="list" aria-label="Números gerais">
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ data.total_bases }}</span>
+            <span class="stat-label">bases ativas</span>
+          </div>
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ data.total_hugs }}</span>
+            <span class="stat-label">abraços pedidos</span>
+          </div>
+          <div class="stat" role="listitem">
+            <span class="stat-value">{{ ufsCount() }}</span>
+            <span class="stat-label">UFs alcançadas</span>
+          </div>
+        </div>
+
+        <div class="map-podio">
+          <div class="map-panel">
+            <h2>Mapa das bases</h2>
+            <app-mapa-brasil [ufCounts]="data.uf_counts" [selectedUf]="selectedUf()" (ufSelected)="toggleUf($event)"></app-mapa-brasil>
+          </div>
+          <div class="podio-panel">
+            <h2>Top bases</h2>
+            @if (selectedUf(); as uf) {
+              <div class="filter-bar">
+                <p class="filter-status" role="status">Filtrando: {{ selectedUfName() }} ({{ uf }})</p>
+                <button type="button" class="clear-filter" (click)="selectedUf.set(null)">Limpar filtro</button>
+              </div>
+            }
+            <app-podio [bases]="visibleBases()"></app-podio>
+            @if (visibleBases().length === 0 && selectedUf()) {
+              <p class="empty-message">Nenhuma base cadastrada nesta UF.</p>
+            } @else if (data.top_bases.length === 0) {
+              <p class="empty-message">Ainda não há bases cadastradas. Seja o primeiro!</p>
+            }
+          </div>
+        </div>
+      }
+
+      @if (submitted()) {
+        <div class="success-box" role="status">
+          <p class="success-message">Pedido enviado! Obrigado por pedir um abraço.</p>
+          <p class="success-hint">Nossa equipe revisa cada pedido antes de ele aparecer no mapa e no ranking.</p>
+          <button type="button" class="retry-button" (click)="submitted.set(false)">
+            Enviar outro pedido
+          </button>
+        </div>
+      } @else {
+        <section class="form-section">
+          <h2>Peça um abraço</h2>
+          <p class="form-note">Campos com * são obrigatórios.</p>
+          <form class="hug-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <div class="field">
+              <label for="base_name">Nome da base *</label>
+              <input
+                #firstField
+                id="base_name"
+                type="text"
+                formControlName="base_name"
+                maxlength="120"
+                autocomplete="off"
+                placeholder="Ex.: Base Vila Nova"
+                aria-required="true"
+                [attr.aria-invalid]="invalid('base_name')"
+                [attr.aria-describedby]="invalid('base_name') ? 'base_name-error' : null"
+              />
+              @if (invalid('base_name')) {
+                <p class="field-error" id="base_name-error">Informe o nome da base.</p>
+              }
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="city">Cidade *</label>
+                <input
+                  id="city"
+                  type="text"
+                  formControlName="city"
+                  maxlength="120"
+                  autocomplete="address-level2"
+                  placeholder="Ex.: Campinas"
+                  aria-required="true"
+                  [attr.aria-invalid]="invalid('city')"
+                  [attr.aria-describedby]="invalid('city') ? 'city-error' : null"
+                />
+                @if (invalid('city')) {
+                  <p class="field-error" id="city-error">Informe a cidade.</p>
+                }
+              </div>
+              <div class="field field-uf">
+                <label for="uf">UF *</label>
+                <select
+                  id="uf"
+                  formControlName="uf"
+                  autocomplete="address-level1"
+                  aria-required="true"
+                  [attr.aria-invalid]="invalid('uf')"
+                  [attr.aria-describedby]="invalid('uf') ? 'uf-error' : null"
+                >
+                  <option value="" disabled>UF</option>
+                  @for (o of ufOptions; track o.uf) {
+                    <option [value]="o.uf">{{ o.uf }} — {{ o.name }}</option>
+                  }
+                </select>
+                @if (invalid('uf')) {
+                  <p class="field-error" id="uf-error">Escolha a UF.</p>
+                }
+              </div>
+            </div>
+            <div class="field">
+              <label for="church">Igreja (opcional)</label>
+              <input id="church" type="text" formControlName="church" maxlength="120" autocomplete="off" placeholder="Ex.: Igreja Central" />
+            </div>
+            <div class="field">
+              <label for="message">Mensagem de oração (opcional)</label>
+              <textarea
+                id="message"
+                rows="4"
+                formControlName="message"
+                maxlength="500"
+                placeholder="Escreva seu pedido de oração…"
+                aria-describedby="message-count"
+              ></textarea>
+              <span class="char-count" id="message-count">{{ form.controls.message.value.length }}/500</span>
+            </div>
+            <div class="field">
+              <label for="author_name">Seu nome (opcional)</label>
+              <input id="author_name" type="text" formControlName="author_name" maxlength="120" autocomplete="name" placeholder="Como devemos te chamar" />
+            </div>
+
+            <!-- Honeypot anti-spam: oculto, fora do fluxo de tab -->
+            <input
+              class="honeypot"
+              type="text"
+              formControlName="honeypot"
+              tabindex="-1"
+              autocomplete="off"
+              aria-hidden="true"
+            />
+
+            @if (submitError(); as sError) {
+              <p class="error-message" role="alert">{{ sError }}</p>
+            }
+
+            <button type="submit" class="submit-button" [disabled]="submitting()">
+              {{ submitting() ? 'Enviando…' : 'Enviar pedido' }}
+            </button>
+          </form>
+        </section>
+      }
+    </div>
+  </section>
+</main>

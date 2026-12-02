@@ -35,7 +35,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: product-management-ciclo
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: PM-01
@@ -43,8 +43,15 @@ heuristics:
     when: "! test -f .agents/rules/product-management-ciclo.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" .agents/rules/product-management-ciclo.md
-    verify: "grep -q 'Risco de Valor' .agents/rules/product-management-ciclo.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" > .agents/rules/product-management-ciclo.md
+    update: |
+      if test -f .agents/rules/product-management-ciclo.md && grep -q '<!-- Fonte canônica:' .agents/rules/product-management-ciclo.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/product-management-ciclo.md || ! grep -q '^paths:' .agents/rules/product-management-ciclo.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" > .agents/rules/product-management-ciclo.md
+      fi
+      if test -f .claude/rules/product-management-ciclo.md && grep -q '<!-- Fonte canônica:' .claude/rules/product-management-ciclo.md && ! grep -q '^paths:' .claude/rules/product-management-ciclo.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" .claude/rules/product-management-ciclo.md
+      fi
+    verify: "grep -q 'Risco de Valor' .agents/rules/product-management-ciclo.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/product-management-ciclo.md"
 
   - id: PM-02
     title: Template de PRD com critérios BDD em docs/product/PRD-TEMPLATE.md (§6.3-6.4)
@@ -564,6 +571,19 @@ A descoberta é a fase de explorar, pesquisar e entender necessidades do cliente
 
 * **Contínua, não pontual (Teresa Torres):** a boa descoberta é um hábito semanal de contato com usuários, não um projeto que acontece uma vez.
 
+* **Opportunity Solution Tree (OST - Teresa Torres):** Framework visual e hierárquico que conecta a meta de negócio às hipóteses de solução antes de escrever código:
+  ```text
+  [ Outcome de Negócio ] (ex: Reduzir Churn em 12% no Q3)
+           │
+           ├──► [ Oportunidade 1: "Usuário não vê valor na primeira semana" ]
+           │          ├──► [ Solução A: Tour interativo guiado ] ──► [ Teste de Hipótese ]
+           │          └──► [ Solução B: Setup automático com templates ] ──► [ Teste de Hipótese ]
+           │
+           └──► [ Oportunidade 2: "Dificuldade de convidar colegas de time" ]
+                      └──► [ Solução C: Convite mágico por link compartilhado ] ──► [ Teste de Hipótese ]
+  ```
+  Evita o anti-padrão da "Feature Factory" (construir itens de backlog sem saber qual dor real do usuário resolvem).
+
 * **Discovery vs Delivery:** descoberta decide *o que vale a pena construir*; entrega (delivery) constrói bem *o que foi decidido*. Times maduros fazem as duas em paralelo, continuamente.
 
 *Ex.:* antes de construir uma feature de relatórios, o PM entrevista 8 clientes e descobre que o problema real não é "falta de relatórios", mas "não confiar nos dados" — mudando completamente a solução.
@@ -764,6 +784,8 @@ Análise competitiva é o estudo sistemático dos concorrentes — features, pre
 * **Matriz competitiva:** comparar features, preço e público lado a lado revela onde há espaço para se destacar.
 
 * **Cuidado com a obsessão pelo concorrente:** copiar features do rival leva à comoditização; a análise serve para *diferenciar*, não para imitar.
+
+* **Benchmark Visual e de Fluxos Reais (Mobbin):** Para além da comparação tabular de features, audite jornadas reais de produtos de referência utilizando o **Mobbin** (skill `mobbin` com `search_screens`, `search_flows` e `search_sections`). A ferramenta permite inspecionar fluxos completos de onboarding, checkout, configurações e paywalls em apps reais de iOS, Android e Web, fornecendo evidências empíricas de padrões consolidados de UX antes de especificar novas telas.
 
 *Cenário:* o PM monta uma matriz e descobre que todos os concorrentes miram grandes empresas com produtos caros e complexos — abrindo uma lacuna clara para uma solução simples e acessível para pequenos negócios.
 

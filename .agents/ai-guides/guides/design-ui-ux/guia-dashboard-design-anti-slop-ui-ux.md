@@ -48,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: dashboard-anti-slop
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: DASH-01
@@ -56,8 +56,15 @@ heuristics:
     when: "! test -f .agents/rules/dashboard-anti-slop.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" .agents/rules/dashboard-anti-slop.md
-    verify: "grep -q 'Hierarquia 1+N' .agents/rules/dashboard-anti-slop.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" > .agents/rules/dashboard-anti-slop.md
+    update: |
+      if test -f .agents/rules/dashboard-anti-slop.md && grep -q '<!-- Fonte canônica:' .agents/rules/dashboard-anti-slop.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/dashboard-anti-slop.md || ! grep -q '^paths:' .agents/rules/dashboard-anti-slop.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" > .agents/rules/dashboard-anti-slop.md
+      fi
+      if test -f .claude/rules/dashboard-anti-slop.md && grep -q '<!-- Fonte canônica:' .claude/rules/dashboard-anti-slop.md && ! grep -q '^paths:' .claude/rules/dashboard-anti-slop.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" .claude/rules/dashboard-anti-slop.md
+      fi
+    verify: "grep -q 'Hierarquia 1+N' .agents/rules/dashboard-anti-slop.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/dashboard-anti-slop.md"
 
   - id: DASH-02
     title: AGENTS.md referencia o guia
@@ -360,6 +367,15 @@ Painel Operacional — Reembolsos & Diárias
 Intervalo: 01/08/2026 – 31/08/2026 • Atualizado há 4 min
 R$ 54.200,00  ↑ 12,0% MoM  [ ~~~~~/\_/\  Sparkline ]
 ```
+
+##### 📊 Princípios de Edward Tufte para Dashboards Executivos de Alta Densidade
+
+1. **Maximização do Data-Ink Ratio:** Elimine todo pixel de "tinta" que não transmita dados. Remova linhas de grade pesadas, bordas grossas decorativas, efeitos 3D e sombras projetadas gigantes. O que comunica é a variação dos números, não o contêiner.
+2. **Small Multiples (Múltiplos Pequenos):** Em vez de sobrecarregar um único gráfico gigante com 8 linhas multicoloridas sobrepostas (gerando confusão cognitiva), desdobre os dados em uma grade de pequenos micrográficos idênticos com o mesmo eixo de escala, permitindo comparação visual instantânea entre categorias.
+3. **Métrica Contextual Completa (Tríade Informativa):** Todo indicador executivo deve responder a 3 perguntas essenciais:
+   - *Onde estamos?* (Valor absoluto atual formatado com `tabular-nums`).
+   - *Para onde vamos e comparado a quê?* ($\Delta$ contextual vs. período anterior, ex.: $\uparrow 4,2\%\text{ MoM}$).
+   - *Estamos dentro do esperado?* (Linha de meta ou indicador de conformidade com SLA).
 
 ---
 

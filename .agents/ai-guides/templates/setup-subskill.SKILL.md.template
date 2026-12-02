@@ -1,7 +1,6 @@
 ---
 name: setup-{{slug}}
-description: >
-  Instala e verifica {{descricao}} conforme {{guia}}. Aplica as heurísticas executáveis do guia cujo gatilho bate no projeto e prova cada uma com verify_setup.py.
+description: "Instala e verifica {{resumo}} conforme {{guide_path}} aplicando heurísticas executáveis e provando com verify_setup.py."
 user-invocable: true
 triggers:
   - /setup-{{slug}}

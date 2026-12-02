@@ -1,4 +1,3 @@
-// Fonte canônica: templates/design/a11y.spec.ts — guia-universal-design-ui-ux-acessibilidade.md §5 e §11
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -13,3 +12,19 @@ for (const route of ROUTES) {
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });
 }
+
+test('modal da equipe é nativo, fecha com Escape e devolve o foco', async ({ page }) => {
+  await page.goto('/sobre');
+  const card = page.getByRole('button', { name: /Detalhes de/ }).first();
+  await card.focus();
+  await card.press('Enter');
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('open', '');
+  await expect(dialog.getByRole('button', { name: 'Fechar modal' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toBeFocused();
+});

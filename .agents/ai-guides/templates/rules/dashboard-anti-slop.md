@@ -1,8 +1,15 @@
+---
+description: "Design de Dashboards Anti-Slop, hierarquia 1+N, sparklines e densidade de dados."
+trigger: model_decision
+paths: ["**/dashboard*/**", "**/analytics*/**", "**/metrics*/**", "**/kpi*/**", "**/charts*/**", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte"]
+globs: ["**/dashboard*/**", "**/analytics*/**", "**/metrics*/**", "**/kpi*/**", "**/charts*/**", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte"]
+---
+
 # Checklist de Dashboards Anti-Slop (`.agents/rules/dashboard-anti-slop.md`)
 
 <!-- Fonte canônica: templates/rules/dashboard-anti-slop.md (guides/design-ui-ux/guia-dashboard-design-anti-slop-ui-ux.md) — instalado por DASH-01 -->
 
-Regra always-on: aplique este checklist em publicação de painéis e telas analíticas. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-dashboard-design-anti-slop-ui-ux.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em publicação de painéis e telas analíticas. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-dashboard-design-anti-slop-ui-ux.md`.
 
 ## 📋 9. Checklist de Auditoria Anti-Slop: Do & Don't Definitivo
 

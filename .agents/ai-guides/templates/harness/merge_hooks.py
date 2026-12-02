@@ -5,9 +5,9 @@ Mescla os hooks do template no settings.json do harness (Claude Code ou Gemini C
 existe. --event/--matcher restringem o que vem do template; --replace remove antes, do settings, todo hook
 cujo command case com a regex (versões antigas do mesmo hook) e lista cada um como `substituído:`. Idempotente: command já presente no evento
 não é duplicado. Cria o settings se não existir; settings com JSON inválido → exit 1 sem tocar no arquivo.
---check não escreve nada: exit 0 se todo command do template (já filtrado) está no evento certo do settings;
-senão lista os que faltam e sai 1 (when/verify do GRAPH-04/05).
-Fonte: templates/harness/merge_hooks.py — GRAPH-04/05, HN3-04/05/06, NOTIF-02.
+--check não escreve nada: exit 0 se todo command do template (já filtrado) está no evento certo do settings
+e (com --replace) nenhum command legado casa com REGEX; senão lista os que faltam/legados e sai 1 (when/verify).
+Fonte: templates/harness/merge_hooks.py — GRAPH-04/05, HN3-04/05/06, MODS-03, NOTIF-02.
 """
 import argparse
 import json
@@ -16,10 +16,10 @@ import sys
 from pathlib import Path
 
 
-def presentes(alvo: dict, ev: str) -> set:
+def presentes(alvo: dict, ev: str) -> set[str]:
     """Commands já registrados no evento (ignora entradas fora do schema)."""
-    return {h.get("command") for x in alvo.get(ev, []) if isinstance(x, dict)
-            for h in x.get("hooks") or [] if isinstance(h, dict)}
+    return {h["command"] for x in alvo.get(ev) or [] if isinstance(x, dict)
+            for h in x.get("hooks") or [] if isinstance(h, dict) and isinstance(h.get("command"), str)}
 
 
 def main(argv: list[str]) -> int:
@@ -46,22 +46,32 @@ def main(argv: list[str]) -> int:
     if a.check:
         faltam = [f"{ev}[{e.get('matcher', '*')}]: {h['command']}" for ev, e in pares for h in e["hooks"]
                   if h["command"] not in presentes(alvo, ev)]
+        legados = []
+        if a.replace:
+            rx = re.compile(a.replace)
+            do_template = {h["command"] for _, e in pares for h in e["hooks"]}
+            for ev in {ev for ev, _ in pares}:
+                for c in presentes(alvo, ev):
+                    if c not in do_template and rx.search(c):
+                        legados.append(f"legado ({ev}): {c}")
         for f in faltam:
             print(f"falta: {f}", file=sys.stderr)
-        return 1 if faltam else 0
+        for l in legados:
+            print(l, file=sys.stderr)
+        return 1 if (faltam or legados) else 0
     removidos = []
     if a.replace:
         rx = re.compile(a.replace)
         do_template = {h["command"] for _, e in pares for h in e["hooks"]}  # já idêntico ao template: fica onde está
         for ev in {ev for ev, _ in pares}:
             mantidas = []
-            for e in alvo.get(ev, []):
+            for e in alvo.get(ev) or []:
                 hs = e.get("hooks") if isinstance(e, dict) else None
                 if isinstance(hs, list):
-                    fora = [h for h in hs if isinstance(h, dict) and h.get("command") not in do_template
-                            and rx.search(h.get("command", ""))]
+                    fora = [h for h in hs if isinstance(h, dict) and isinstance(h.get("command"), str)
+                            and h["command"] not in do_template and rx.search(h["command"])]
                     e["hooks"] = [h for h in hs if h not in fora]
-                    removidos += [h.get("command") for h in fora]
+                    removidos += [h["command"] for h in fora]
                     if hs and not e["hooks"]:
                         continue  # só descarta a entrada que o --replace esvaziou
                 mantidas.append(e)

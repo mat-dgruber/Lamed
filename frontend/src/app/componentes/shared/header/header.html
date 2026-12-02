@@ -44,6 +44,7 @@
             <li><a routerLink="/materiais-extras" (click)="closeMenu()">Trilhas</a></li>
           </ul>
         </li>
+        <li><a routerLink="/abracos" routerLinkActive="active">Abraços</a></li>
         <li><a routerLink="/apoie" routerLinkActive="active">Apoie</a></li>
         <li><a routerLink="/sobre" routerLinkActive="active">Sobre</a></li>
         <li><a routerLink="/contato" routerLinkActive="active">Contato</a></li>
@@ -247,6 +248,22 @@
               </li>
             </ul>
           </div>
+        </li>
+
+        <!-- Abraços -->
+        <li class="sheet-nav-item">
+          <a
+            routerLink="/abracos"
+            routerLinkActive="active"
+            class="sheet-nav-link"
+            (click)="closeBottomSheet()"
+          >
+            <span class="sheet-link-left">
+              <lucide-icon name="heart" class="sheet-link-icon"></lucide-icon>
+              <span class="sheet-link-text">Abraços</span>
+            </span>
+            <lucide-icon name="chevron-right" class="sheet-chevron-icon"></lucide-icon>
+          </a>
         </li>
 
         <!-- Sobre -->

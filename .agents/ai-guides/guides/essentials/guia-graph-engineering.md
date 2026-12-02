@@ -1,8 +1,8 @@
 ---
 title: Guia Oficial de Graph Engineering e Knowledge Graphs para Agentes de IA
 description: Manual essencial e universal para transformar repositórios de código em Knowledge Graphs operacionais com Graphify, viabilizando navegação determinística por AST, economia de até 70% de tokens e eliminação de alucinações.
-version: 2.2.1
-date: 2026-09-27
+version: 2.3.0
+date: 2026-11-05
 ---
 
 <!-- 
@@ -26,6 +26,11 @@ Data       | Autor          | Descrição da Alteração
            |                | e trocam hook-guard/graphify legado (caminho absoluto, sem PATH, sem --strict)
            |                | pelo canônico via --replace ancorado nas formas legadas, preservando os hooks do projeto.
 2026-10-14 | Eduardo Batista| AGENTS.md como instrução única: referência GRAPH-02 passa a ser verificada no AGENTS.md; GRAPH-03 removida (o Gemini lê o mesmo AGENTS.md). Bloco na versão 4.
+2026-11-05 | Matheus Diniz  | v2.3.0 — Atualização para Graphify 0.9.80: servidor nativo MCP (--mcp),
+           |                | exportadores modernos (callflow-html com Mermaid, Obsidian Canvas, Wiki, Neo4j, FalkorDB),
+           |                | Grafo Global multi-repo (global add/list), consultas --dfs e --budget,
+           |                | modo profundo (--mode deep), grafo direcionado (--directed), watcher em tempo real
+           |                | e diagnóstico de multígrafos (diagnose multigraph).
 =================================================================================
 -->
 
@@ -43,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: graph-engineering
-version: 4
+version: 5
 requires: [harness-commit-memoria]
 heuristics:
   - id: GRAPH-01
@@ -69,18 +74,26 @@ heuristics:
     verify: "grep -q 'Graphify Antes de Grep' AGENTS.md"
 
   - id: GRAPH-04
-    title: Hooks hook-guard do Graphify no .claude/settings.json, no formato canônico do template
+    title: Hooks do Graphify no .claude/settings.json (graphify_guard.py e sincronização assíncrona via graphify_sync.py)
     when: "! python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.claude.json\" .claude/settings.json 2>/dev/null"
     do: |
-      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.claude.json" .claude/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$'
-    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.claude.json\" .claude/settings.json"
+      chmod +x "$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py" "$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py" 2>/dev/null || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.claude.json" .claude/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^.*graphify_guard\.py.*$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$|^FILE=\$\(jq -r [^;]*; if echo "\$FILE" \| grep -q [\x27"]\\\.graphifyignore\$[\x27"].*graphify update \.; fi \|\| true$'
+    update: |
+      chmod +x "$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py" "$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py" 2>/dev/null || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.claude.json" .claude/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^.*graphify_guard\.py.*$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$|^FILE=\$\(jq -r [^;]*; if echo "\$FILE" \| grep -q [\x27"]\\\.graphifyignore\$[\x27"].*graphify update \.; fi \|\| true$'
+    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.claude.json\" .claude/settings.json && (test -f .agents/ai-guides/templates/harness/graphify_guard.py || test -f \"$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py\") && (test -f .agents/ai-guides/templates/harness/graphify_sync.py || test -f \"$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py\")"
 
   - id: GRAPH-05
-    title: Hooks hook-guard do Graphify no .gemini/settings.json, no formato canônico do template
+    title: Hooks do Graphify no .gemini/settings.json (graphify_guard.py e sincronização assíncrona via graphify_sync.py)
     when: "! python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.gemini.json\" .gemini/settings.json 2>/dev/null"
     do: |
-      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.gemini.json" .gemini/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$'
-    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.gemini.json\" .gemini/settings.json"
+      chmod +x "$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py" "$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py" 2>/dev/null || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.gemini.json" .gemini/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^.*graphify_guard\.py.*$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$|^FILE=\$\(jq -r [^;]*; if echo "\$FILE" \| grep -q [\x27"]\\\.graphifyignore\$[\x27"].*graphify update \.; fi \|\| true$'
+    update: |
+      chmod +x "$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py" "$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py" 2>/dev/null || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.gemini.json" .gemini/settings.json --replace '^(PATH=\S+ )?(\S*/)?graphify hook-guard [a-z]+( --strict)?$|^.*graphify_guard\.py.*$|^\(jq -r [^|]*\| grep -E [^&]*&& (PATH=\S+ )?(\S*/)?graphify update \.\) \|\| true$|^FILE=\$\(jq -r [^;]*; if echo "\$FILE" \| grep -q [\x27"]\\\.graphifyignore\$[\x27"].*graphify update \.; fi \|\| true$'
+    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" --check \"$AI_GUIDES_RUNTIME/templates/settings.gemini.json\" .gemini/settings.json && (test -f .agents/ai-guides/templates/harness/graphify_guard.py || test -f \"$AI_GUIDES_RUNTIME/templates/harness/graphify_guard.py\") && (test -f .agents/ai-guides/templates/harness/graphify_sync.py || test -f \"$AI_GUIDES_RUNTIME/templates/harness/graphify_sync.py\")"
 
   - id: GRAPH-06
     title: Subagente knowledge-graph-curator nos dois harnesses
@@ -132,16 +145,20 @@ O Graph Engineering extrai os nós semânticos do código (classes, funções, i
 
 ---
 
-### 🛠️ 2. A Ferramenta Padrão: Graphify (`graphifyy`)
+### 🛠️ 2. A Ferramenta Padrão: Graphify (`graphifyy` v0.9.80+)
 
-O **Graphify** é o padrão de referência adotado por sua capacidade de extrair AST localmente sem custo de inferência por LLM:
+O **Graphify** é o padrão de referência adotado por sua capacidade de extrair AST localmente sem custo de inferência por LLM e oferecer navegação relacional contínua para múltiplos agentes e ecossistemas:
 
 | Recurso | Detalhes Técnicos |
 | :--- | :--- |
 | **Pacote CLI** | `graphifyy` (disponível via PyPI: `uv tool install graphifyy` ou `pip install graphifyy`) |
 | **Artefatos Gerados** | `graphify-out/graph.json` (grafo para consultas), `graphify-out/graph.html` (visualizador interativo) e `graphify-out/GRAPH_REPORT.md` (relatório de hubs e comunidades) |
+| **Servidor MCP Nativo** | Suporte direto ao protocolo **Model Context Protocol** (`graphify <path> --mcp`) para exposição em ferramentas de IA |
+| **Exportadores Modernos** | `callflow-html` (arquitetura e fluxos com Mermaid), `obsidian` (Vault com Canvas), `wiki` (artigos Markdown por comunidade), `svg`, `graphml`, `neo4j` e `falkordb` |
+| **Grafo Global Multi-Repo** | Conexão de múltiplos repositórios em um grafo organizacional unificado (`~/.graphify/global-graph.json`) |
+| **Watcher em Tempo Real** | Monitoramento contínuo (`graphify watch <path>`) para reconstrução instantânea após edições de código sem consumo de LLM |
 | **Compatibilidade** | Universal: Python, TypeScript, JavaScript, Go, Rust, Java, PHP, C# e outros |
-| **Integração com Agentes** | Skill nativa `/graphify`, hook-guards de interceptação e comandos CLI diretos |
+| **Integração com Agentes** | Skill nativa `/graphify`, hook-guards de interceptação, instaladores nativos para 20+ plataformas (`claude`, `gemini`, `antigravity`, `cursor`, etc.) |
 
 ---
 
@@ -285,23 +302,72 @@ Os seguintes arquivos serão consolidados em `graphify-out/`:
 - `graphify-out/graph.html`: Visualizador web interativo para exploração humana.
 - `graphify-out/GRAPH_REPORT.md`: Relatório executivo com hubs, comunidades e pontos críticos de acoplamento.
 
+#### 5.3 Modos Avançados de Extração e Servidor MCP (v0.9.80+)
+O Graphify disponibiliza flags avançadas para extração e operação em tempo de execução:
+
+```bash
+# Extração profunda com enriquecimento de arestas inferidas (INFERRED):
+graphify . --mode deep
+
+# Grafo estritamente direcionado (preserva a direção source -> target das dependências):
+graphify . --directed
+
+# Monitoramento em tempo real (watcher contínuo sem consumo de LLM):
+graphify watch .
+
+# Inicialização do Servidor MCP em transporte stdio (padrão) para integração direta com agentes (Claude Code, Gemini CLI, Antigravity, Cursor):
+graphify . --mcp
+```
+
+#### 5.4 Grafo Global da Organização e Fusão Multi-Repo
+Para equipes que mantêm múltiplos repositórios ou arquiteturas distribuídas, o Graphify permite unificar grafos individuais em um **Grafo Global de Conhecimento**:
+
+```bash
+# Adicionar o repositório atual ao grafo global (~/.graphify/global-graph.json):
+graphify global add graphify-out/graph.json --as "nome-do-servico"
+
+# Listar todos os repositórios integrados ao grafo global:
+graphify global list
+
+# [EXPERIMENTAL] Mesclar dois ou mais grafos em um único grafo cross-repo consolidado:
+graphify merge-graphs repo-a/graphify-out/graph.json repo-b/graphify-out/graph.json --out merged-graph.json
+```
+
 ---
 
-### 💬 6. Comandos Essenciais de Consulta
+### 💬 6. Comandos Essenciais de Consulta, Diagnóstico & Exportação
 
 Durante a interação com o assistente de IA ou via terminal:
 
 | Comando | Finalidade Técnica | Exemplo de Invocação |
 | :--- | :--- | :--- |
-| `graphify query "<pergunta>"` | Retorna o subgrafo relevante focado na pergunta solicitada. | `graphify query "como funciona o fluxo de autenticação e geração de JWT?"` |
+| `graphify query "<pergunta>"` | Retorna o subgrafo relevante via busca em largura (BFS). | `graphify query "como funciona o fluxo de autenticação e geração de JWT?"` |
+| `graphify query "<pergunta>" --dfs` | Rastreia caminhos ponta a ponta via busca em profundidade (DFS). | `graphify query "trace o ciclo de vida do pedido" --dfs` |
+| `graphify query "<pergunta>" --budget <N>` | Limita o retorno da resposta a um teto estrito de $N$ tokens. | `graphify query "quais são os modelos de banco?" --budget 1000` |
 | `graphify path "<A>" "<B>"` | Mapeia o caminho determinístico de chamadas e dependências entre dois nós. | `graphify path "src/api/auth.py" "src/services/token_service.py"` |
 | `graphify explain "<conceito>"` | Fornece análise focada de responsabilidades e acoplamento de uma entidade. | `graphify explain "UnitOfWork"` |
+| `graphify diagnose multigraph` | Diagnostica risco de colapso de arestas com mesmos endpoints no grafo. | `graphify diagnose multigraph` |
+| `graphify benchmark` | Mede empiricamente a redução percentual de tokens comparado à leitura integral. | `graphify benchmark` |
+| `graphify export callflow-html` | Gera diagrama interativo de fluxo de chamadas e arquitetura via **Mermaid**. | `graphify export callflow-html .` |
+| `graphify export obsidian` | Exporta o grafo como cofre completo do **Obsidian com Canvas**. | `graphify export obsidian --dir ~/vaults/meu-projeto` |
+| `graphify export wiki` | Gera artigos wiki em Markdown categorizados por comunidade detectada. | `graphify export wiki` |
+| `graphify export neo4j --push <uri>` | Exporta consultas Cypher ou envia o grafo diretamente para uma instância **Neo4j**. | `graphify export neo4j --push bolt://localhost:7687` |
 | `graphify update .` | Atualização incremental silenciosa após edições pontuais de código. | `graphify update .` |
 | `graphify extract . --force --code-only` | **Recálculo total do zero** após mudanças estruturais de arquitetura. | `graphify extract . --force --code-only` |
 
 ---
 
-### 🤖 7. Configuração nos Assistentes de IA (Dual-Harness)
+### 🤖 7. Configuração nos Assistentes de IA (Dual-Harness & Multiplataforma)
+
+#### 7.0 Instalação Rápida Automatizada por Plataforma
+O Graphify possui instaladores integrados que configuram automaticamente os arquivos de regras e hooks:
+
+```bash
+graphify claude install       # Claude Code (CLAUDE.md + PreToolUse hooks)
+graphify gemini install       # Gemini CLI (GEMINI.md + BeforeTool hooks)
+graphify antigravity install  # Google Antigravity (.agents/rules + workflows + skill)
+graphify cursor install       # Cursor (.cursor/rules/graphify.mdc)
+```
 
 #### 7.1 Diretriz no Arquivo de Instrução (`AGENTS.md`)
 Adicione o seguinte bloco de regras para impor o uso disciplinado do grafo:
@@ -326,20 +392,20 @@ Diretrizes Compulsorias para Agentes:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Grep",
+        "matcher": "Grep|Glob|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "graphify hook-guard search"
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" ] && exec python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" claude-search; exit 0"
           }
         ]
       },
       {
-        "matcher": "Read|Glob",
+        "matcher": "Read",
         "hooks": [
           {
             "type": "command",
-            "command": "graphify hook-guard read"
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" ] && exec python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" claude-read; exit 0"
           }
         ]
       }
@@ -350,8 +416,19 @@ Diretrizes Compulsorias para Agentes:
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(jq -r \".tool_response.filePath // .tool_input.file_path\"); if echo \"$FILE\" | grep -q \"\\.graphifyignore$\"; then graphify extract . --force --code-only; elif echo \"$FILE\" | grep -qE \"\\.(py|ts|js|go|rs|java|php|cs)$\"; then graphify update .; fi || true",
-            "statusMessage": "Atualizando Grafo de Conhecimento com Graphify..."
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" mark",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" flush --background --prune-cache",
+            "statusMessage": "Disparando atualização assíncrona do Grafo de Conhecimento em background..."
           }
         ]
       }
@@ -366,11 +443,11 @@ Diretrizes Compulsorias para Agentes:
   "hooks": {
     "BeforeTool": [
       {
-        "matcher": "read_file|list_directory|search_file_content|grep_search|run_shell_command",
+        "matcher": "read_file|search_file_content|grep_search|list_directory|glob|run_shell_command",
         "hooks": [
           {
             "type": "command",
-            "command": "graphify hook-guard gemini"
+            "command": "ROOT=\"${GEMINI_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" ] && exec python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" gemini; exit 0"
           }
         ]
       }
@@ -381,8 +458,8 @@ Diretrizes Compulsorias para Agentes:
         "hooks": [
           {
             "type": "command",
-            "command": "(jq -r \".tool_response.filePath // .tool_input.file_path\" | grep -E \"\\.(py|ts|js|go|rs|java|php|cs)$\" && graphify update .) || true",
-            "statusMessage": "Atualizando Grafo de Conhecimento com Graphify..."
+            "command": "ROOT=\"${GEMINI_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" mark --auto-flush-debounce 15",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
           }
         ]
       }

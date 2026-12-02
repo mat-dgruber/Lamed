@@ -1,8 +1,15 @@
+---
+description: "Engenharia Mobile (Flutter, React Native/Expo, SwiftUI, Kotlin/Compose), Offline-First e MASVS."
+trigger: model_decision
+paths: ["ios/**", "android/**", "lib/**", "**/*.dart", "**/*.swift", "**/*.kt", "**/app.json", "**/pubspec.yaml"]
+globs: ["ios/**", "android/**", "lib/**", "**/*.dart", "**/*.swift", "**/*.kt", "**/app.json", "**/pubspec.yaml"]
+---
+
 # Checklist de Engenharia e Desenvolvimento Mobile (`.agents/rules/desenvolvimento-mobile.md`)
 
 <!-- Fonte canônica: templates/rules/desenvolvimento-mobile.md (guides/mobile/guia-desenvolvimento-mobile-conceito-producao.md) — instalado por MOB-01 -->
 
-Regra always-on: aplique este checklist em code review, auditoria de telas e aprovação de PRs de aplicativos móveis (Flutter, React Native/Expo, Swift/SwiftUI e Kotlin/Compose). Guia completo em `.agents/ai-guides/guides/mobile/guia-desenvolvimento-mobile-conceito-producao.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em code review, auditoria de telas e aprovação de PRs de aplicativos móveis (Flutter, React Native/Expo, Swift/SwiftUI e Kotlin/Compose). Guia completo em `.agents/ai-guides/guides/mobile/guia-desenvolvimento-mobile-conceito-producao.md`.
 
 ## Checklist Canônico de Engenharia Mobile
 

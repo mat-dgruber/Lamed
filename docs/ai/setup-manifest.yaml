@@ -1,4 +1,4 @@
-ai_guides_version: 2.11.1
+ai_guides_version: 2.14.0
 project:
   purpose: fullstack
   stack:
@@ -9,10 +9,15 @@ project:
   - security
   - architecture
   - ux
+  backend_style: enxuto
+  backend_blocks:
+  - use_cases
+  stores:
+  - documentos
 guides:
   harness-commit-memoria:
     version: 7
-    applied_at: '2026-11-03T10:13:06'
+    applied_at: '2026-11-17T18:30:25+00:00'
     status: pass
     heuristics:
       HARNESS-01: pass
@@ -32,8 +37,8 @@ guides:
       HARNESS-16: pass
       HARNESS-14: pass
   graph-engineering:
-    version: 4
-    applied_at: '2026-11-03T10:13:07'
+    version: 5
+    applied_at: '2026-11-17T14:50:03'
     status: pass
     heuristics:
       GRAPH-01: pass
@@ -45,8 +50,8 @@ guides:
       GRAPH-08: pass
       GRAPH-09: pass
   padrao-criacao-adrs:
-    version: 4
-    applied_at: '2026-11-03T10:13:07'
+    version: 5
+    applied_at: '2026-11-17T14:50:03'
     status: pass
     heuristics:
       ADR-01: pass
@@ -58,8 +63,8 @@ guides:
       ADR-07: pass
       ADR-08: pass
   seguranca-zero-trust:
-    version: 4
-    applied_at: '2026-11-03T10:13:05'
+    version: 7
+    applied_at: '2026-11-17T14:50:00'
     status: pass
     heuristics:
       ZT-01: pass
@@ -71,7 +76,7 @@ guides:
       ZT-07: pass
   1password-credentials:
     version: 2
-    applied_at: '2026-11-03T10:13:03'
+    applied_at: '2026-11-17T14:49:58'
     status: pass
     heuristics:
       OP-01: pass
@@ -80,8 +85,8 @@ guides:
       OP-04: pass
       OP-05: pass
   domain-documentation-standards:
-    version: 2
-    applied_at: '2026-11-03T10:13:04'
+    version: 4
+    applied_at: '2026-11-17T14:49:59'
     status: pass
     heuristics:
       DOM-01: pass
@@ -89,8 +94,8 @@ guides:
       DOM-03: pass
       DOM-04: pass
   resiliencia-defensiva:
-    version: 6
-    applied_at: '2026-11-03T10:13:05'
+    version: 8
+    applied_at: '2026-11-17T14:50:00'
     status: pass
     heuristics:
       RESIL-01: pass
@@ -100,8 +105,8 @@ guides:
       RESIL-05: pass
       RESIL-06: pass
   arquitetura-clean-code:
-    version: 6
-    applied_at: '2026-11-03T10:13:07'
+    version: 9
+    applied_at: '2026-11-17T14:50:04'
     status: pass
     heuristics:
       ARCH-01: pass
@@ -112,7 +117,7 @@ guides:
       ARCH-06: pass
   ai-jail-sandbox:
     version: 2
-    applied_at: '2026-11-03T10:13:03'
+    applied_at: '2026-11-17T14:49:58'
     status: pass
     heuristics:
       JAIL-01: pass
@@ -122,14 +127,14 @@ guides:
       JAIL-05: pass
   notificacoes-openclaude:
     version: 2
-    applied_at: '2026-11-03T10:13:04'
+    applied_at: '2026-11-17T14:49:58'
     status: pass
     heuristics:
       NOTIF-01: pass
       NOTIF-02: pass
   mods-tui-observabilidade:
-    version: 1
-    applied_at: '2026-11-03T10:13:04'
+    version: 2
+    applied_at: '2026-11-17T14:49:58'
     status: pass
     heuristics:
       MODS-01: pass
@@ -139,63 +144,63 @@ guides:
       MODS-05: pass
   orquestracao-ciclo-de-vida-skills:
     version: 2
-    applied_at: '2026-11-03T10:13:04'
+    applied_at: '2026-11-17T14:49:59'
     status: pass
     heuristics:
       LIFE-01: pass
       LIFE-02: pass
   data-table-ui-ux:
-    version: 2
-    applied_at: '2026-11-03T10:13:05'
+    version: 4
+    applied_at: '2026-11-17T14:50:01'
     status: pass
     heuristics:
       TABLE-01: pass
       TABLE-02: pass
       TABLE-03: pass
   dashboard-anti-slop:
-    version: 2
-    applied_at: '2026-11-03T10:13:05'
+    version: 4
+    applied_at: '2026-11-17T14:50:01'
     status: pass
     heuristics:
       DASH-01: pass
       DASH-02: pass
   liquid-glass:
-    version: 2
-    applied_at: '2026-11-03T10:13:05'
+    version: 4
+    applied_at: '2026-11-17T14:50:01'
     status: pass
     heuristics:
       GLASS-01: pass
       GLASS-02: pass
       GLASS-03: pass
   product-design-ciclo:
-    version: 2
-    applied_at: '2026-11-03T10:13:05'
+    version: 4
+    applied_at: '2026-11-17T14:50:01'
     status: pass
     heuristics:
       PD-01: pass
       PD-02: pass
   ux-cognicao-comportamental:
-    version: 2
-    applied_at: '2026-11-03T10:13:05'
+    version: 4
+    applied_at: '2026-11-17T14:50:01'
     status: pass
     heuristics:
       UX-01: pass
       UX-02: pass
   design-universal-acessibilidade:
-    version: 2
-    applied_at: '2026-11-03T10:13:06'
+    version: 4
+    applied_at: '2026-11-17T14:50:02'
     status: pass
     heuristics:
       UI-01: pass
       UI-02: pass
       UI-03: pass
-      UI-04: pass
+      UI-04: skip
       UI-05: pass
-      UI-06: pass
+      UI-06: skip
       UI-07: pass
   system-design-distribuidos:
-    version: 2
-    applied_at: '2026-11-03T10:13:07'
+    version: 4
+    applied_at: '2026-11-17T14:50:05'
     status: pass
     heuristics:
       SYSD-01: pass
@@ -203,7 +208,7 @@ guides:
       SYSD-03: pass
   semver-versioning:
     version: 2
-    applied_at: '2026-11-03T10:13:07'
+    applied_at: '2026-11-17T14:50:05'
     status: pass
     heuristics:
       SEMVER-01: pass
@@ -211,8 +216,8 @@ guides:
       SEMVER-03: pass
       SEMVER-04: pass
   construcao-harness:
-    version: 4
-    applied_at: '2026-11-03T10:13:08'
+    version: 6
+    applied_at: '2026-11-17T14:50:05'
     status: pass
     heuristics:
       HN3-01: pass
@@ -222,6 +227,8 @@ guides:
       HN3-05: pass
       HN3-06: skip
       HN3-07: pass
+      HN3-13: pass
+      HN3-14: pass
       HN3-08: pass
       HN3-09: pass
       HN3-10: pass
@@ -236,8 +243,8 @@ guides:
       GAME-02: pass
       GAME-03: pass
   scalar-openapi:
-    version: 2
-    applied_at: '2026-11-03T10:13:08'
+    version: 4
+    applied_at: '2026-11-17T14:50:05'
     status: pass
     heuristics:
       SCALAR-01: pass
@@ -247,37 +254,38 @@ guides:
       SCALAR-05: pass
       SCALAR-06: pass
   desenvolvimento-mobile:
-    version: 1
-    applied_at: '2026-11-03T10:13:08'
+    version: 3
+    applied_at: '2026-11-17T14:50:06'
     status: pass
     heuristics:
       MOB-01: skip
       MOB-02: pass
       MOB-03: pass
   product-management-ciclo:
-    version: 2
-    applied_at: '2026-11-03T10:13:08'
+    version: 4
+    applied_at: '2026-11-17T14:50:06'
     status: pass
     heuristics:
       PM-01: pass
       PM-02: pass
       PM-03: pass
   testing-backend:
-    version: 4
-    applied_at: '2026-11-03T10:31:37'
+    version: 6
+    applied_at: '2026-11-17T14:50:07'
     status: pass
     heuristics:
       TESTB-01: pass
       TESTB-02: pass
       TESTB-03: pass
-      TESTB-04: warn
+      TESTB-04: skip
       TESTB-05: skip
       TESTB-06: pass
       TESTB-07: pass
       TESTB-08: pass
+      TESTB-09: pass
   testing-frontend:
-    version: 4
-    applied_at: '2026-11-03T10:31:13'
+    version: 7
+    applied_at: '2026-11-17T14:51:04'
     status: pass
     heuristics:
       TESTF-01: pass
@@ -288,6 +296,7 @@ guides:
       TESTF-06: pass
       TESTF-07: pass
       TESTF-08: pass
+      TESTF-09: pass
   testing-games:
     version: 1
     applied_at: '2026-11-03T10:13:10'
@@ -298,9 +307,71 @@ guides:
       TGAM-03: pass
   testing-mobile:
     version: 1
-    applied_at: '2026-11-03T10:13:10'
+    applied_at: '2026-11-17T14:50:08'
     status: pass
     heuristics:
       TMOB-01: pass
       TMOB-02: pass
       TMOB-03: pass
+  ddd-pragmatico:
+    version: 3
+    applied_at: '2026-11-17T14:50:05'
+    status: pass
+    heuristics:
+      DDDP-00: pass
+      DDDP-01: pass
+      DDDP-02: pass
+      DDDP-03: skip
+      DDDP-04: skip
+      DDDP-05: pass
+  orquestracao-ciclo-de-vida-agentes:
+    version: 2
+    applied_at: '2026-11-17T14:50:03'
+    status: pass
+    heuristics:
+      AGNT-01: pass
+      AGNT-02: pass
+  engenharia-banco-dados:
+    version: 5
+    applied_at: '2026-11-17T14:50:00'
+    status: pass
+    heuristics:
+      DBENG-01: pass
+      DBENG-02: pass
+      DBENG-03: pass
+      DBENG-04: pass
+      DBENG-05: pass
+      DBENG-06: pass
+      DBENG-07: pass
+  responsive-web-design:
+    version: 3
+    applied_at: '2026-11-17T14:50:02'
+    status: pass
+    heuristics:
+      RESP-01: pass
+      RESP-02: pass
+      RESP-03: pass
+      RESP-04: pass
+  machine-learning:
+    version: 3
+    applied_at: '2026-11-17T14:50:05'
+    status: pass
+    heuristics:
+      MLE-01: pass
+      MLE-02: pass
+      MLE-03: pass
+  modern-web-platform:
+    version: 2
+    applied_at: '2026-11-17T14:50:08'
+    status: pass
+    heuristics:
+      WEBP-01: pass
+      WEBP-02: pass
+      WEBP-03: pass
+      WEBP-04: pass
+      WEBP-05: pass
+      WEBP-06: pass
+  desenvolvimento-desktop:
+    status: skipped
+  testing-desktop:
+    status: skipped

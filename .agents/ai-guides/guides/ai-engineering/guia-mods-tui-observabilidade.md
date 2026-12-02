@@ -1,8 +1,8 @@
 ---
 title: Guia de Instalação e Uso da Suíte Canônica de Mods de TUI e Observabilidade
 description: Diretrizes e heurísticas executáveis para instalação opcional, configuração e integração da suíte de 8 mods de TUI e observabilidade de runtime em projetos Claude Code e OpenClaude.
-version: 1.0.0
-date: 2026-10-14
+version: 1.1.0
+date: 2026-11-13
 ---
 
 <!-- 
@@ -13,6 +13,7 @@ Data       | Autor          | Descrição da Alteração
 -----------|----------------|--------------------------------------------------
 2026-10-14 | Matheus Diniz  | Criação do guia canônico para suíte de mods como módulo opcional
 2026-10-19 | Eduardo Batista | mods/package.json ESM, MODS-05 (.cache/ no .gitignore), seções canônicas
+2026-11-13 | Eduardo Batista | MODS-03 resiliente a git worktrees (--git-common-dir) e --replace no upgrade (v2)
 =================================================================================
 -->
 
@@ -31,13 +32,13 @@ A suíte adiciona uma camada leve e declarativa de visibilidade e governança no
 7. **`terminal-browser`** (CLI): Navegador de documentação estática e relatórios locais diretamente no terminal.
 8. **`you-should-know`** (`PreToolUse`): Advisor consultivo que alerta sobre efeitos colaterais ocultos de comandos complexos.
 
-Os hooks gravam estado (histórico de diffs, regras detectadas com trecho do prompt) em `.cache/` na raiz do projeto, por isso o MODS-05 garante que essa pasta fique fora do Git.
+Os hooks gravam estado (histórico de diffs, regras detectadas com trecho do prompt) em `.cache/` na raiz do projeto, por isso o MODS-05 garante que essa pasta fique fora do Git. Quando `mods/` também estiver no `.gitignore`, os comandos gerados pelo `MODS-03` resolvem `$ROOT` com fallback via `git rev-parse --git-common-dir` e guard `[ -f ... ]` para não falharem em git worktrees.
 
 ## ⚙️ Heurísticas Executáveis
 
 ```yaml heuristics
 guide: mods-tui-observabilidade
-version: 1
+version: 2
 requires: []
 heuristics:
   - id: MODS-01
@@ -59,9 +60,10 @@ heuristics:
 
   - id: MODS-03
     title: Hooks dos mods integrados no .claude/settings.json
-    when: '! python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" --check "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json >/dev/null 2>&1'
-    do: 'python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json'
-    verify: 'python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" --check "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json'
+    when: '! python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" --check "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json --replace "mods/(blast-radius/bin/blast-radius|you-should-know/bin/risk-advisor|replay-theater/bin/replay-collector|cache-tax/bin/cache-check|reflect/bin/reflect|next-steps/bin/next-steps)[.]js" >/dev/null 2>&1'
+    do: 'python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json --replace "mods/(blast-radius/bin/blast-radius|you-should-know/bin/risk-advisor|replay-theater/bin/replay-collector|cache-tax/bin/cache-check|reflect/bin/reflect|next-steps/bin/next-steps)[.]js"'
+    update: 'python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json --replace "mods/(blast-radius/bin/blast-radius|you-should-know/bin/risk-advisor|replay-theater/bin/replay-collector|cache-tax/bin/cache-check|reflect/bin/reflect|next-steps/bin/next-steps)[.]js"'
+    verify: 'python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" --check "$AI_GUIDES_RUNTIME/templates/settings.mods.json" .claude/settings.json --replace "mods/(blast-radius/bin/blast-radius|you-should-know/bin/risk-advisor|replay-theater/bin/replay-collector|cache-tax/bin/cache-check|reflect/bin/reflect|next-steps/bin/next-steps)[.]js"'
     depends_on: [MODS-02]
 
   - id: MODS-04

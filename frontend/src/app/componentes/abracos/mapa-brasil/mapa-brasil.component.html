@@ -1,0 +1,84 @@
+<!-- role=group: img esconderia os paths tabindex=0 do AT; group mantém filhos acessíveis -->
+<div class="map-controls" aria-label="Controles do mapa">
+  <button type="button" aria-label="Diminuir zoom" (click)="zoom(-1)" [disabled]="scale <= 1">−</button>
+  <output aria-live="polite">{{ zoomLabel }}</output>
+  <button type="button" aria-label="Aumentar zoom" (click)="zoom(1)" [disabled]="scale >= 2.6">+</button>
+  <button type="button" aria-label="Redefinir zoom" (click)="resetCamera()">Redefinir</button>
+  <button type="button" aria-label="Mover mapa para cima" (click)="pan('up')" [disabled]="panDisabled('up')">↑</button>
+  <button type="button" aria-label="Mover mapa para esquerda" (click)="pan('left')" [disabled]="panDisabled('left')">←</button>
+  <button type="button" aria-label="Mover mapa para baixo" (click)="pan('down')" [disabled]="panDisabled('down')">↓</button>
+  <button type="button" aria-label="Mover mapa para direita" (click)="pan('right')" [disabled]="panDisabled('right')">→</button>
+</div>
+<div
+  #viewport
+  class="map-viewport"
+  (wheel)="onWheel($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerCancel($event)"
+  (lostpointercapture)="onLostPointerCapture($event)"
+>
+  <svg
+    #mapSvg
+    viewBox="0 0 353.845 367.766"
+    role="group"
+    aria-label="Mapa do Brasil com 27 unidades federativas e quantidade de bases por UF"
+    [style.transform]="cameraTransform"
+  >
+    @for (e of ufs; track e.uf) {
+      <path
+        [attr.data-uf]="e.uf"
+        [attr.d]="e.d"
+        [class]="level(e.uf)"
+        [attr.aria-label]="tooltipText(e.uf)"
+        [attr.aria-describedby]="tooltipUf === e.uf ? 'map-tooltip' : null"
+        [attr.aria-pressed]="selectedUf === e.uf"
+        role="button"
+        [class.is-active]="hoveredUf === e.uf || focusedUf === e.uf || selectedUf === e.uf"
+        tabindex="0"
+        (click)="selectPointerUf(e.uf)"
+        (focus)="focusedUf = e.uf"
+        (blur)="focusedUf = null"
+        (pointerenter)="hoveredUf = e.uf"
+        (pointerleave)="hoveredUf = null"
+        (keydown.enter)="selectUf(e.uf)"
+        (keydown.space)="$event.preventDefault(); selectUf(e.uf)"
+      >
+        <title>{{ tooltipText(e.uf) }}</title>
+      </path>
+    }
+  </svg>
+  @if (tooltipUf; as uf) {
+    <div id="map-tooltip" class="map-tooltip" role="status" aria-live="polite">{{ tooltipText(uf) }}</div>
+  }
+</div>
+
+<ul class="map-legend" aria-label="Legenda: bases por UF">
+  <li><i class="level-0"></i>0</li>
+  <li><i class="level-1"></i>1–2</li>
+  <li><i class="level-2"></i>3–5</li>
+  <li><i class="level-3"></i>6–10</li>
+  <li><i class="level-4"></i>mais de 10</li>
+</ul>
+<p class="map-hint">Ctrl (⌘) + rolagem para ampliar · arraste para mover · clique numa UF para filtrar</p>
+
+<div class="visually-hidden">
+  <table>
+    <caption>Bases por unidade federativa</caption>
+    <thead>
+      <tr>
+        <th scope="col">UF</th>
+        <th scope="col">Bases</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of ufs; track e.uf) {
+        <tr>
+          <td>{{ e.uf }}</td>
+          <td>{{ ufCounts[e.uf] ?? 0 }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
