@@ -28,6 +28,14 @@ class SessionLoginResponse(BaseModel):
     csrf_token: str
 
 
+class SessionInfoResponse(BaseModel):
+    """Resposta de consulta à sessão administrativa ativa."""
+
+    uid: str
+    uid_hash: str
+    role: AdminRole
+
+
 class SessionLogoutResponse(BaseModel):
     """Resposta de encerramento de sessão."""
 

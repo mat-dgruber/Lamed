@@ -106,7 +106,7 @@ def test_list_bundles_returns_summary_without_article_content_and_sets_cache() -
 
     assert resp.status_code == 200
     assert resp.headers["cache-control"] == EXPECTED_CACHE_CONTROL
-    items = resp.json()
+    items = resp.json()["items"]
     assert [item["id"] for item in items] == ["bun-2", "bun-1"]
     for item in items:
         assert "article_content" not in item
@@ -128,11 +128,11 @@ def test_list_bundles_combined_filters_and_single_flight_cache() -> None:
 
     resp = client.get("/bundles/?year=2026&quarter=4&resource_type=infografico&q=santuario")
     assert resp.status_code == 200
-    assert [item["id"] for item in resp.json()] == ["bun-2"]
+    assert [item["id"] for item in resp.json()["items"]] == ["bun-2"]
 
     resp_q3 = client.get("/bundles/?year=2026&quarter=3&resource_type=slides")
     assert resp_q3.status_code == 200
-    assert [item["id"] for item in resp_q3.json()] == ["bun-1"]
+    assert [item["id"] for item in resp_q3.json()["items"]] == ["bun-1"]
 
     assert repo.list_calls == 1
 
@@ -202,12 +202,12 @@ def test_list_bundles_edge_cases_and_default_di() -> None:
     repo = InMemoryBundleRepository([record_without_count])
     client = TestClient(_build_test_app(repo))
 
-    items = client.get("/bundles/").json()
+    items = client.get("/bundles/").json()["items"]
     assert len(items) == 1
     assert items[0]["resources_count"] == 1
-    assert client.get("/bundles/?year=2024").json() == []
-    assert client.get("/bundles/?quarter=2").json() == []
-    assert client.get("/bundles/?resource_type=audio").json() == []
-    assert client.get("/bundles/?q=inexistente").json() == []
+    assert client.get("/bundles/?year=2024").json()["items"] == []
+    assert client.get("/bundles/?quarter=2").json()["items"] == []
+    assert client.get("/bundles/?resource_type=audio").json()["items"] == []
+    assert client.get("/bundles/?q=inexistente").json()["items"] == []
     assert isinstance(get_bundle_repository(), InMemoryBundleRepository)
     assert isinstance(get_bundle_cache(), SingleFlightCache)

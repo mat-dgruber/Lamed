@@ -120,23 +120,23 @@ def test_get_teen_bases_ranking_filters_and_contains_zero_pii() -> None:
     all_resp = client.get("/teen-bases/ranking?limit=100")
     assert all_resp.status_code == 200
     assert all_resp.headers["cache-control"] == EXPECTED_CACHE_CONTROL
-    items = all_resp.json()
+    items = all_resp.json()["items"]
     assert [b["id"] for b in items] == ["tb-2", "tb-1", "tb-3"]
 
     pii_keys = {"email", "phone", "whatsapp", "requester_name", "handle"}
     for base in items:
         assert pii_keys.isdisjoint(base.keys())
 
-    by_uf = client.get("/teen-bases/ranking?uf=sp").json()
+    by_uf = client.get("/teen-bases/ranking?uf=sp").json()["items"]
     assert [b["id"] for b in by_uf] == ["tb-1"]
 
-    by_country = client.get("/teen-bases/ranking?country=pt").json()
+    by_country = client.get("/teen-bases/ranking?country=pt").json()["items"]
     assert [b["id"] for b in by_country] == ["tb-3"]
 
-    by_q = client.get("/teen-bases/ranking?q=niteroi%20agape").json()
+    by_q = client.get("/teen-bases/ranking?q=niteroi%20agape").json()["items"]
     assert [b["id"] for b in by_q] == ["tb-2"]
 
-    limited = client.get("/teen-bases/ranking?limit=2").json()
+    limited = client.get("/teen-bases/ranking?limit=2").json()["items"]
     assert len(limited) == 2
 
 
@@ -175,6 +175,6 @@ def test_teen_bases_empty_and_default_di() -> None:
     kpis = client.get("/teen-bases/kpis").json()
     assert kpis["total_hugs"] == 0
     assert kpis["total_bases"] == 0
-    assert client.get("/teen-bases/ranking?q=nada").json() == []
+    assert client.get("/teen-bases/ranking?q=nada").json()["items"] == []
     assert isinstance(get_teen_bases_repository(), InMemoryTeenBasesRepository)
     assert isinstance(get_teen_bases_cache(), SingleFlightCache)

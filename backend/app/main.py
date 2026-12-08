@@ -3,9 +3,14 @@
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.auth import ProblemHTTPException
 from app.core.config import Settings
+from app.core.dev_seed import seed_dev_repositories
+from app.core.errors import problem_response
 from app.modules.admin.router import router as admin_router
 from app.modules.articles.router import router as articles_router
 from app.modules.bible.router import router as bible_router
@@ -69,6 +74,64 @@ def create_app(
         @application.get("/scalar", response_class=HTMLResponse, include_in_schema=False)
         async def scalar_docs() -> str:
             return _SCALAR_HTML
+
+    @application.exception_handler(ProblemHTTPException)
+    async def handle_problem_exception(
+        request: Request,
+        exc: ProblemHTTPException,
+    ) -> Response:
+        resp = problem_response(
+            status=exc.status_code,
+            title=exc.title,
+            detail=exc.detail,
+            type_uri=exc.type_uri,
+            instance=exc.instance or request.url.path,
+        )
+        if exc.headers:
+            resp.headers.update(exc.headers)
+        return resp
+
+    @application.exception_handler(RequestValidationError)
+    async def handle_validation_exception(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> Response:
+        return problem_response(
+            status=422,
+            title="Unprocessable Content",
+            detail=str(exc.errors()),
+            type_uri="https://lamed148.com.br/problems/validation-error",
+            instance=request.url.path,
+        )
+
+    @application.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(
+        request: Request,
+        exc: StarletteHTTPException,
+    ) -> Response:
+        return problem_response(
+            status=exc.status_code,
+            title="HTTP Error",
+            detail=str(exc.detail),
+            type_uri="https://lamed148.com.br/problems/http-error",
+            instance=request.url.path,
+        )
+
+    @application.exception_handler(Exception)
+    async def handle_unexpected_exception(
+        request: Request,
+        _exc: Exception,
+    ) -> Response:
+        return problem_response(
+            status=500,
+            title="Internal Server Error",
+            detail="An unexpected internal error occurred.",
+            type_uri="https://lamed148.com.br/problems/internal-error",
+            instance=request.url.path,
+        )
+
+    if resolved_settings.env == "development":
+        seed_dev_repositories()
 
     application.include_router(create_health_router(readiness_check=readiness_check))
     application.include_router(articles_router)

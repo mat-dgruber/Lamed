@@ -64,6 +64,7 @@ from app.modules.admin.schemas import (
     DriveImportRequest,
     DriveImportResponse,
     HugRequestStatusPatch,
+    SessionInfoResponse,
     SessionLoginRequest,
     SessionLoginResponse,
     SessionLogoutResponse,
@@ -198,6 +199,18 @@ router = APIRouter(
     tags=["admin"],
     route_class=AdminProblemRoute,
 )
+
+
+@router.get("/session", response_model=SessionInfoResponse)
+async def get_session(
+    user: Annotated[SessionUser, Depends(require_editor)],
+) -> SessionInfoResponse:
+    """Retorna os dados da sessão administrativa autenticada via cookie ``__session``."""
+    return SessionInfoResponse(
+        uid=user.uid,
+        uid_hash=user.uid_hash,
+        role=user.role,
+    )
 
 
 @router.post("/session", response_model=SessionLoginResponse)

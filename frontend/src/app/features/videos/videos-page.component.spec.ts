@@ -71,10 +71,10 @@ describe('VideosPageComponent', () => {
     return { fixture, httpMock, doc };
   };
 
-  it('exports VIDEOS_ROUTES with VideosPageComponent', () => {
+  it('exports VIDEOS_ROUTES with VideosPageComponent', async () => {
     expect(VIDEOS_ROUTES).toHaveLength(1);
     expect(VIDEOS_ROUTES[0]?.path).toBe('');
-    expect(VIDEOS_ROUTES[0]?.component).toBe(VideosPageComponent);
+    expect(await VIDEOS_ROUTES[0]?.loadComponent?.()).toBe(VideosPageComponent);
   });
 
   it('loads Aulas Completas, populates available_quarters, renders 16:9 3-col grid and CollectionPage/ItemList JSON-LD', async () => {

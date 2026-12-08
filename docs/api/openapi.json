@@ -173,11 +173,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ArticleSummary"
-                  },
-                  "title": "Response List Articles Articles  Get"
+                  "$ref": "#/components/schemas/ArticleListResponse"
                 }
               }
             }
@@ -334,11 +330,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BundleSummary"
-                  },
-                  "title": "Response List Bundles Bundles  Get"
+                  "$ref": "#/components/schemas/BundleListResponse"
                 }
               }
             }
@@ -557,11 +549,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TeenBasePublic"
-                  },
-                  "title": "Response Get Ranking Teen Bases Ranking Get"
+                  "$ref": "#/components/schemas/TeenBaseRankingResponse"
                 }
               }
             }
@@ -1029,6 +1017,54 @@
       }
     },
     "/admin/session": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Session",
+        "description": "Retorna os dados da sessão administrativa autenticada via cookie ``__session``.",
+        "operationId": "get_session_admin_session_get",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfoResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "admin"
@@ -3763,6 +3799,36 @@
         "title": "ArticleDetail",
         "description": "Detalhe completo do artigo publicado."
       },
+      "ArticleListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ArticleListResponse",
+        "description": "Envelope paginado de listagem pública de artigos."
+      },
       "ArticleRecord": {
         "properties": {
           "id": {
@@ -4509,6 +4575,36 @@
         ],
         "title": "BundleDetail",
         "description": "Detalhe completo do bundle com conteúdo complementar e anexos."
+      },
+      "BundleListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BundleSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BundleListResponse",
+        "description": "Envelope paginado de listagem pública de bundles."
       },
       "BundleRecord": {
         "properties": {
@@ -5400,6 +5496,34 @@
         "title": "HugRequestStatusPatch",
         "description": "Atualização de status na fila de pedidos de abraço."
       },
+      "SessionInfoResponse": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "uid_hash": {
+            "type": "string",
+            "title": "Uid Hash"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "uid_hash",
+          "role"
+        ],
+        "title": "SessionInfoResponse",
+        "description": "Resposta de consulta à sessão administrativa ativa."
+      },
       "SessionLoginRequest": {
         "properties": {
           "id_token": {
@@ -6043,6 +6167,25 @@
         ],
         "title": "TeenBasePublic",
         "description": "Projeção pública institucional de uma base teen (sem dados pessoais)."
+      },
+      "TeenBaseRankingResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeenBasePublic"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "TeenBaseRankingResponse",
+        "description": "Envelope de listagem pública do ranking de bases teen."
       },
       "TopContentItem": {
         "properties": {

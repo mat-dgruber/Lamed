@@ -72,6 +72,13 @@ class AbracosKpis(BaseModel):
     updated_at: datetime | None = None
 
 
+class TeenBaseRankingResponse(BaseModel):
+    """Envelope de listagem pública do ranking de bases teen."""
+
+    items: list[TeenBasePublic] = Field(default_factory=list)
+    total: int = 0
+
+
 class HugRequestCreate(BaseModel):
     """Payload anônimo (LGPD Art. 14 — zero PII) para pedir um abraço."""
 

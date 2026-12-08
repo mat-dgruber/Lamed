@@ -42,3 +42,11 @@ class ArticleRecord(ArticleDetail):
     is_active: bool = True
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class ArticleListResponse(BaseModel):
+    """Envelope paginado de listagem pública de artigos."""
+
+    items: list[ArticleSummary] = Field(default_factory=list)
+    next_cursor: str | None = None
+    total: int = 0

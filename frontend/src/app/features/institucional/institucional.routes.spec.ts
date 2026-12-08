@@ -8,15 +8,15 @@ import { SobreComponent } from './sobre.component';
 import { TermosUsoComponent } from './termos-uso.component';
 
 describe('INSTITUCIONAL_ROUTES', () => {
-  it('exports all 6 institutional routes mapped to their standalone components', () => {
+  it('exports all 6 institutional routes mapped to their standalone components', async () => {
     const byPath = new Map(INSTITUCIONAL_ROUTES.map((route) => [route.path, route]));
 
-    expect(byPath.get('sobre')?.component).toBe(SobreComponent);
-    expect(byPath.get('apoie')?.component).toBe(ApoieComponent);
-    expect(byPath.get('contato')?.component).toBe(ContatoComponent);
-    expect(byPath.get('siga-nos')?.component).toBe(SigaNosComponent);
-    expect(byPath.get('termos-de-uso')?.component).toBe(TermosUsoComponent);
-    expect(byPath.get('politica-de-privacidade')?.component).toBe(PrivacidadeComponent);
+    expect(await byPath.get('sobre')?.loadComponent?.()).toBe(SobreComponent);
+    expect(await byPath.get('apoie')?.loadComponent?.()).toBe(ApoieComponent);
+    expect(await byPath.get('contato')?.loadComponent?.()).toBe(ContatoComponent);
+    expect(await byPath.get('siga-nos')?.loadComponent?.()).toBe(SigaNosComponent);
+    expect(await byPath.get('termos-de-uso')?.loadComponent?.()).toBe(TermosUsoComponent);
+    expect(await byPath.get('politica-de-privacidade')?.loadComponent?.()).toBe(PrivacidadeComponent);
     expect(INSTITUCIONAL_ROUTES).toHaveLength(6);
   });
 

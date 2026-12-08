@@ -1,10 +1,13 @@
 """Rotas de liveness e readiness probes."""
 
+import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Response
 
 from app.core.errors import problem_response
+
+logger = logging.getLogger(__name__)
 
 ReadinessCheck = Callable[[], Awaitable[bool]]
 
@@ -23,6 +26,7 @@ def create_health_router(readiness_check: ReadinessCheck | None = None) -> APIRo
             try:
                 healthy = await readiness_check()
             except Exception:
+                logger.warning("Readiness check failed", exc_info=True)
                 healthy = False
             if not healthy:
                 return problem_response(

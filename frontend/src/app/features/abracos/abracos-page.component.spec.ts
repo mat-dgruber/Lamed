@@ -80,12 +80,10 @@ describe('AbracosPageComponent', () => {
     return { fixture, httpMock, doc, toast };
   };
 
-  it('exports ABRACOS_ROUTES with /abracos and /bases-adolescentes redirect', () => {
-    expect(ABRACOS_ROUTES).toHaveLength(2);
-    expect(ABRACOS_ROUTES[0]?.path).toBe('abracos');
-    expect(ABRACOS_ROUTES[0]?.component).toBe(AbracosPageComponent);
-    expect(ABRACOS_ROUTES[1]?.path).toBe('bases-adolescentes');
-    expect(ABRACOS_ROUTES[1]?.redirectTo).toBe('abracos');
+  it('exports ABRACOS_ROUTES with lazy AbracosPageComponent', async () => {
+    expect(ABRACOS_ROUTES).toHaveLength(1);
+    expect(ABRACOS_ROUTES[0]?.path).toBe('');
+    expect(await ABRACOS_ROUTES[0]?.loadComponent?.()).toBe(AbracosPageComponent);
   });
 
   it('renders KPIs, 27-UF map, international hugs block, Top 3 podium, ranking and JSON-LD', async () => {

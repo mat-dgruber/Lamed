@@ -28,6 +28,34 @@ const HOP_BY_HOP_HEADERS = new Set([
   'content-length',
 ]);
 
+export const MAX_PROXY_BODY_BYTES = 16 * 1024 * 1024;
+
+const BLOCKED_PROXY_HEADERS = new Set([
+  ...HOP_BY_HOP_HEADERS,
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-real-ip',
+  'forwarded',
+]);
+
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super('Request body exceeds maximum allowed proxy payload size.');
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+export function getAllowedHosts(): string[] {
+  const raw =
+    process.env['NG_ALLOWED_HOSTS'] ??
+    'localhost,127.0.0.1,lamed148.com.br,www.lamed148.com.br';
+  return raw
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean);
+}
+
 export function getSiteOrigin(): string {
   return (process.env['SITE_ORIGIN'] ?? 'https://lamed148.com.br').replace(/\/+$/, '');
 }
@@ -107,9 +135,22 @@ async function readRawBody(req: Request): Promise<Uint8Array | undefined> {
     return undefined;
   }
 
+  const contentLengthHeader = req.headers['content-length'];
+  const declaredLength =
+    typeof contentLengthHeader === 'string' ? Number.parseInt(contentLengthHeader, 10) : NaN;
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_PROXY_BODY_BYTES) {
+    throw new PayloadTooLargeError();
+  }
+
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk));
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk);
+    totalBytes += buf.byteLength;
+    if (totalBytes > MAX_PROXY_BODY_BYTES) {
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(buf);
   }
 
   if (chunks.length === 0) {
@@ -122,7 +163,7 @@ async function readRawBody(req: Request): Promise<Uint8Array | undefined> {
 function copyRequestHeaders(req: Request): Headers {
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
-    if (!value || HOP_BY_HOP_HEADERS.has(key.toLowerCase())) {
+    if (!value || BLOCKED_PROXY_HEADERS.has(key.toLowerCase())) {
       continue;
     }
     if (Array.isArray(value)) {
@@ -192,7 +233,22 @@ export async function proxyToBackend(
 
     const buffer = Buffer.from(await upstream.arrayBuffer());
     res.send(buffer);
-  } catch {
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      res.status(413);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'application/problem+json; charset=utf-8');
+      res.json({
+        type: 'https://lamed148.com.br/problems/payload-too-large',
+        title: 'Payload Too Large',
+        status: 413,
+        detail: 'Request body exceeds 16 MiB limit.',
+      });
+      return;
+    }
+
+    const reason = err instanceof Error ? err.message : 'Unknown upstream error';
+    console.error(`[SSR Proxy Error] path=${targetPath} reason=${reason}`);
     res.status(503);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/problem+json; charset=utf-8');
@@ -205,12 +261,22 @@ export async function proxyToBackend(
   }
 }
 
-export function createApp(): express.Express {
+export interface CreateAppOptions {
+  angularApp?: {
+    handle(req: Request): Promise<globalThis.Response | null>;
+  };
+}
+
+export function createApp(options: CreateAppOptions = {}): express.Express {
   const serverDistFolder = dirname(fileURLToPath(import.meta.url));
   const browserDistFolder = resolve(serverDistFolder, '../browser');
 
   const app = express();
-  const angularApp = new AngularNodeAppEngine();
+  const angularApp =
+    options.angularApp ??
+    new AngularNodeAppEngine({
+      allowedHosts: getAllowedHosts(),
+    });
 
   app.disable('x-powered-by');
 
@@ -253,9 +319,9 @@ export function createApp(): express.Express {
     });
   });
 
-  // Same-origin proxy /api/* -> Cloud Run FastAPI backend
+  // Same-origin proxy /api/* -> Cloud Run FastAPI backend (strip /api prefix via req.url)
   app.use('/api', (req: Request, res: Response) => {
-    const normalizedPath = stripTrackingParams(req.originalUrl);
+    const normalizedPath = stripTrackingParams(req.url);
     void proxyToBackend(req, res, normalizedPath, {
       timeoutMs: 15_000,
     });
@@ -301,13 +367,21 @@ export function createApp(): express.Express {
   return app;
 }
 
-const app = createApp();
+let cachedApp: express.Express | undefined;
+function getApp(): express.Express {
+  if (!cachedApp) {
+    cachedApp = createApp();
+  }
+  return cachedApp;
+}
 
 if (isMainModule(import.meta.url)) {
   const port = Number(process.env['PORT'] ?? 4000);
-  app.listen(port, () => {
+  getApp().listen(port, () => {
     console.log(`Lamed SSR server listening on http://localhost:${port}`);
   });
 }
 
-export const reqHandler = createNodeRequestHandler(app);
+export const reqHandler = createNodeRequestHandler((req, res, next) =>
+  getApp()(req as Request, res as Response, next as NextFunction),
+);

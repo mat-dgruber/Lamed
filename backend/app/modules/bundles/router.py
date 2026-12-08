@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
 from app.modules.bundles.repository import BundleRepository, InMemoryBundleRepository
-from app.modules.bundles.schemas import BundleDetail, BundleSummary
+from app.modules.bundles.schemas import BundleDetail, BundleListResponse
 from app.modules.bundles.use_cases import (
     BundleQuery,
     GetBundleById,
@@ -34,7 +34,7 @@ def get_bundle_cache() -> SingleFlightCache:
 router = APIRouter(prefix="/bundles", tags=["bundles"])
 
 
-@router.get("/", response_model=list[BundleSummary])
+@router.get("/", response_model=BundleListResponse)
 async def list_bundles(
     response: Response,
     repository: Annotated[BundleRepository, Depends(get_bundle_repository)],
@@ -44,7 +44,7 @@ async def list_bundles(
     quarter: Annotated[int | None, Query(ge=1, le=4)] = None,
     resource_type: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
-) -> list[BundleSummary]:
+) -> BundleListResponse:
     """Lista bundles ativos com filtros combinados sem retornar article_content."""
     query = BundleQuery(
         limit=limit,
@@ -55,7 +55,8 @@ async def list_bundles(
     )
     items = await ListBundles(repository=repository, cache=cache).execute(query)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
-    return items
+    next_cursor = items[-1].id if len(items) == limit else None
+    return BundleListResponse(items=items, next_cursor=next_cursor, total=len(items))
 
 
 @router.get("/latest", response_model=BundleDetail)

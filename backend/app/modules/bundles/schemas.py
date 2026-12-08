@@ -52,3 +52,11 @@ class BundleRecord(BundleDetail):
     is_active: bool = True
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class BundleListResponse(BaseModel):
+    """Envelope paginado de listagem pública de bundles."""
+
+    items: list[BundleSummary] = Field(default_factory=list)
+    next_cursor: str | None = None
+    total: int = 0

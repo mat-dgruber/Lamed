@@ -1,20 +1,41 @@
 import { Routes } from '@angular/router';
-import { ABRACOS_ROUTES } from './features/abracos/abracos.routes';
-import { ARTICLES_ROUTES } from './features/articles/articles.routes';
-import { BUNDLES_ROUTES } from './features/bundles/bundles.routes';
-import { GUIA_ROUTES } from './features/guia-de-estudos/guia-de-estudos.routes';
-import { HOME_ROUTES } from './features/home/home.routes';
-import { INSTITUCIONAL_ROUTES } from './features/institucional/institucional.routes';
-import { VIDEOS_ROUTES } from './features/videos/videos.routes';
 
 export const routes: Routes = [
-  ...HOME_ROUTES,
-  ...ARTICLES_ROUTES,
-  ...BUNDLES_ROUTES,
-  ...VIDEOS_ROUTES,
-  ...ABRACOS_ROUTES,
-  ...GUIA_ROUTES,
-  ...INSTITUCIONAL_ROUTES,
+  {
+    path: '',
+    loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
+  },
+  {
+    path: '',
+    loadChildren: () => import('./features/articles/articles.routes').then((m) => m.ARTICLES_ROUTES),
+  },
+  {
+    path: '',
+    loadChildren: () => import('./features/bundles/bundles.routes').then((m) => m.BUNDLES_ROUTES),
+  },
+  {
+    path: 'videos',
+    loadChildren: () => import('./features/videos/videos.routes').then((m) => m.VIDEOS_ROUTES),
+  },
+  {
+    path: 'abracos',
+    loadChildren: () => import('./features/abracos/abracos.routes').then((m) => m.ABRACOS_ROUTES),
+  },
+  {
+    path: 'bases-adolescentes',
+    redirectTo: 'abracos',
+    pathMatch: 'full',
+  },
+  {
+    path: '',
+    loadChildren: () =>
+      import('./features/guia-de-estudos/guia-de-estudos.routes').then((m) => m.GUIA_ROUTES),
+  },
+  {
+    path: '',
+    loadChildren: () =>
+      import('./features/institucional/institucional.routes').then((m) => m.INSTITUCIONAL_ROUTES),
+  },
   {
     path: 'admin',
     loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),

@@ -1,10 +1,10 @@
 import { Routes } from '@angular/router';
-import { HomeComponent } from './home.component';
 
 export const HOME_ROUTES: Routes = [
   {
     path: '',
-    component: HomeComponent,
+    pathMatch: 'full',
+    loadComponent: () => import('./home.component').then((m) => m.HomeComponent),
     title: 'Lamed — Estudos Bíblicos para Adolescentes, Jovens e Professores',
   },
 ];

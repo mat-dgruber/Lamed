@@ -106,7 +106,7 @@ def test_list_articles_returns_summary_without_content_and_sets_cache_headers() 
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == EXPECTED_CACHE_CONTROL
-    items = response.json()
+    items = response.json()["items"]
     assert [item["id"] for item in items] == ["art-3", "art-2", "art-1"]
     for item in items:
         assert "content" not in item
@@ -118,16 +118,16 @@ def test_list_articles_filters_by_pillar_author_book_and_series_id() -> None:
     repo = InMemoryArticleRepository(_seed_articles())
     client = TestClient(_build_test_app(repo))
 
-    by_pillar = client.get("/articles/?pillar=exegese").json()
+    by_pillar = client.get("/articles/?pillar=exegese").json()["items"]
     assert [a["id"] for a in by_pillar] == ["art-1"]
 
-    by_author = client.get("/articles/?author=Maria%20Izabela").json()
+    by_author = client.get("/articles/?author=Maria%20Izabela").json()["items"]
     assert [a["id"] for a in by_author] == ["art-3", "art-1"]
 
-    by_book = client.get("/articles/?book=joao").json()
+    by_book = client.get("/articles/?book=joao").json()["items"]
     assert [a["id"] for a in by_book] == ["art-2"]
 
-    by_series = client.get("/articles/?series_id=serie-professores").json()
+    by_series = client.get("/articles/?series_id=serie-professores").json()["items"]
     assert [a["id"] for a in by_series] == ["art-3"]
 
 
@@ -135,10 +135,10 @@ def test_list_articles_cursor_pagination_start_after_id() -> None:
     repo = InMemoryArticleRepository(_seed_articles())
     client = TestClient(_build_test_app(repo))
 
-    page_1 = client.get("/articles/?limit=2").json()
+    page_1 = client.get("/articles/?limit=2").json()["items"]
     assert [a["id"] for a in page_1] == ["art-3", "art-2"]
 
-    page_2 = client.get("/articles/?limit=2&start_after_id=art-2").json()
+    page_2 = client.get("/articles/?limit=2&start_after_id=art-2").json()["items"]
     assert [a["id"] for a in page_2] == ["art-1"]
 
 
@@ -157,12 +157,12 @@ def test_search_articles_q_casefold_nfkc_accent_insensitive_and_cached() -> None
 
     resp_accent = client.get("/articles/?q=exegético")
     assert resp_accent.status_code == 200
-    assert [a["id"] for a in resp_accent.json()] == ["art-1"]
+    assert [a["id"] for a in resp_accent.json()["items"]] == ["art-1"]
 
     # NFKC ligature ﬁ (\ufb01) -> fi, case-fold + sem acento: "Joao" / "ﬁlho"
     resp_nfkc = client.get("/articles/?q=%EF%AC%81lho%20joao")
     assert resp_nfkc.status_code == 200
-    assert [a["id"] for a in resp_nfkc.json()] == ["art-2"]
+    assert [a["id"] for a in resp_nfkc.json()["items"]] == ["art-2"]
 
     # Índice leve servido do cache Single-Flight sem nova ida ao repositório
     assert repo.index_calls == 1
@@ -207,10 +207,10 @@ def test_list_articles_edge_cases_unknown_cursor_and_no_published_at() -> None:
     repo = InMemoryArticleRepository(records)
     client = TestClient(_build_test_app(repo))
 
-    unknown_cursor = client.get("/articles/?start_after_id=desconhecido").json()
+    unknown_cursor = client.get("/articles/?start_after_id=desconhecido").json()["items"]
     assert [a["id"] for a in unknown_cursor] == ["art-3", "art-2", "art-1", "art-undated"]
 
-    no_match = client.get("/articles/?q=inexistente-xyz&pillar=exegese").json()
+    no_match = client.get("/articles/?q=inexistente-xyz&pillar=exegese").json()["items"]
     assert no_match == []
 
     assert isinstance(get_article_repository(), InMemoryArticleRepository)

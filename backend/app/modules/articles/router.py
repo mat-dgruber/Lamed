@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
 from app.modules.articles.repository import ArticleRepository, InMemoryArticleRepository
-from app.modules.articles.schemas import ArticleDetail, ArticleSummary
+from app.modules.articles.schemas import ArticleDetail, ArticleListResponse
 from app.modules.articles.use_cases import (
     ArticleQuery,
     GetArticleByIdOrSlug,
@@ -34,7 +34,7 @@ def get_article_cache() -> SingleFlightCache:
 router = APIRouter(prefix="/articles", tags=["articles"])
 
 
-@router.get("/", response_model=list[ArticleSummary])
+@router.get("/", response_model=ArticleListResponse)
 async def list_articles(
     response: Response,
     repository: Annotated[ArticleRepository, Depends(get_article_repository)],
@@ -46,7 +46,7 @@ async def list_articles(
     author: Annotated[str | None, Query()] = None,
     book: Annotated[str | None, Query()] = None,
     series_id: Annotated[str | None, Query()] = None,
-) -> list[ArticleSummary]:
+) -> ArticleListResponse:
     """Lista ou busca artigos publicados em projeção leve (sem content)."""
     query = ArticleQuery(
         limit=limit,
@@ -62,7 +62,8 @@ async def list_articles(
     else:
         items = await ListPublishedArticles(repository=repository, cache=cache).execute(query)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
-    return items
+    next_cursor = items[-1].id if len(items) == limit else None
+    return ArticleListResponse(items=items, next_cursor=next_cursor, total=len(items))
 
 
 @router.get("/{id_or_slug}", response_model=ArticleDetail)

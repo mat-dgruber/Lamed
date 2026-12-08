@@ -17,7 +17,7 @@ from app.modules.teen_bases.schemas import (
     AbracosKpis,
     HugRequestCreate,
     HugRequestRecord,
-    TeenBasePublic,
+    TeenBaseRankingResponse,
 )
 from app.modules.teen_bases.security import (
     AppCheckError,
@@ -90,7 +90,7 @@ async def get_kpis(
     return result
 
 
-@router.get("/ranking", response_model=list[TeenBasePublic])
+@router.get("/ranking", response_model=TeenBaseRankingResponse)
 async def get_ranking(
     response: Response,
     repository: Annotated[TeenBasesReadRepository, Depends(get_teen_bases_repository)],
@@ -100,7 +100,7 @@ async def get_ranking(
     country_code: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
-) -> list[TeenBasePublic]:
+) -> TeenBaseRankingResponse:
     """Lista ranking pesquisável de bases teen ativas (zero PII)."""
     query = TeenBasesRankingQuery(
         uf=uf,
@@ -110,7 +110,7 @@ async def get_ranking(
     )
     items = await ListTeenBasesRanking(repository=repository, cache=cache).execute(query)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
-    return items
+    return TeenBaseRankingResponse(items=items, total=len(items))
 
 
 @router.post(

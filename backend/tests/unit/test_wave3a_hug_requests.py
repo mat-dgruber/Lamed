@@ -298,7 +298,7 @@ def test_get_ranking_accepts_country_code_alias_for_frontend_compatibility() -> 
 
     resp = client.get("/teen-bases/ranking?country_code=pt")
     assert resp.status_code == 200
-    assert [b["id"] for b in resp.json()] == ["tb-pt"]
+    assert [b["id"] for b in resp.json()["items"]] == ["tb-pt"]
 
 
 @pytest.mark.asyncio

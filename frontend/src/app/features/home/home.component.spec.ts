@@ -123,10 +123,10 @@ describe('HomeComponent & HOME_ROUTES', () => {
     return { fixture, doc, seo };
   };
 
-  it('exports HOME_ROUTES pointing to HomeComponent on empty path', () => {
+  it('exports HOME_ROUTES pointing to HomeComponent on empty path', async () => {
     expect(HOME_ROUTES.length).toBe(1);
     expect(HOME_ROUTES[0]?.path).toBe('');
-    expect(HOME_ROUTES[0]?.component).toBe(HomeComponent);
+    expect(await HOME_ROUTES[0]?.loadComponent?.()).toBe(HomeComponent);
   });
 
   it('renders Bento Hub sections, KPIs, SculptHero, 3 NotchedCards, 3 VideoFacades, Abracos KPIs and Apoie + 5 Team avatars', async () => {
