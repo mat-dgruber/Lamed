@@ -6,7 +6,14 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.core.config import Settings
+from app.modules.articles.router import router as articles_router
+from app.modules.bible.router import router as bible_router
+from app.modules.bible.router import router_trails as study_trails_router
+from app.modules.bundles.router import router as bundles_router
 from app.modules.health.router import ReadinessCheck, create_health_router
+from app.modules.home.router import router as home_router
+from app.modules.teen_bases.router import router as teen_bases_router
+from app.modules.videos.router import router as videos_router
 
 _SCALAR_HTML = """<!doctype html>
 <html lang="pt-BR">
@@ -62,6 +69,13 @@ def create_app(
             return _SCALAR_HTML
 
     application.include_router(create_health_router(readiness_check=readiness_check))
+    application.include_router(articles_router)
+    application.include_router(bundles_router)
+    application.include_router(home_router)
+    application.include_router(teen_bases_router)
+    application.include_router(videos_router)
+    application.include_router(bible_router)
+    application.include_router(study_trails_router)
     return application
 
 
