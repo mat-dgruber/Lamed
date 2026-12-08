@@ -1,0 +1,1269 @@
+<!doctype html>
+<!--
+  PROTOTYPE (THROWAWAY UI EXPLORATION)
+  Question: "Qual das 3 direções orgânicas (Wireframes 1, 2 e 3) funciona melhor para o redesign do Lamed?"
+  Three radically different structural variants of the Lamed Home, switchable via ?variant=A|B|C and floating bottom bar.
+  Run locally: python3 -m http.server 4148 --directory docs
+  Open: http://localhost:4148/design/redesign-prototype.html?variant=A
+-->
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Protótipo Redesign Orgânico — Lamed (@Lamed148)</title>
+
+  <!-- Fonte oficial do Lamed (Adobe Typekit: Caecilia 300/400/700/800) -->
+  <link rel="preconnect" href="https://use.typekit.net" crossorigin />
+  <link rel="preconnect" href="https://p.typekit.net" crossorigin />
+  <link rel="stylesheet" href="https://use.typekit.net/wub6ikz.css" />
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon/favicon.svg" />
+
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS (3 TEMAS: LIGHT EDITORIAL, DARK TERRA, HIGH CONTRAST)
+       ========================================================================= */
+    :root {
+      --bg-canvas: #fffaf2;
+      --bg-surface: #ffffff;
+      --bg-warm: #fff3e0;
+      --bg-sculpt: #2c1e10;
+      --bg-sculpt-elevated: #41301f;
+      --text-primary: #2c1e10;
+      --text-body: #4a4a4a;
+      --text-muted: #6e5a47;
+      --text-on-sculpt: #fffaf2;
+      --text-on-sculpt-muted: #e8d9c7;
+
+      --brand-amber: #f8941b;
+      --brand-amber-hover: #ea580c;
+      --brand-wine: #940312;
+      --brand-terracotta: #a12e05;
+      --text-on-amber: #2c1e10;
+      --text-on-wine: #fffaf2;
+
+      --border-subtle: rgba(44, 30, 16, 0.10);
+      --border-on-sculpt: rgba(255, 250, 242, 0.14);
+      --shadow-warm: 0 14px 36px rgba(44, 30, 16, 0.08);
+      --radius-sculpt: 28px;
+      --radius-card: 24px;
+      --radius-inner: 16px;
+      --radius-pill: 9999px;
+      --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #1c130a;
+      --bg-surface: #2c1e10;
+      --bg-warm: #362515;
+      --bg-sculpt: #120c06;
+      --bg-sculpt-elevated: #2a1d11;
+      --text-primary: #fffaf2;
+      --text-body: #e8d9c7;
+      --text-muted: #bfa993;
+      --text-on-sculpt: #fffaf2;
+      --text-on-sculpt-muted: #d7c3ae;
+      --border-subtle: rgba(255, 250, 242, 0.12);
+      --border-on-sculpt: rgba(255, 250, 242, 0.16);
+      --shadow-warm: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    [data-theme="high-contrast"] {
+      --bg-canvas: #000000;
+      --bg-surface: #0a0a0a;
+      --bg-warm: #141414;
+      --bg-sculpt: #111111;
+      --bg-sculpt-elevated: #1c1c1c;
+      --text-primary: #ffffff;
+      --text-body: #ffffff;
+      --text-muted: #facc15;
+      --text-on-sculpt: #ffffff;
+      --text-on-sculpt-muted: #facc15;
+      --brand-amber: #facc15;
+      --brand-amber-hover: #eab308;
+      --brand-wine: #facc15;
+      --text-on-amber: #000000;
+      --text-on-wine: #000000;
+      --border-subtle: #facc15;
+      --border-on-sculpt: #ffffff;
+      --shadow-warm: none;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "caecilia", Georgia, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-body);
+      line-height: 1.6;
+      padding-bottom: 110px; /* espaço para a barra flutuante do protótipo */
+      transition: background-color 220ms var(--ease-fluid), color 220ms var(--ease-fluid);
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      color: var(--text-primary);
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+    }
+    p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    :focus-visible {
+      outline: 2px solid var(--brand-amber);
+      outline-offset: 3px;
+    }
+
+    .container {
+      width: min(1160px, 92vw);
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+
+    .variant-view { display: none; animation: fadeSlide 320ms var(--ease-fluid); }
+    .variant-view.active { display: block; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* =========================================================================
+       2. COMPONENTES BASE COMPARTILHADOS (PILLS, NOTCHED CARDS, AVATARES)
+       ========================================================================= */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 700;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: transform 180ms var(--ease-fluid), background-color 180ms var(--ease-fluid);
+    }
+    .pill:hover { transform: translateY(-1px); }
+    .pill-amber {
+      background: var(--brand-amber);
+      color: var(--text-on-amber);
+      border-color: transparent;
+    }
+    .pill-amber:hover { background: var(--brand-amber-hover); color: #fffaf2; }
+    .pill-wine {
+      background: var(--brand-wine);
+      color: var(--text-on-wine);
+      border-color: transparent;
+    }
+    .pill-dark {
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      border-color: var(--border-on-sculpt);
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--text-primary);
+    }
+    .brand-mark img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #fffaf2;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* =========================================================================
+       NOTCHED ACTION CARD (Assinatura dos Wireframes 1 e 3)
+       Recorte côncavo no canto superior direito abrigando botão circular 48px
+       ========================================================================= */
+    .notched-card-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .notched-card {
+      position: relative;
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border-on-sculpt);
+      transition: transform 220ms var(--ease-fluid);
+      overflow: hidden;
+    }
+    .notched-card::before {
+      /* Máscara visual do entalhe côncavo no canto superior direito */
+      content: "";
+      position: absolute;
+      top: -1px;
+      right: -1px;
+      width: 64px;
+      height: 64px;
+      background: var(--bg-canvas);
+      border-bottom-left-radius: 28px;
+      z-index: 2;
+    }
+    .notched-card-wrap:hover .notched-card {
+      transform: translateY(-4px);
+    }
+    .notch-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: var(--brand-amber);
+      color: var(--text-on-amber);
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      font-weight: 800;
+      z-index: 4;
+      transition: transform 180ms var(--ease-fluid), background-color 180ms var(--ease-fluid);
+    }
+    .notched-card-wrap:hover .notch-btn {
+      transform: scale(1.06) rotate(8deg);
+      background: var(--brand-amber-hover);
+      color: #fffaf2;
+    }
+    .notched-card h3 {
+      color: var(--text-on-sculpt);
+      font-size: 1.2rem;
+      font-weight: 700;
+      padding-right: 54px;
+      margin-bottom: 10px;
+    }
+    .notched-card p {
+      color: var(--text-on-sculpt-muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+    .notched-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-on-sculpt);
+      font-size: 0.8rem;
+      color: var(--text-on-sculpt-muted);
+    }
+    .card-tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(248, 148, 27, 0.16);
+      color: var(--brand-amber);
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    /* =========================================================================
+       VARIANT A — ESCULTURA EDITORIAL & CARDS ESCALONADOS (WIREFRAME 1)
+       ========================================================================= */
+    .va-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      padding: 10px 14px 10px 18px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 18px;
+      border: 1px solid var(--border-on-sculpt);
+    }
+    .va-topbar .brand-mark { color: var(--text-on-sculpt); }
+    .va-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    .va-nav a {
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-on-sculpt-muted);
+    }
+    .va-nav a:hover, .va-nav a.is-current {
+      background: rgba(255, 250, 242, 0.12);
+      color: var(--text-on-sculpt);
+    }
+
+    .va-hero-stage {
+      position: relative;
+      background:
+        linear-gradient(125deg, rgba(44, 30, 16, 0.92), rgba(44, 30, 16, 0.78)),
+        url("../assets/brand/Fundo_Lamed-total.png") center/cover no-repeat;
+      border-radius: var(--radius-sculpt);
+      min-height: 460px;
+      padding: 108px 36px 40px;
+      color: var(--text-on-sculpt);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border-on-sculpt);
+      overflow: hidden;
+    }
+    /* Recorte côncavo topo-esquerdo */
+    .va-cutout-tl {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: var(--bg-canvas);
+      padding: 0 14px 14px 0;
+      border-bottom-right-radius: 26px;
+      z-index: 3;
+    }
+    .va-cutout-tl-card {
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      border-radius: 20px;
+      padding: 14px 18px;
+      min-width: 158px;
+      border: 1px solid var(--border-on-sculpt);
+    }
+    .va-cutout-tl-card .kicker {
+      font-size: 0.72rem;
+      color: var(--brand-amber);
+      font-weight: 700;
+    }
+    .va-cutout-tl-card .val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    /* Recorte côncavo topo-direito (3 pills) */
+    .va-cutout-tr {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: var(--bg-canvas);
+      padding: 0 0 14px 14px;
+      border-bottom-left-radius: 24px;
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+    }
+    .va-cutout-tr span {
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    /* Recorte côncavo base-direita (mini-card Play) */
+    .va-cutout-br {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: var(--bg-canvas);
+      padding: 14px 0 0 14px;
+      border-top-left-radius: 28px;
+      z-index: 3;
+    }
+    .va-cutout-br-card {
+      background: var(--brand-amber);
+      color: var(--text-on-amber);
+      border-radius: 20px;
+      padding: 16px 20px;
+      min-width: 170px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-weight: 800;
+      transition: transform 180ms var(--ease-fluid);
+    }
+    .va-cutout-br-card:hover { transform: scale(1.03); }
+
+    .va-hero-mid {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-top: 12px;
+    }
+    .va-hero-note {
+      max-width: 34ch;
+      font-size: 0.95rem;
+      color: var(--text-on-sculpt-muted);
+    }
+    .va-hero-title {
+      font-size: clamp(2rem, 4.2vw, 3.35rem);
+      font-weight: 800;
+      color: var(--text-on-sculpt);
+      max-width: 18ch;
+      margin-top: 28px;
+      padding-right: 190px;
+    }
+
+    /* Seção inferior: cabeçalho deslocado + 4 cards escalonados */
+    .va-section-head {
+      margin: 56px auto 34px;
+      max-width: 680px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .va-section-head h2 {
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 800;
+    }
+    .va-section-head p {
+      margin-left: 18%;
+      max-width: 48ch;
+      color: var(--text-muted);
+    }
+
+    .va-stagger-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .va-stagger-grid .notched-card-wrap:nth-child(2) { margin-top: 32px; }
+    .va-stagger-grid .notched-card-wrap:nth-child(3) { margin-top: 58px; }
+    .va-stagger-grid .notched-card-wrap:nth-child(4) { margin-top: 18px; }
+
+    /* =========================================================================
+       VARIANT B — EDITORIAL NARRATIVO & SPLIT MANIFESTO (WIREFRAME 2)
+       ========================================================================= */
+    .vb-frame {
+      background: var(--bg-sculpt);
+      border-radius: var(--radius-sculpt);
+      padding: 16px;
+      border: 1px solid var(--border-on-sculpt);
+      overflow: hidden;
+    }
+    .vb-hero-light {
+      position: relative;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border-radius: 22px;
+      padding: 88px 36px 40px;
+      min-height: 440px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .vb-cut-tl {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: var(--bg-sculpt);
+      padding: 0 14px 12px 0;
+      border-bottom-right-radius: 24px;
+    }
+    .vb-cut-tl .brand-mark {
+      background: var(--bg-canvas);
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+    }
+    .vb-cut-tr {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: var(--bg-sculpt);
+      padding: 0 0 12px 14px;
+      border-bottom-left-radius: 24px;
+      display: flex;
+      gap: 8px;
+    }
+    .vb-hero-light h1 {
+      font-size: clamp(2rem, 4.4vw, 3.4rem);
+      font-weight: 800;
+      margin-bottom: 18px;
+    }
+    .vb-hero-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+    .vb-cut-br {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: var(--bg-sculpt);
+      padding: 14px 0 0 14px;
+      border-top-left-radius: 26px;
+    }
+    .vb-mini-lesson {
+      background: var(--bg-warm);
+      color: var(--text-primary);
+      border-radius: 18px;
+      padding: 14px 18px;
+      width: 240px;
+      border: 1px solid var(--border-subtle);
+    }
+    .vb-mini-lesson strong { display: block; font-size: 0.92rem; margin-top: 4px; }
+    .vb-mini-lesson small { color: var(--brand-wine); font-weight: 700; }
+
+    /* Faixa escura central de manifesto */
+    .vb-manifesto {
+      padding: 64px 36px;
+      text-align: center;
+      color: var(--text-on-sculpt);
+      position: relative;
+    }
+    .vb-manifesto h2 {
+      color: var(--text-on-sculpt);
+      font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+      font-weight: 800;
+      max-width: 26ch;
+      margin: 0 auto 20px;
+    }
+    .vb-manifesto p {
+      color: var(--text-on-sculpt-muted);
+      max-width: 58ch;
+      margin: 0 auto 28px;
+      font-size: 1.02rem;
+    }
+    .vb-hebrew-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: rgba(248, 148, 27, 0.16);
+      color: var(--brand-amber);
+      font-size: 1.8rem;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    /* Split 50/50 na base */
+    .vb-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .vb-split-left {
+      background: linear-gradient(135deg, #940312, #6f020d);
+      color: #fffaf2;
+      padding: 44px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .vb-split-left h3 { color: #fffaf2; font-size: 1.65rem; font-weight: 800; }
+    .vb-split-right {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      padding: 44px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .vb-split-right h3 { font-size: 1.65rem; font-weight: 800; }
+
+    /* =========================================================================
+       VARIANT C — BENTO MODULAR DE ECOSSISTEMA / HUB COMPLETO (WIREFRAME 3)
+       ========================================================================= */
+    .vc-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .vc-nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .vc-top-bento {
+      display: grid;
+      grid-template-columns: 1.55fr 0.72fr 0.72fr;
+      gap: 16px;
+      align-items: stretch;
+      margin-bottom: 18px;
+    }
+    .vc-headline-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8px 12px 8px 0;
+    }
+    .vc-headline-box h1 {
+      font-size: clamp(2rem, 3.9vw, 3.1rem);
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    .vc-kpi-tile {
+      background: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border-on-sculpt);
+    }
+    .vc-kpi-tile .num {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--brand-amber);
+      line-height: 1;
+    }
+    .vc-kpi-tile .lbl {
+      font-size: 0.85rem;
+      color: var(--text-on-sculpt-muted);
+      margin-top: 8px;
+    }
+
+    /* Hero escuro largo com card vertical aninhado à direita e cutout inferior esquerdo */
+    .vc-hero-sculpt {
+      position: relative;
+      background:
+        linear-gradient(110deg, rgba(44, 30, 16, 0.94) 45%, rgba(148, 3, 18, 0.65)),
+        url("../assets/brand/Fundo_Lamed.png") center/cover no-repeat;
+      border-radius: var(--radius-sculpt);
+      padding: 36px 36px 92px;
+      color: var(--text-on-sculpt);
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr;
+      gap: 28px;
+      align-items: center;
+      margin-bottom: 52px;
+      border: 1px solid var(--border-on-sculpt);
+    }
+    .vc-hero-sculpt h2 {
+      color: var(--text-on-sculpt);
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      font-weight: 800;
+      margin: 12px 0;
+    }
+    .vc-nested-preview {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 20px;
+      padding: 18px;
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-warm);
+    }
+    .vc-preview-thumb {
+      height: 140px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #2c1e10, #a12e05);
+      display: flex;
+      align-items: flex-end;
+      padding: 14px;
+      color: #fffaf2;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    .vc-cutout-bl {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      background: var(--bg-canvas);
+      padding: 14px 20px 0 0;
+      border-top-right-radius: 26px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      max-width: 62%;
+    }
+    .vc-cutout-bl p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      max-width: 34ch;
+    }
+
+    /* Seção do meio: intro à esquerda + 3 cards com entalhe */
+    .vc-mid-row {
+      display: grid;
+      grid-template-columns: 0.85fr 1fr 1fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+      margin-bottom: 48px;
+    }
+    .vc-mid-intro {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 8px 8px 0;
+    }
+    .vc-mid-intro h2 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    /* Banner inferior escuro com card claro interno */
+    .vc-bottom-band {
+      background: var(--bg-sculpt);
+      border-radius: var(--radius-sculpt);
+      padding: 20px;
+      border: 1px solid var(--border-on-sculpt);
+    }
+    .vc-bottom-inner {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border-radius: 20px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 1.4fr 0.6fr;
+      gap: 24px;
+      align-items: center;
+    }
+    .team-stack {
+      display: flex;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .team-stack img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--bg-canvas);
+      margin-left: -10px;
+    }
+    .team-stack img:first-child { margin-left: 0; }
+    .team-stack span {
+      margin-left: 12px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       3. BARRA FLUTUANTE DO PROTÓTIPO (/prototype UI.md)
+       ========================================================================= */
+    .proto-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #111111;
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.82rem;
+      max-width: 96vw;
+    }
+    .proto-bar button {
+      background: rgba(255, 255, 255, 0.10);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: background-color 150ms ease;
+    }
+    .proto-bar button:hover { background: rgba(255, 255, 255, 0.22); }
+    .proto-bar .proto-label {
+      padding: 0 8px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #facc15;
+    }
+    .proto-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .proto-theme-btn.is-active {
+      background: #f8941b;
+      color: #111111;
+      border-color: transparent;
+    }
+
+    /* =========================================================================
+       4. RESPONSIVIDADE (DEGRADAÇÃO GRACIOSA DOS RECORTES EM MOBILE)
+       ========================================================================= */
+    @media (max-width: 960px) {
+      .va-stagger-grid { grid-template-columns: repeat(2, 1fr); }
+      .va-stagger-grid .notched-card-wrap:nth-child(n) { margin-top: 0; }
+      .vb-hero-light, .vb-split, .vc-top-bento, .vc-hero-sculpt, .vc-mid-row, .vc-bottom-inner {
+        grid-template-columns: 1fr;
+      }
+      .va-hero-title { padding-right: 0; }
+      .va-cutout-tr { display: none; }
+      .va-cutout-br, .vb-cut-br, .vc-cutout-bl {
+        position: static;
+        background: transparent;
+        padding: 16px 0 0;
+        max-width: 100%;
+      }
+      .va-hero-stage, .vb-hero-light, .vc-hero-sculpt { padding: 88px 22px 24px; }
+      .va-section-head p { margin-left: 0; }
+    }
+    @media (max-width: 600px) {
+      .va-stagger-grid { grid-template-columns: 1fr; }
+      .va-nav, .vc-nav-links { display: none; }
+      .proto-bar { flex-wrap: wrap; justify-content: center; border-radius: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       VARIANT A — ESCULTURA EDITORIAL & CARDS ESCALONADOS (WIREFRAME 1)
+       ======================================================================= -->
+  <main id="variant-A" class="variant-view container" aria-label="Variante A — Escultura Editorial">
+    <header class="va-topbar">
+      <a href="#top" class="brand-mark">
+        <img src="../assets/brand/lamed-logo.png" alt="Logo Lamed" />
+        <span>Lamed</span>
+      </a>
+      <nav class="va-nav" aria-label="Navegação principal">
+        <a href="#artigos" class="is-current">Início</a>
+        <a href="#artigos">Artigos</a>
+        <a href="#bundles">Materiais Extras</a>
+        <a href="#videos">Vídeos</a>
+        <a href="#sobre">Sobre</a>
+      </nav>
+      <a href="#apoie" class="pill pill-amber">Apoie o Lamed</a>
+    </header>
+
+    <section class="va-hero-stage">
+      <!-- Recorte topo-esquerdo -->
+      <div class="va-cutout-tl">
+        <div class="va-cutout-tl-card">
+          <div class="kicker tabular">LIÇÃO 10 · 4º TRI 2026</div>
+          <div class="val">O Tempo de Angústia</div>
+        </div>
+      </div>
+
+      <!-- Recorte topo-direito -->
+      <div class="va-cutout-tr" aria-label="Recursos da semana">
+        <span>PDF da Lição</span>
+        <span>Slides PPTX</span>
+        <span>Podcast</span>
+      </div>
+
+      <div class="va-hero-mid">
+        <p class="va-hero-note">
+          Estudo bíblico exegético, guias visuais e materiais gratuitos para adolescentes, jovens e professores da Escola Sabatina.
+        </p>
+      </div>
+
+      <h1 class="va-hero-title">
+        O Que Vai Acontecer Antes da Volta de Jesus?
+      </h1>
+
+      <!-- Recorte base-direita -->
+      <div class="va-cutout-br">
+        <a href="#video" class="va-cutout-br-card">
+          <span style="font-size: 0.78rem; opacity: 0.85;">AULA EM VÍDEO · @LAMED148</span>
+          <span>▶ Assistir Aula</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="va-section-head">
+      <h2>Aprender e ensinar as Escrituras com profundidade e leveza.</h2>
+      <p>
+        Cada semana reúne vídeo expositivo, artigos com análise do hebraico e grego, infográficos e slides prontos para a sua classe.
+      </p>
+    </section>
+
+    <section class="va-stagger-grid" aria-label="Pilares de conteúdo">
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Abrir Artigos">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">Exegese &amp; Fé</span>
+            <h3 style="margin-top: 14px;">Artigos Teológicos</h3>
+            <p>Análises histórico-gramaticais e aplicação prática para os desafios da vida jovem.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>28 artigos</span>
+            <span>Maria Izabela &amp; Lamed</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Abrir Materiais Extras">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">Professores</span>
+            <h3 style="margin-top: 14px;">Bundles Semanais</h3>
+            <p>Infográficos, slides editáveis, PDFs, mapas mentais e áudios empacotados em um clique.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>44 bundles</span>
+            <span>259 recursos</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Abrir Vídeos">▶</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">YouTube</span>
+            <h3 style="margin-top: 14px;">Aulas &amp; Shorts</h3>
+            <p>Comentários semanais do Roteiro Teen e pílulas rápidas respondendo dúvidas bíblicas.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>386 vídeos</span>
+            <span>27 trimestres</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Abrir Sobre">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">Comunidade</span>
+            <h3 style="margin-top: 14px;">Sobre o Lamed</h3>
+            <p>Conheça a história que começou em março de 2020 e a equipe que constrói o projeto.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>5 integrantes</span>
+            <span>Desde 2020</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- =======================================================================
+       VARIANT B — EDITORIAL NARRATIVO & SPLIT MANIFESTO (WIREFRAME 2)
+       ======================================================================= -->
+  <main id="variant-B" class="variant-view container" aria-label="Variante B — Editorial Narrativo">
+    <div class="vb-frame">
+      <section class="vb-hero-light">
+        <div class="vb-cut-tl">
+          <a href="#top" class="brand-mark">
+            <img src="../assets/brand/lamed-logo.png" alt="Logo Lamed" />
+            <span>Lamed</span>
+          </a>
+        </div>
+
+        <div class="vb-cut-tr">
+          <a href="#artigos" class="pill">Artigos</a>
+          <a href="#bundles" class="pill">Bundles</a>
+          <a href="#apoie" class="pill pill-amber">Apoie</a>
+        </div>
+
+        <div>
+          <h1>Onde você estuda a Bíblia de uma forma diferenciada.</h1>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px;">
+            <a href="#bundles" class="pill pill-dark">Estudar Lição 10</a>
+            <a href="#videos" class="pill pill-amber">▶ YouTube @Lamed148</a>
+          </div>
+        </div>
+
+        <div class="vb-hero-meta">
+          <p>
+            <strong>Método Histórico-Gramatical:</strong> mergulhe no contexto histórico, no hebraico e no grego sem perder a linguagem leve do dia a dia.
+          </p>
+          <p>
+            <strong>100% Gratuito:</strong> materiais abertos para classes da Escola Sabatina dos Adolescentes e Jovens em todo o Brasil.
+          </p>
+        </div>
+
+        <div class="vb-cut-br">
+          <div class="vb-mini-lesson">
+            <small class="tabular">DESTAQUE DA SEMANA · LIÇÃO 10</small>
+            <strong>O Tempo de Angústia</strong>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">6 recursos inclusos (PDF, Slides, Áudio)</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="vb-manifesto">
+        <div class="vb-hebrew-badge" aria-hidden="true">ל</div>
+        <h2>Lamed significa aprender e ensinar ao mesmo tempo.</h2>
+        <p>
+          Na tradição hebraica, a 12ª letra do alfabeto é a única que se eleva acima da linha de base — lembrando que estudar a Palavra de Deus eleva a mente e transforma a forma como vivemos na escola, na família e com os amigos.
+        </p>
+        <a href="#sobre" class="pill pill-amber">Ler Nossa História ↗</a>
+      </section>
+
+      <section class="vb-split" aria-label="Caminhos por perfil">
+        <div class="vb-split-left">
+          <div>
+            <span class="card-tag" style="background: rgba(255,250,242,0.16); color: #fffaf2;">PARA JOVENS &amp; ADOLESCENTES</span>
+            <h3 style="margin-top: 14px;">Artigos Exegéticos &amp; Vídeos Semanais</h3>
+            <p style="margin-top: 12px; opacity: 0.9;">
+              Aulas diretas sobre o Roteiro Teen, Shorts sobre dúvidas difíceis e artigos que conectam profecia, história cristã e vida real.
+            </p>
+          </div>
+          <div>
+            <a href="#artigos" class="pill pill-amber">Explorar 28 Artigos →</a>
+          </div>
+        </div>
+
+        <div class="vb-split-right">
+          <div>
+            <span class="card-tag">PARA PROFESSORES &amp; LÍDERES</span>
+            <h3 style="margin-top: 14px;">Bundles Prontos para Sala de Aula</h3>
+            <p style="margin-top: 12px; color: var(--text-muted);">
+              Baixe em um único arquivo ZIP: slides em PowerPoint, infográficos visuais, esboços em PDF, mapas mentais e podcasts de apoio.
+            </p>
+          </div>
+          <div>
+            <a href="#bundles" class="pill pill-dark">Acessar 44 Bundles →</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       VARIANT C — BENTO MODULAR DE ECOSSISTEMA / HUB COMPLETO (WIREFRAME 3)
+       ======================================================================= -->
+  <main id="variant-C" class="variant-view container" aria-label="Variante C — Bento Hub Completo">
+    <header class="vc-nav">
+      <a href="#top" class="brand-mark">
+        <img src="../assets/brand/lamed-logo.png" alt="Logo Lamed" />
+        <span>Lamed</span>
+      </a>
+      <nav class="vc-nav-links" aria-label="Navegação principal">
+        <a href="#artigos" class="pill">Artigos</a>
+        <a href="#bundles" class="pill">Materiais Extras</a>
+        <a href="#videos" class="pill">Vídeos</a>
+        <a href="#sobre" class="pill">Sobre</a>
+      </nav>
+      <a href="#apoie" class="pill pill-amber">Apoie</a>
+    </header>
+
+    <section class="vc-top-bento">
+      <div class="vc-headline-box">
+        <h1>Estudo bíblico profundo, visual e conectado à vida real.</h1>
+        <div>
+          <a href="#bundles" class="pill pill-wine">Explorar Lição 10 ↗</a>
+        </div>
+      </div>
+
+      <div class="vc-kpi-tile">
+        <span class="card-tag">MATERIAIS EXTRAS</span>
+        <div>
+          <div class="num tabular">44</div>
+          <div class="lbl tabular">Bundles semanais · 259 arquivos (Slides, PDFs, Infográficos)</div>
+        </div>
+      </div>
+
+      <div class="vc-kpi-tile">
+        <span class="card-tag">YOUTUBE @LAMED148</span>
+        <div>
+          <div class="num tabular">386</div>
+          <div class="lbl tabular">Vídeos publicados · 13,5 mil inscritos · 27 trimestres</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="vc-hero-sculpt">
+      <div>
+        <span class="card-tag">BUNDLE ATIVO · 4º TRIMESTRE 2026</span>
+        <h2>O Que Vai Acontecer Antes da Volta de Jesus? — Lição 10</h2>
+        <p style="color: var(--text-on-sculpt-muted); max-width: 48ch;">
+          Resumo exegético completo sobre <em>O Tempo de Angústia</em>, acompanhado de aula em vídeo, apresentação PowerPoint, dois infográficos e podcast de revisão.
+        </p>
+      </div>
+
+      <aside class="vc-nested-preview">
+        <div class="vc-preview-thumb">
+          <span>▶ Lição 10 · O Tempo de Angústia</span>
+        </div>
+        <strong style="display: block; font-size: 0.95rem;">Pacote Completo da Semana</strong>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 4px 0 14px;">
+          PDF + Slides + 2 Infográficos + Áudio + Vídeo
+        </p>
+        <a href="#zip" class="pill pill-amber" style="width: 100%; justify-content: center;">
+          Baixar Tudo (.ZIP)
+        </a>
+      </aside>
+
+      <div class="vc-cutout-bl">
+        <p>Produzido semanalmente para enriquecer o estudo da Lição da Escola Sabatina.</p>
+        <a href="#bundles" class="pill pill-dark">Ver todos →</a>
+      </div>
+    </section>
+
+    <section class="vc-mid-row" aria-label="Últimos artigos teológicos">
+      <div class="vc-mid-intro">
+        <div>
+          <span class="card-tag">EXEGESE &amp; FÉ</span>
+          <h2 style="margin-top: 12px;">Últimos Artigos</h2>
+          <p style="color: var(--text-muted); font-size: 0.92rem;">
+            Textos profundos sobre história cristã, hermenêutica e fé prática escritos pela equipe editorial.
+          </p>
+        </div>
+        <a href="#artigos" class="pill" style="align-self: flex-start; margin-top: 16px;">Ver todos os 28 →</a>
+      </div>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Ler artigo">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">Fidelidade</span>
+            <h3 style="margin-top: 12px;">A Pressão e o Posicionamento dos Cristãos em Meio aos Conflitos</h3>
+            <p>Lições de Daniel, dos apóstolos e dos reformadores diante da pressão social.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>Maria Izabela</span>
+            <span>11/08/2026</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Ler artigo">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">Cosmovisão</span>
+            <h3 style="margin-top: 12px;">Inversão de Valores do Século</h3>
+            <p>Como manter o discernimento bíblico quando a cultura redefine o bem e o mal.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>Lamed</span>
+            <span>28/07/2026</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="notched-card-wrap">
+        <button class="notch-btn" aria-label="Ler artigo">↗</button>
+        <div class="notched-card">
+          <div>
+            <span class="card-tag">História Bíblica</span>
+            <h3 style="margin-top: 12px;">Estêvão: Fé, Coragem e o Legado do Primeiro Mártir</h3>
+            <p>O discurso que mudou a história da igreja primitiva em Atos 7.</p>
+          </div>
+          <div class="notched-card-footer tabular">
+            <span>Lamed</span>
+            <span>05/02/2026</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="vc-bottom-band" aria-label="Apoie o projeto e equipe">
+      <div class="vc-bottom-inner">
+        <div>
+          <span class="card-tag">MINISTÉRIO MANTIDO PELA COMUNIDADE</span>
+          <h2 style="margin: 10px 0 8px; font-size: 1.7rem; font-weight: 800;">
+            Ajude o Lamed a continuar gratuito para milhares de jovens.
+          </h2>
+          <p style="color: var(--text-muted); max-width: 54ch;">
+            Um projeto familiar feito com carinho por Matheus Diniz, Neila Oliveira, Maria Izabela, Levi Gruber e Lucas Nóbrega.
+          </p>
+          <div class="team-stack">
+            <img src="../assets/team/matheus-diniz.jpg" alt="Matheus Diniz" title="Matheus Diniz" />
+            <img src="../assets/team/neila-oliveira.jpg" alt="Neila Oliveira" title="Neila Oliveira" />
+            <img src="../assets/team/maria-izabela.jpg" alt="Maria Izabela" title="Maria Izabela" />
+            <img src="../assets/team/levi-gruber.jpg" alt="Levi Gruber" title="Levi Gruber" />
+            <img src="../assets/team/lucas-nobrega.jpg" alt="Lucas Nóbrega" title="Lucas Nóbrega" />
+            <span>Equipe Lamed · @Lamed148</span>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <a href="#pix" class="pill pill-amber" style="justify-content: center;">Apoiar via PIX</a>
+          <a href="https://www.youtube.com/channel/UC2PYvVmcJBLt9ymvBpnXO9A/join" target="_blank" rel="noopener" class="pill pill-dark" style="justify-content: center;">
+            Clube de Membros YouTube
+          </a>
+          <a href="https://www.instagram.com/lamed148/" target="_blank" rel="noopener" class="pill" style="justify-content: center;">
+            Instagram &amp; TikTok (@lamed148)
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =======================================================================
+       FLOATING PROTOTYPE SWITCHER BAR (?variant=A|B|C + Temas + Teclado ← →)
+       ======================================================================= -->
+  <aside class="proto-bar" aria-label="Seletor de variantes do protótipo">
+    <button type="button" id="prev-variant" aria-label="Variante anterior">←</button>
+    <span class="proto-label" id="variant-label">A — Escultura Editorial (WF 1)</span>
+    <button type="button" id="next-variant" aria-label="Próxima variante">→</button>
+    <span class="proto-sep" aria-hidden="true"></span>
+    <button type="button" class="proto-theme-btn is-active" data-set-theme="light">Claro</button>
+    <button type="button" class="proto-theme-btn" data-set-theme="dark">Escuro</button>
+    <button type="button" class="proto-theme-btn" data-set-theme="high-contrast">AAA</button>
+  </aside>
+
+  <script>
+    (function () {
+      const VARIANTS = [
+        { key: "A", name: "A — Escultura Editorial (WF 1)" },
+        { key: "B", name: "B — Editorial Narrativo (WF 2)" },
+        { key: "C", name: "C — Bento Hub Completo (WF 3)" }
+      ];
+
+      const labelEl = document.getElementById("variant-label");
+      const params = new URLSearchParams(window.location.search);
+      let currentIdx = Math.max(0, VARIANTS.findIndex(v => v.key === (params.get("variant") || "A").toUpperCase()));
+
+      function renderVariant(idx, updateUrl = true) {
+        currentIdx = (idx + VARIANTS.length) % VARIANTS.length;
+        const active = VARIANTS[currentIdx];
+
+        VARIANTS.forEach(v => {
+          const el = document.getElementById("variant-" + v.key);
+          if (el) el.classList.toggle("active", v.key === active.key);
+        });
+
+        labelEl.textContent = active.name;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
+        if (updateUrl) {
+          const next = new URL(window.location.href);
+          next.searchParams.set("variant", active.key);
+          window.history.replaceState({}, "", next.toString());
+        }
+      }
+
+      document.getElementById("prev-variant").addEventListener("click", () => renderVariant(currentIdx - 1));
+      document.getElementById("next-variant").addEventListener("click", () => renderVariant(currentIdx + 1));
+
+      window.addEventListener("keydown", (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (["INPUT", "TEXTAREA"].includes(tag) || (document.activeElement && document.activeElement.isContentEditable)) return;
+        if (e.key === "ArrowLeft") renderVariant(currentIdx - 1);
+        if (e.key === "ArrowRight") renderVariant(currentIdx + 1);
+      });
+
+      document.querySelectorAll("[data-set-theme]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const theme = btn.getAttribute("data-set-theme");
+          document.documentElement.setAttribute("data-theme", theme);
+          document.querySelectorAll("[data-set-theme]").forEach(b => b.classList.toggle("is-active", b === btn));
+        });
+      });
+
+      renderVariant(currentIdx, false);
+    })();
+  </script>
+</body>
+</html>
