@@ -1,6 +1,6 @@
 # Design System (`design.md`) — Lamed (`lamed148.com.br`)
 
-> Especificação técnica de UI extraída diretamente dos estilos compilados (`index.html`, `styles-LOTHGOLI.css`, chunks Angular e Adobe Typekit `wub6ikz.css`) da aplicação em produção.
+> Especificação técnica soberana de UI do **Lamed v2 (`lamed148.com.br`)**, alinhada a `docs/ai/specs/lamed-v2/01-design-system-e-shell.md` (Tokens 3-Tier, 3 Temas WCAG 2.2 AAA + APCA e tipografia Caecilia).
 
 ---
 
@@ -8,47 +8,39 @@
 
 O sistema visual combina uma **camada semântica de UI** (Light, Dark, High-Contrast e `forced-colors`) com uma **camada de identidade editorial Lamed** (tons quentes de pergaminho, âmbar e vinho).
 
-### 1.1. Tema Claro (Padrão)
+### 1.1. Tema Claro — Editorial (`:root` / `[data-theme="light"]`)
 | Token CSS | Valor | Uso |
 | :--- | :--- | :--- |
-| `body background` / `--dark-text-headings` | `#fffaf2` | Canvas principal editorial (Creme Pergaminho) |
-| `--surface-canvas` | `#f8fafc` | Canvas neutro de componentes UI |
-| `--surface-card` | `#ffffff` | Superfície de cards e modais |
-| `--surface-subtle` | `#f1f5f9` | Fundos sutis, badges e áreas secundárias |
-| `--surface-overlay` | `rgba(15, 23, 42, .4)` | Backdrop de modais e drawers |
-| `--text-color` | `#4a4a4a` | Texto corrido padrão da marca |
-| `--text-color-headings` | `#333333` | Títulos e subtítulos editoriais |
-| `--text-primary` | `#0f172a` | Texto de alto contraste em UI |
-| `--text-secondary` | `#475569` | Texto secundário / metadados |
+| `--bg-canvas` / `--lamed-parchment-50` | `#fffaf2` | Canvas principal editorial (Creme Pergaminho) |
+| `--bg-surface` | `#ffffff` | Superfície de cards e modais |
+| `--bg-sculpt` / `--lamed-earth-900` | `#2c1e10` | Blocos esculturais (`<lmd-sculpt-hero>`), rodapé e texto de alto contraste |
+| `--text-primary` / `--text-color` | `#2c1e10` / `#4a4a4a` | Títulos e corpo de texto editorial |
 | `--text-muted` | `#64748b` | Legendas, timestamps e placeholders |
-| `--border-default` | `#e2e8f0` | Bordas padrão de cards e inputs |
-| `--border-subtle` | `rgba(0, 0, 0, .06)` | Divisórias sutis (*hairline borders*) |
-| `--border-strong` | `#cbd5e1` | Bordas enfatizadas |
+| `--border-subtle` | `rgba(44, 30, 16, .08)` | Divisórias sutis (*hairline borders*) |
+| `--brand-action` / `--lamed-amber-500` | `#f8941b` | Ação primária (CTAs, destaques) |
+| `--text-on-action` | `#2c1e10` | Texto sobre `#f8941b` (**contraste `7.11:1` WCAG 2.2 AAA**) |
+| `--border-focus` | `#2c1e10` / `#940312` | Anel `:focus-visible` (`2px solid`, `outline-offset: 3px`) |
 
-### 1.2. Tema Escuro (`prefers-color-scheme: dark`, `[data-theme="dark"]`, `.theme-dark`)
+### 1.2. Tema Escuro — Terra (`[data-theme="dark"]` / `prefers-color-scheme: dark`)
 | Token CSS | Valor | Uso |
 | :--- | :--- | :--- |
-| `--dark-bg` / `--footer-bg-color` | `#2c1e10` | Fundo escuro editorial (Marrom Terra) e rodapé |
-| `--dark-surface` | `#41301f` | Superfícies elevadas no modo escuro editorial |
-| `--dark-text` | `#e8d9c7` | Texto corrido claro quente |
-| `--dark-text-headings` | `#fffaf2` | Títulos no modo escuro editorial |
-| `--dark-main-color` | `#f8941b` | Primária mantida no dark mode |
+| `--bg-canvas` | **`#1c130a`** | **Dark Canvas canônico v2** (Terra profundo quente; substitui o legado `#0f172a`) |
+| `--bg-sculpt` | `#120c06` / `#2c1e10` | Blocos esculturais e molduras de contraste |
+| `--bg-surface` | `#2c1e10` / `#41301f` | Superfícies elevadas e cards no modo escuro editorial |
+| `--text-primary` / `--text-body` | `#fffaf2` / `#e8d9c7` | Títulos e texto corrido claro quente (`Lc >= 75`) |
+| `--brand-action` | `#f8941b` | Ação primária mantida no dark mode |
+| `--text-on-action` | `#2c1e10` | Texto sobre `#f8941b` (**contraste `7.11:1` WCAG 2.2 AAA**) |
 | `--dark-highlight-color` | `#fa8a94` | Destaque suavizado para legibilidade no escuro |
-| `--surface-canvas` | `#0f172a` | Canvas UI escuro (Slate 900) |
-| `--surface-card` | `#1e293b` | Cards UI escuros (Slate 800) |
-| `--surface-subtle` | `#334155` | Elementos sutis escuros (Slate 700) |
-| `--text-primary` | `#f8fafc` | Texto primário UI escuro |
-| `--text-secondary` | `#94a3b8` | Texto secundário UI escuro |
 
-### 1.3. Alto Contraste (`prefers-contrast: more`, `[data-theme="high-contrast"]`, `.theme-high-contrast`)
+### 1.3. Alto Contraste (`[data-theme="high-contrast"]` / `prefers-contrast: more`)
 | Token CSS | Valor | Uso |
 | :--- | :--- | :--- |
-| `--surface-canvas` | `#000000` | Fundo preto absoluto |
-| `--surface-card` | `#090d16` | Superfície de cards |
+| `--bg-canvas` | `#000000` | Fundo preto absoluto |
+| `--bg-sculpt` / `--bg-surface` | `#111111` | Superfície de cards e blocos |
 | `--text-primary` | `#ffffff` | Texto branco puro |
-| `--text-secondary` | `#facc15` | Amarelo de alto contraste |
-| `--color-primary` / `--border-default` | `#facc15` | Ações e bordas em amarelo vivo |
-| `--border-strong` / `--border-focus` | `#ffffff` | Foco e bordas críticas |
+| `--brand-action` | `#facc15` | Ações e bordas em amarelo vivo |
+| `--text-on-action` | `#000000` | Texto sobre `#facc15` (**contraste `13.4:1` WCAG 2.2 AAA**) |
+| `--border-focus` | `#ffffff` | Foco e bordas críticas |
 
 ---
 
@@ -78,26 +70,23 @@ O sistema visual combina uma **camada semântica de UI** (Light, Dark, High-Cont
 ## 3. Tipografia e Pesos
 
 ### 3.1. Famílias Tipográficas
-- **Fonte Principal (Editorial e Corpo):** `"caecilia", sans-serif` (carregada via Adobe Typekit `https://use.typekit.net/wub6ikz.css`), com fallback para system UI (`-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif`).
+- **Fonte Principal (Editorial e Corpo):** `"caecilia", Georgia, serif` (carregada via Adobe Typekit `https://use.typekit.net/wub6ikz.css` com `<link rel="preconnect">`).
 - **Fonte Monospace (Código/Referências Técnicas):** `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace`.
 
-### 3.2. Pesos Carregados e Utilização Real
-O kit Typekit da fonte **Caecilia** disponibiliza **4 pesos** (em estilos `normal` e `italic`):
+### 3.2. Pesos Carregados e Utilização Oficial (v2)
+O kit Typekit da fonte **Caecilia** disponibiliza **4 pesos** oficiais (em estilos `normal` e `italic`):
 
-| Peso | Nome | Frequência / Uso Observado na Aplicação |
+| Peso | Nome | Uso Canônico na Plataforma |
 | :--- | :--- | :--- |
-| **`300`** | Light / Light Italic | Carregado no Typekit para subtítulos leves e citações |
-| **`400`** | Regular / Regular Italic | Corpo de texto base (`16px`, `line-height: 1.6`), parágrafos de artigos e descrições |
-| **`500`** | Medium | Labels de formulário, chips e metadados intermediários |
-| **`600`** | SemiBold | Subtítulos de seção, itens de navegação e badges |
-| **`700`** | **Bold / Bold Italic** | **Peso mais usado em UI (76 ocorrências)**: títulos de cards, botões, cabeçalhos e destaques |
-| **`800`** | **ExtraBold / Heavy** | Títulos principais (*Hero*, H1) e chamadas numéricas/de impacto |
-| **`900`** | Black | Ênfases pontuais de display |
+| **`300`** | Light / Light Italic | Subtítulos leves e citações bíblicas |
+| **`400`** | Regular / Regular Italic | Corpo de texto base (`1rem`, `line-height: 1.6`, largura `45ch–68ch`), parágrafos de artigos e descrições |
+| **`700`** | **Bold / Bold Italic** | Títulos `H3` (`clamp(1.125rem, 1.8vw, 1.4rem)`), cards, botões e destaques |
+| **`800`** | **ExtraBold / Heavy** | Títulos principais `Hero` (`clamp(2rem, 4.2vw, 3.5rem)`), `H2` (`clamp(1.5rem, 3vw, 2.35rem)`) e chamadas numéricas (`tabular-nums`) |
 
-### 3.3. Escala de Tamanhos e Espaçamento de Linha
-- **Base `body`:** `16px` (`1rem`), `line-height: 1.6`.
-- **Tamanhos recorrentes em componentes:** `.75rem` (12px - micro-labels), `.875rem` (14px - metadados/botões), `.95rem` (15.2px - corpo compacto/links), `1rem` (16px - leitura padrão), `1.25rem` (20px - subtítulos), `1.5rem` (24px - títulos de seção).
-- **Line-heights recorrentes:** `1` (badges/ícones), `1.2`–`1.25` (headings), `1.5`–`1.6` (UI e corpo), `1.65`–`1.7` (leitura longa de artigos).
+### 3.3. Escala Fluida, Target Size e Espaçamento
+- **Sem `font-size` fixo em `px`:** escala fluida baseada em `clamp(...)` e `rem`, com `font-variant-numeric: tabular-nums` obrigatório em datas, contadores, ranking e números de lição.
+- **Target Size (WCAG 2.5.8):** mínimo de `2.75rem × 2.75rem` (`44px × 44px`); botão circular do `<lmd-notched-card>` em `--notched-btn-size: 3rem` (`48px`).
+- **Focus Not Obscured (WCAG 2.4.11):** `scroll-margin-top: 5.5rem` nos alvos focáveis e âncoras.
 
 ---
 
@@ -123,6 +112,6 @@ A linguagem visual do Lamed privilegia **cantos generosamente arredondados e pí
 ### 4.4. Escala de Z-Index
 `--z-base: 0` → `--z-elevated: 10` → `--z-sticky: 100` → `--z-drawer: 200` → `--z-backdrop: 300` → `--z-modal: 400` → `--z-popover: 500` → `--z-tooltip: 600` → `--z-toast: 1000`.
 
-### 4.5. Acessibilidade e Movimento
-- Suporte nativo a `@media (prefers-reduced-motion: reduce)` reduzindo `animation-duration` e `transition-duration` para `0.01ms` e `scroll-behavior: auto`.
-- Suporte a `@media (forced-colors: active)` mapeando tokens para `ButtonText`, `Highlight`, `CanvasText` e `Canvas`.
+### 4.5. Acessibilidade, Responsividade e Movimento
+- Suporte nativo a `@media (prefers-reduced-motion: reduce)`, `@media (prefers-reduced-transparency: reduce)`, `@media (prefers-contrast: more)` e `@media (forced-colors: active)`.
+- Viewports dinâmicas (`100dvh`/`100svh`, `viewport-fit=cover`, `env(safe-area-inset-*)`) e Container Queries (`@container`) para cards e tabelas responsivas.

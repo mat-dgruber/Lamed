@@ -6,6 +6,7 @@ Data       | Autor          | Descrição
 --------------------------------------------------------------------------------
 2026-12-08 | mat-dgruber    | Criação da ADR 0001 detalhando adesão ao DDD pragmático
                               (backend_style=enxuto, use_cases+uow) no novo Lamed.
+2026-12-08 | devops-engineer| Nota de prevalências Lamed v2: tipografia Caecilia e erros RFC 9457.
 ================================================================================
 -->
 
@@ -77,9 +78,11 @@ entidades ricas só onde a regra de negócio exigir; o resto é serviço fino.
 ### 3.1 Camada de Backend / API Gateway
 - **Use Cases**: um caso de uso por fluxo de negócio em cada módulo, orquestrando repositórios e serviços.
 - **Unit of Work**: aplicado apenas nos stores transacionais; no Firestore, granularidade por lote de escrita.
+- **Prevalência Lamed (Contratos HTTP)**: erros de API e validação em todos os módulos são padronizados em **RFC 9457 (`application/problem+json`)**.
 
 ### 3.2 Camada de Frontend / Client
 - Angular standalone com Signals; contratos de API espelhados em tipos gerados.
+- **Prevalência Lamed (Identidade Editorial)**: tipografia oficial **Caecilia** (`use.typekit.net/wub6ikz.css`, pesos `300`, `400`, `700`, `800`) com fallback `"caecilia", Georgia, serif`.
 
 ### 3.3 Camada de Persistência e Banco de Dados
 - Firestore (documentos) como store principal; schemas documentados em `FIRESTORE_SCHEMA` / `docs/domains/`.

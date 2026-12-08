@@ -35,9 +35,9 @@ A identidade cromática do Lamed transmite **calor humano, tradição literária
 | **`#a12e05`** / **`#c2410c`** | Tons terracota/queimados para profundidade e gradientes |
 | **`#ab1805`** | Vermelho tijolo complementar |
 | **`#fff7ed`** / **`#fed7aa`** | Fundos suaves aquecidos para cards de estudo e chamadas de apoio |
-| **`#41301f`** / **`#e8d9c7`** | Superfície e texto de leitura no modo escuro editorial |
-| **`#4a4a4a`** / **`#333333`** | Cinza chumbo para texto corrido e títulos sobre fundo `#fffaf2` |
-| **`#0f172a`** | Azul-ardósia profundo usado como `theme-color` do navegador e canvas dark UI |
+| **`#41301f`** / **`#e8d9c7`** | Superfície elevada e texto de leitura no modo escuro editorial |
+| **`#4a4a4a`** / **`#2c1e10`** | Cinza chumbo e Marrom Terra para texto corrido, títulos e contraste `7.11:1` sobre `#f8941b` (WCAG AAA) |
+| **`#1c130a`** / **`#120c06`** | **Dark Canvas (`#1c130a`)** e superfície escultural do Tema Escuro v2 |
 
 ### 2.3. Gradientes Oficiais
 - **Gradiente Âmbar (Energia / CTA):** `linear-gradient(135deg, #ea580c, #c2410c)` ou `linear-gradient(90deg, #ea580c, #f97316)`
@@ -51,17 +51,16 @@ A identidade cromática do Lamed transmite **calor humano, tradição literária
 ### 3.1. Família Principal: **Caecilia**
 O Lamed adota a fonte **Caecilia** (uma *slab-serif* humanista da Adobe Typekit), que une **legibilidade editorial de livro/Bíblia** com **modernidade e presença digital**.
 
-- **Uso:** Títulos, subtítulos, corpo de artigos e interface (`font-family: caecilia, sans-serif`).
-- **Fallback:** `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`.
+- **Uso:** Títulos, subtítulos, corpo de artigos e interface (`font-family: "caecilia", Georgia, serif`).
+- **Fallback:** `Georgia, serif`.
 
-### 3.2. Hierarquia de Pesos
+### 3.2. Hierarquia de Pesos (Typekit `wub6ikz.css`)
 | Peso | Estilo | Aplicação Recomendada |
 | :--- | :--- | :--- |
 | **300 (Light)** | Normal / Itálico | Citações bíblicas longas, subtítulos delicados e notas de rodapé |
-| **400 (Regular)** | Normal / Itálico | Corpo de artigos teológicos (`16px`, `line-height: 1.6`), descrições e textos de apoio |
-| **600 (SemiBold)** | Normal | Subtítulos intermediários, navegação e metadados de lição |
-| **700 (Bold)** | Normal / Itálico | Títulos de cards, botões, destaques de parágrafo e chamadas principais |
-| **800 (ExtraBold)** | Normal / Itálico | Títulos *Hero*, numeração de lições (ex.: `Lição 10`) e capas de vídeo/thumbnail |
+| **400 (Regular)** | Normal / Itálico | Corpo de artigos teológicos (`1rem`, `line-height: 1.6`, `45ch–68ch`), descrições e textos de apoio |
+| **700 (Bold)** | Normal / Itálico | Títulos `H3`, cards, botões, destaques de parágrafo e chamadas principais |
+| **800 (ExtraBold)** | Normal / Itálico | Títulos *Hero*, `H2`, numeração de lições (ex.: `Lição 10`, `tabular-nums`) e capas de vídeo/thumbnail |
 
 ---
 
@@ -91,10 +90,11 @@ O Lamed adota a fonte **Caecilia** (uma *slab-serif* humanista da Adobe Typekit)
 ## 6. Regras Práticas (Do & Don't)
 
 ### Faça (Do)
-- Use `#fffaf2` como fundo editorial para leitura longa e `#f8941b` / `#940312` para guiar a atenção.
+- Use `#fffaf2` como fundo editorial para leitura longa, `#f8941b` / `#940312` para guiar a atenção e `#2c1e10` sobre `#f8941b` (`7.11:1` AAA) nos botões de ação primária.
 - Utilize **Caecilia Bold (`700`) / ExtraBold (`800`)** nos títulos e **Regular (`400`)** no corpo com `line-height: 1.6`.
 - Mantenha consistência de handle (`@Lamed148` / `@lamed148`) e atribuição clara nos materiais.
-- Respeite os modos de acessibilidade (Dark Mode quente `#2c1e10` / `#0f172a` e High Contrast `#000000` + `#facc15`).
+- Na página `/apoie`, comunique que o apoio financeiro na v2 ocorre **100% pelo ecossistema YouTube** (Clube de Membros e Super Thanks "Valeu", **sem PIX na v2**), com transparência `55%` social/missionário e `45%` operação.
+- Respeite os modos de acessibilidade (Dark Mode `#1c130a` / `#2c1e10` e High Contrast `#000000` + `#facc15`).
 
 ### Evite (Don't)
 - Não substitua a paleta quente por fundos branco-frio (`#ffffff`) chapados em páginas editoriais longas quando `#fffaf2` for o padrão da seção.

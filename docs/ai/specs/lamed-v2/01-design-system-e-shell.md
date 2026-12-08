@@ -13,8 +13,8 @@
 
 | Tema | Seletor | Canvas | Escultura / Contraste | Ação Primária | Texto sobre Ação |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Claro (Editorial)** | `:root` / `[data-theme="light"]` | `#fffaf2` | `#2c1e10` | `#f8941b` | `#2c1e10` (7.8:1 AAA) |
-| **Escuro (Terra)** | `[data-theme="dark"]` | `#1c130a` | `#120c06` / `#2c1e10` | `#f8941b` | `#2c1e10` (7.8:1 AAA) |
+| **Claro (Editorial)** | `:root` / `[data-theme="light"]` | `#fffaf2` | `#2c1e10` | `#f8941b` | `#2c1e10` (7.11:1 AAA) |
+| **Escuro (Terra)** | `[data-theme="dark"]` | `#1c130a` | `#120c06` / `#2c1e10` | `#f8941b` | `#2c1e10` (7.11:1 AAA) |
 | **Alto Contraste** | `[data-theme="high-contrast"]` | `#000000` | `#111111` | `#facc15` | `#000000` (13.4:1 AAA) |
 
 ---
@@ -58,8 +58,8 @@ Todos os componentes são **Angular Standalone com Signals** (`input()`, `output
 | **`<lmd-back-to-top>`** | Botão flutuante circular (`48px × 48px`, `--z-sticky`) que surge após `400px` de scroll (via `IntersectionObserver` num sentinela, sem listener pesado), `aria-label="Voltar ao topo"`, scroll suave (instantâneo em `prefers-reduced-motion`) e move foco para o topo. | Todas as páginas públicas e `/admin` |
 | **`<lmd-route-announcer>`** | Região `sr-only` com `aria-live="polite"` anunciando mudanças de rota. | App Shell |
 | **`<lmd-toast-region>`** | Stack de notificações (`--z-toast: 1000`, `role="status"`, dispensável por `Esc` e botão fechar `44px`). | Copiar link, Formspree, `/admin` |
-| **`<lmd-theme-switcher>`** | Alternador Claro / Escuro / Alto Contraste AAA sincronizado com `prefers-color-scheme` e `localStorage` (SSR-safe). | Navbar pública e Topbar `/admin` |
-| **`<lmd-breadcrumbs>`** | Trilha `<nav aria-label="Breadcrumb">` + injeção de JSON-LD `BreadcrumbList`. | `/article/:id`, `/bundle/:id`, `/abracos`, `/admin/*` |
+| **`<lmd-theme-switcher>`** | Alternador Claro / Escuro / Alto Contraste AAA sincronizado com `prefers-color-scheme` e `localStorage`; mini-script inline síncrono no `<head>` aplica `data-theme` em `<html>` antes do primeiro paint (zero FOUC no SSR). | Navbar pública e Topbar `/admin` |
+| **`<lmd-breadcrumbs>`** | Trilha `<nav aria-label="Breadcrumb">` + injeção de JSON-LD `BreadcrumbList` (desabilitada automaticamente em rotas `/admin/*`). | `/article/:id`, `/bundle/:id`, `/abracos`, `/admin/*` |
 
 ### 4.2. Primitivos Orgânicos & Interação (7 componentes)
 | Componente | Contrato & Comportamento | Onde é Reutilizado |

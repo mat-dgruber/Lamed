@@ -1,6 +1,6 @@
 # Subspec 02 — Página Inicial (`/` — Home Bento Hub)
 
-> **Rota:** `/` (Prerender + hidratação dinâmica / revalidação)  
+> **Rota:** `/` (`RenderMode.Server` + `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=3600`)  
 > **Direção Visual:** **Variante C** (Bento Modular de Ecossistema com recortes côncavos)
 
 ---
@@ -34,7 +34,7 @@ Entregar em menos de 3 segundos (LCP `< 2.0s`) acesso direto ao **estudo da sema
 
 ## 3. Contratos de API & Estado (Angular Signals)
 
-- **Endpoint Agregado Opcional (otimização anti-waterfall):** `GET /home/summary` (retorna `{ latest_bundle, latest_articles[3], latest_videos[3], stats: { bundles_count, articles_count, videos_count } }`) com cache HTTP `Cache-Control: public, max-age=300, stale-while-revalidate=600`.
+- **Endpoint Agregado (anti-waterfall):** `GET /home/summary` (lê `meta/home_summary` + `meta/abracos_kpis` (~2 KB, sem array `top_bases`) e retorna `{ latest_bundle, latest_articles[3], latest_videos[3], stats, abracos_kpis }`) com cache HTTP `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=3600`.
 - **Fallback resiliente:** Se um bloco falhar (ex.: vídeos), os demais blocos renderizam normalmente (degradação parcial sem derrubar a Home).
 
 ---

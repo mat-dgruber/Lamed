@@ -1,6 +1,6 @@
 # Subspec 07 — Páginas Institucionais (`/sobre`, `/apoie`, `/contato`, `/siga-nos`, Legais)
 
-> **Rotas (Prerender estático):** `/sobre`, `/apoie`, `/contato`, `/siga-nos`, `/termos-de-uso`, `/politica-de-privacidade`  
+> **Rotas:** `/sobre` e `/siga-nos` (`RenderMode.Server` + `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=3600`); `/apoie`, `/contato`, `/termos-de-uso`, `/politica-de-privacidade` (`RenderMode.Prerender` estático).  
 > **Direção Visual:** **Variante B** no `/sobre` (Editorial Narrativo + Faixa de Manifesto + Split) e cards orgânicos nas demais.
 
 ---
@@ -9,7 +9,7 @@
 
 1. **Bloco 1 — Hero Editorial Claro em Moldura `#2c1e10`:**
    - Headline em **Caecilia 800** apresentando a essência do projeto + texto de abertura enxuto (`<= 60ch`).
-   - **Recorte Côncavo Inferior Direito:** Mini-card com números vivos (`tabular-nums`) alimentados por `meta/stats` e `meta/abracos_summary` (ex.: *Desde Março de 2020 · 27 Trimestres · 386+ Vídeos · X Bases Alcançadas*).
+   - **Recorte Côncavo Inferior Direito:** Mini-card com números vivos (`tabular-nums`) alimentados por `meta/stats` e `meta/abracos_kpis` (~2 KB, sem array `top_bases`).
 2. **Bloco 2 — Faixa Escura de Manifesto (`#2c1e10`) — A Letra Lamed (`ל`):**
    - Destaque tipográfico/SVG da 12ª letra do alfabeto hebraico (`ל`), evidenciando visualmente que ela se eleva acima da linha de base.
    - 3 micro-cards horizontais (*Aprender — lamad*, *Ensinar — limmed*, *Elevar o Coração*) sintetizando a missão sem paredes de texto.
@@ -52,7 +52,7 @@
 4. **Selo de Segurança Anti-Golpe (Obrigatório):**
    - Aviso explícito de que **todas as doações financeiras atuais ocorrem exclusivamente pelo ecossistema do YouTube** e que o Lamed **não realiza cobranças nem recebe PIX ou transferências bancárias avulsas** na v2.
 5. **Widget de Impacto Real (`<lmd-kpi-abracos>`):**
-   - Consome `meta/abracos_summary` + `meta/stats` para mostrar o alcance real das contribuições (Bases, Estados, Países, Vídeos e Materiais Gratuitos) com link direto para `/abracos`.
+   - Como `/apoie` usa `RenderMode.Prerender`, `<lmd-kpi-abracos>` renderiza placeholder neutro no HTML estático e busca `meta/abracos_kpis` (~2 KB) + `meta/stats` exclusivamente no client (`afterNextRender` / `isPlatformBrowser`), garantindo build sem dependência da API e números sempre atuais.
 6. **Roadmap Futuro (PIX sem expor CPF/nome pessoal):**
    - Previsto apenas para fase futura mediante **intermediador de pagamentos/crowdfunding** (ex.: LivePix / Apoia.se — onde o PIX exibe o CNPJ da plataforma) ou **abertura de CNPJ de Associação Sem Fins Lucrativos (399-9)** com conta PJ dedicada.
 
@@ -67,7 +67,7 @@
     3. **FAQ Rápida (Accordion acessível `aria-expanded` / `aria-controls`):** 4 perguntas frequentes (materiais PDF gratuitos, uso dos vídeos na igreja, como apoiar, prazo de resposta) + FAQ JSON-LD (`FAQPage`) para SEO/AEO.
   - **Coluna Principal (Formulário):**
     - Campos: Nome (`minLength: 2`), E-mail, Assunto (6 opções canônicas: *Dúvida sobre estudos*, *Pedido de oração*, *Sugestão de tema*, *Parcerias/Institucional*, *Problemas técnicos*, *Outro*), Mensagem (`minLength: 10`, contador de caracteres `tabular-nums`) e campo **Honeypot** oculto anti-bot.
-    - **Envio (Zero Custo de Backend/SMTP):** Mantém integração direta com **Formspree** (endpoint configurável em `environment.formspreeUrl`, sem hardcode de URL dispersa), com os 6 estados de botão (`loading` com `aria-busy="true"`), estado de sucesso claro (*"Mensagem Enviada"*) e estado de erro amigável com retry.
+    - **Envio (Zero Custo de Backend/SMTP):** Mantém integração direta com **Formspree** (`environment.formspreeUrl`) com **reCAPTCHA/Turnstile nativo habilitado no painel do Formspree** + campo **Honeypot** oculto (sem App Check no Formspree, pois SaaS externo não valida token App Check), 6 estados de botão (`aria-busy="true"`), sucesso claro e erro amigável com retry.
 
 ---
 

@@ -1,62 +1,54 @@
 # Subspec 12 — SEO Técnico, AEO (Schema.org) e GEO (`llmstxt.org`)
 
-> **Escopo:** Indexação Google/Bing, Google Discover, Previews WhatsApp/Telegram e Descoberta por Motores Generativos (Perplexity, Gemini, Claude Search, ChatGPT Search)  
-> **Fundamentação:** Skill `/seo-aeo-geo`, especificação `llmstxt.org` e Diretrizes Google Search Essentials.
+> **Escopo:** Indexação Google/Bing, Google Discover, Previews WhatsApp/Telegram e Motores Generativos (Perplexity, Gemini, Claude Search, ChatGPT Search)  
+> **Fundamentação:** Skill `/seo-aeo-geo`, `llmstxt.org` e Google Search Essentials.
 
 ---
 
-## 1. SEO Técnico & SSR (Crawling e Indexing)
+## 1. SEO Técnico, SSR & Proxy no Domínio Principal
 
-1. **Angular SSR Híbrido + Zero Soft 404:**
-   - Páginas estáticas prerenderizadas (`/`, `/sobre`, `/apoie`, `/contato`, `/siga-nos`, `/termos-de-uso`, `/politica-de-privacidade`) e SSR com cache CDN (`s-maxage=3600, stale-while-revalidate=86400`) nas rotas dinâmicas (`/article/:id`, `/bundle/:id`, `/abracos`, `/videos`, `/artigos`, `/materiais-extras`).
-   - **HTTP 404 Real:** Rotas desconhecidas ou IDs inexistentes/inativos retornam status **HTTP `404 Not Found`** diretamente pelo servidor SSR (eliminando Soft 404s de SPAs).
-2. **Canonicidade Estrita & Zero Quebra de Link Equity:**
-   - `<link rel="canonical" href="https://lamed148.com.br/..." />` absoluto HTTPS em todas as rotas públicas.
-   - Todas as 80 URLs atuais (`/article/:id`, `/bundle/:id` e rotas estáticas) preservadas sem quebra; se slugs amigáveis forem habilitados no futuro, redirect **HTTP `301`** canônico.
-3. **`robots.txt` & Snippets:**
-   - Bloqueia `/admin`, `/admin/*` e `/api/`.
-   - **Nunca** bloqueia CSS, JS, fontes ou imagens.
-   - Libera explicitamente agentes de IA: `GPTBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Anthropic-AI`, `Google-Extended`.
-   - Meta tag padrão em páginas indexáveis: `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">`.
-   - `/admin/*` marcado com `noindex, nofollow`.
-4. **Links Semânticos:** Toda navegação usa `<a href="...">` real (nunca `div (click)` sem `href`); links externos usam `rel="noopener noreferrer"` (e `ugc`/`nofollow` onde aplicável).
+1. **Angular SSR Híbrido (Sem Congelar Conteúdo Semanal):**
+   - `RenderMode.Server` com `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=3600` em `/`, `/siga-nos`, `/sobre`, `/artigos`, `/article/:id`, `/materiais-extras`, `/bundle/:id`, `/videos`, `/guia-de-estudos` e `/abracos`.
+   - `RenderMode.Prerender` estritamente em `/apoie`, `/contato`, `/termos-de-uso` e `/politica-de-privacidade`.
+   - Normalização de query params de tracking (`?fbclid`, `?igshid`, `?utm_*`, `?gclid`) no `server.ts` para evitar Cache MISS em tráfego social.
+2. **Proxy SEO no Domínio `lamed148.com.br` (Zero 404):**
+   - O servidor SSR (`server.ts` / `apphosting.yaml`) expõe diretamente em `https://lamed148.com.br/`:
+     - `/robots.txt` (servido localmente no SSR)
+     - `/sitemap.xml`, `/rss.xml`, `/llms.txt`, `/llms-full.txt` (proxy com cache para o FastAPI)
+   - A URL direta do Cloud Run da API responde `Disallow: /` em seu próprio `/robots.txt` para evitar indexação duplicada.
+3. **HTTP `404` vs `503` Real no SSR (Sem Soft 404 nem Desindexação por Outage):**
+   - O SSR aguarda a resolução dos dados críticos da rota antes de enviar headers (`RESPONSE_INIT`):
+     - API retorna `404` → SSR responde **HTTP `404 Not Found`** real.
+     - API falha com `5xx`/timeout → SSR responde **HTTP `503 Service Unavailable`** com `Cache-Control: no-store` (nunca `404`, evitando desindexação de páginas válidas durante instabilidade).
+4. **Canonicidade Estrita & `robots.txt`:**
+   - `<link rel="canonical" href="https://lamed148.com.br/..." />` absoluto HTTPS em todas as páginas públicas; `/bases-adolescentes` faz redirect `301` → `/abracos`.
+   - `robots.txt` bloqueia `/admin`, `/admin/*`, `/api/` e libera `GPTBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Anthropic-AI`, `Google-Extended`.
 
 ---
 
 ## 2. AEO — Matriz Completa de Dados Estruturados (Schema.org JSON-LD)
 
+*(Nota: `<lmd-breadcrumbs>` desabilita emissão de JSON-LD automaticamente em rotas `/admin/*`.)*
+
 | Rota | Schemas JSON-LD Obrigatórios | Objetivo AEO / E-E-A-T |
 | :--- | :--- | :--- |
-| **`/` (Home)** | `Organization` (`sameAs`: YouTube, Instagram, TikTok `@Lamed148`) + `WebSite` (`SearchAction` → `/artigos?q={search_term_string}`) | Identidade de entidade + Sitelinks Search Box |
-| **`/article/:id`** | `Article` (`headline`, `author`, `datePublished`, `dateModified`, `image`, `keywords`, `inLanguage: pt-BR`) + `BreadcrumbList` | Rich results, Google Discover e citação exata por LLMs |
-| **`/bundle/:id`** | `LearningResource` + `VideoObject` (quando houver `video_id`) + `BreadcrumbList` | Indexação de aula + vídeo + materiais didáticos |
-| **`/videos`** | `ItemList` de `VideoObject` | Descoberta estruturada do acervo de aulas e Shorts |
-| **`/sobre`** | `AboutPage` + `Person` (os 5 integrantes da equipe editorial) | **E-E-A-T** (autoria verificável e transparência editorial) |
-| **`/contato`** | `ContactPage` + `FAQPage` (4 perguntas frequentes) | Respostas diretas em motores AEO / Google Snippets |
-| **`/abracos`** | `WebPage` + `BreadcrumbList` | Descoberta regional das Bases Teen alcançadas |
+| **`/` (Home)** | `Organization` (`sameAs` `@Lamed148`) + `WebSite` (`SearchAction`) | Entidade oficial + Sitelinks Search Box |
+| **`/artigos`** | `CollectionPage` + `ItemList` + `BreadcrumbList` | Descoberta estruturada do acervo |
+| **`/article/:id`** | `Article` (`author`, `datePublished`, `dateModified`, `image`, `keywords`) + `BreadcrumbList` | Rich results, Discover e citação por LLMs |
+| **`/materiais-extras`** | `CollectionPage` + `ItemList` + `BreadcrumbList` | Descoberta da biblioteca de kits |
+| **`/bundle/:id`** | `LearningResource` + `VideoObject` + `BreadcrumbList` | Indexação de aula + vídeo + materiais |
+| **`/videos`** | `CollectionPage` + `ItemList` de `VideoObject` | Descoberta do acervo audiovisual |
+| **`/guia-de-estudos`** | `WebPage` + `ItemList` (Trilhas) + `BreadcrumbList` | Indexação das trilhas bíblicas |
+| **`/sobre`** | `AboutPage` + `Person` (os 5 integrantes) | **E-E-A-T** verificável |
+| **`/apoie`** | `WebPage` + `Organization` | Transparência institucional (55%/45%) |
+| **`/contato`** | `ContactPage` + `FAQPage` (4 perguntas) | Snippets diretos AEO |
+| **`/abracos`** | `WebPage` + `BreadcrumbList` | Alcance regional das Bases Teen |
 
 ---
 
-## 3. GEO — Otimização para IAs Generativas (`llmstxt.org`)
+## 3. GEO (`llmstxt.org`), Open Graph & Core Web Vitals
 
-1. **Descoberta no `<head>`:** `<link rel="describedby" href="/llms.txt" />` em todas as páginas.
-2. **`/llms.txt`:** Sumário executivo em citação Markdown (`> `), links prioritários (incluindo `/abracos` e `/guia-de-estudos`), links para `/sitemap.xml`, `/rss.xml`, `/llms-full.txt` e regras de atribuição.
-3. **`/llms-full.txt`:** Base de conhecimento estendida com identidade institucional, taxonomia dos 4 pilares editoriais, mapa completo de rotas v2, FAQ de alta densidade factual e diretrizes de citação.
-4. **Sitemap XML (`/sitemap.xml`) & Feed RSS 2.0 (`/rss.xml`):**
-   - Gerados dinamicamente pelo backend com `<lastmod>` real de cada artigo e bundle ativo.
-   - Cache CDN + invalidação imediata ao publicar/atualizar no `/admin`.
-
----
-
-## 4. Open Graph, Google Discover & Core Web Vitals
-
-- **Open Graph / Twitter Cards (SSR):** `og:title`, `og:description`, `og:image` ($\ge 1200\text{px}$ de largura, WebP/PNG), `og:url`, `og:site_name="Lamed"`, `og:locale="pt_BR"`, `twitter:card="summary_large_image"` — garantindo cards ricos instantâneos ao compartilhar links no WhatsApp e Telegram.
-- **`site.webmanifest`:** Corrigido para `"name": "Lamed — Estudos Bíblicos"`, `"short_name": "Lamed"` e ícones reais (`192×192`, `512×512`).
-- **Metas Core Web Vitals:** `LCP < 2.0s` (SSR + preconnect Typekit + `<lmd-video-facade>` + SVG nativo no `/apoie`), `CLS < 0.05` (`aspect-ratio` + skeletons exatos), `INP < 150ms`.
-
----
-
-## 5. Validação Automatizada no CI
-
-- Executar `geo_checker.py` (skill `/seo-aeo-geo`) verificando `llms.txt`, `llms-full.txt`, `robots.txt` e densidade semântica.
-- Teste automatizado de integração validando HTTP `200` em `/sitemap.xml`, `/rss.xml`, `/llms.txt`, JSON-LD válido sem erros de sintaxe e **HTTP `404` real** em `/article/id-inexistente`.
+- `<link rel="describedby" href="/llms.txt" />` no `<head>`; `/llms.txt` e `/llms-full.txt` atualizados com todas as rotas v2.
+- **Open Graph / Discover:** `og:image >= 1200px` (`maxresdefault.jpg` com fallback `sddefault.jpg` em vídeos; capa WebP `1200×630` no Storage em artigos/bundles), `max-image-preview:large`.
+- **`site.webmanifest`:** `"name": "Lamed — Estudos Bíblicos"`, `"short_name": "Lamed"`.
+- **Validação CI:** `geo_checker.py`, validação de JSON-LD, HTTP `200` em `lamed148.com.br/sitemap.xml` + `/llms.txt`, HTTP `404` real em `/article/inexistente` e HTTP `503` + `no-store` quando a API falha.

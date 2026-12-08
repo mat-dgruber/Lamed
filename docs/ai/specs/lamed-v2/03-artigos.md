@@ -22,7 +22,7 @@
   - Barra de progresso de leitura no topo (`transform: scaleX(...)` compositor-only).
   - Capa em alta resolução (`aspect-ratio: 16/9`, `priority` para LCP), título em Caecilia 800, subtítulo, metadados (autor, data, tempo de leitura), controle de tamanho de fonte (**`A- / A+`**) e botão **Modo Leitura**.
   - **Gaveta Bíblica Interativa (`<lmd-bible-drawer>`):** Referências bíblicas no texto (ex.: *Marcos 5:1-20*, *Daniel 6:10*) são detectadas automaticamente (`bible-reference.utils`) e abrem o versículo/capítulo na gaveta lateral (via `/bible/verse` e `/bible/chapter`) sem o leitor perder a posição do artigo.
-  - Corpo em Rich Text sanitizado, largura máxima `65ch`, `line-height: 1.7`, estilização dedicada para citações bíblicas (`<blockquote>` com borda `#f8941b`) e termos em hebraico/grego.
+  - Corpo em Rich Text com **sanitização dupla SSR-safe** (`nh3` com allowlist estrita no Backend ao salvar + `DomSanitizer` nativo no SSR + `DOMPurify` sob `isPlatformBrowser` no client; proibido `bypassSecurityTrustHtml`, com event delegation segura para referências bíblicas clicáveis), largura máxima `65ch`, `line-height: 1.7`, citações bíblicas (`<blockquote>` com borda `#f8941b`) e termos em hebraico/grego.
   - **Bloco Cross-Link (`lesson_key`):** Quando o artigo estiver vinculado a uma lição, exibe card direto para a **Aula em Vídeo** e o **Bundle de Slides/PDFs** correspondentes.
   - Bloco de **Destaques (`highlights`)**, **Compartilhamento** (Copiar link, WhatsApp, Telegram, Facebook) e **Artigos Relacionados** (até 3 por pilar/tags).
 
@@ -32,10 +32,11 @@
 
 - **Coleção Firestore:** `articles` (compatível 100% com documentos atuais).
 - **Campos Existentes:** `id`, `title`, `subtitle`, `summary`, `cover_image`, `content`, `highlights`, `tags[]`, `author`, `is_active`, `published_at`, `created_at`, `updated_at`.
-- **Campos Novos (Expand & Contract — opcionais):** `slug`, `reading_time_minutes`.
+- **Campos Novos (Expand & Contract — opcionais):** `slug`, `reading_time_minutes`, `pillar` (`exegese` | `escola-sabatina` | `teologia` | `vida-crista`), `books[]`, `series_id`, `lesson_key`.
 - **Use Cases:** `ListPublishedArticles`, `GetArticleByIdOrSlug`, `SearchArticles`.
-- **Endpoints:**
-  - `GET /articles/?limit=12&start_after_id=&q=&tag=`
+- **Endpoints & Busca:**
+  - `GET /articles/?limit=12&start_after_id=&q=&pillar=&author=&book=&series_id=`
+  - Quando `q` estiver presente, a busca roda em memória sobre o índice leve de metadados em cache Single-Flight (case-fold/NFKC, evitando combinação quebrada de cursor Firestore + filtro pós-query em acervo `< 500` docs).
   - `GET /articles/{id}` (retorna `404` RFC 9457 se inexistente ou inativo para público).
 
 ---
