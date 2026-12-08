@@ -5,11 +5,12 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from app.modules.teen_bases.normalization import normalize_key
 
@@ -71,6 +72,54 @@ class InMemoryBackfillStore:
 
     def write_meta(self, doc_id: str, payload: dict) -> None:
         self.meta[doc_id] = payload
+
+
+class FirestoreBackfillStore:
+    """Implementação Cloud Firestore para backfill_v2 (chunks <= 400 ops)."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _stream_collection(self, collection: str) -> list[dict[str, Any]]:
+        docs = self._db().collection(collection).stream()
+        return [{"id": doc.id, **(doc.to_dict() or {})} for doc in docs]
+
+    def list_bundles(self) -> list[dict[str, Any]]:
+        return self._stream_collection("bundles")
+
+    def list_articles(self) -> list[dict[str, Any]]:
+        return self._stream_collection("articles")
+
+    def list_videos(self) -> list[dict[str, Any]]:
+        return self._stream_collection("videos")
+
+    def list_teen_bases(self) -> list[dict[str, Any]]:
+        return self._stream_collection("teen_bases")
+
+    def commit_batch_updates(
+        self,
+        collection: str,
+        updates: Sequence[tuple[str, dict[str, Any]]],
+    ) -> int:
+        total = 0
+        db = self._db()
+        for chunk in chunked(list(updates), MAX_BATCH_OPS):
+            batch = db.batch()
+            for doc_id, data in chunk:
+                batch.set(db.collection(collection).document(doc_id), data, merge=True)
+            batch.commit()
+            total += len(chunk)
+        return total
+
+    def write_meta(self, doc_id: str, payload: dict[str, Any]) -> None:
+        self._db().collection("meta").document(doc_id).set(payload, merge=True)
 
 
 def chunked[T](items: Sequence[T], size: int = MAX_BATCH_OPS) -> Iterable[Sequence[T]]:
@@ -234,18 +283,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, store: BackfillStore | None = None) -> int:
     args = build_parser().parse_args(argv)
     dry_run = not args.apply
-    store = InMemoryBackfillStore()
+    resolved_store: BackfillStore = store or (
+        InMemoryBackfillStore()
+        if dry_run and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        else FirestoreBackfillStore()
+    )
 
+    summary: dict[str, Any] = {}
     if args.task in ("all", "bundles"):
-        backfill_bundles_resource_types(store, dry_run=dry_run)
+        summary["bundles"] = backfill_bundles_resource_types(resolved_store, dry_run=dry_run)
     if args.task in ("all", "teen-bases") and args.teen_bases_csv:
         csv_text = args.teen_bases_csv.read_text(encoding="utf-8")
-        import_teen_bases_csv(store, csv_text, dry_run=dry_run)
+        summary["teen_bases"] = import_teen_bases_csv(resolved_store, csv_text, dry_run=dry_run)
     if args.task in ("all", "summaries"):
-        rebuild_meta_summaries(store, dry_run=dry_run)
+        summary["summaries"] = rebuild_meta_summaries(resolved_store, dry_run=dry_run)
+    print(f"backfill_v2 dry_run={dry_run} summary={summary}")
     return 0
 
 

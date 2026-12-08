@@ -5,7 +5,7 @@ import math
 import time
 from collections import deque
 from collections.abc import Callable
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class AppCheckError(Exception):
@@ -72,6 +72,39 @@ class InMemoryAppCheckVerifier:
                 )
 
             self._consumed_tokens[cleaned] = now + self._replay_ttl_seconds
+
+
+class FirebaseAppCheckVerifier:
+    """Verificador real de Firebase App Check com ``consume=True`` (lazy init)."""
+
+    def __init__(self, *, app_check_module: Any | None = None) -> None:
+        self._app_check_module = app_check_module
+
+    def _app_check(self) -> Any:
+        if self._app_check_module is not None:
+            return self._app_check_module
+        from firebase_admin import app_check
+
+        from app.core.firestore_client import get_firebase_app
+
+        get_firebase_app()
+        return app_check
+
+    async def verify(self, token: str | None, *, consume: bool = True) -> None:
+        cleaned = token.strip() if token else ""
+        if not cleaned:
+            raise AppCheckError("Token Firebase App Check ausente.")
+        try:
+            self._app_check().verify_token(cleaned, consume=consume)
+        except Exception as exc:
+            message = str(exc).lower()
+            is_replay = "replay" in message or "already" in message
+            raise AppCheckError(
+                "Token Firebase App Check já utilizado."
+                if is_replay
+                else "Token Firebase App Check inválido.",
+                is_replay=is_replay,
+            ) from exc
 
 
 class InMemoryRateLimiter:

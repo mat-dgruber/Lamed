@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from app.core.auth import (
+    SESSION_MAX_AGE_SECONDS,
     AuthenticationError,
     AuthorizationError,
     ProblemHTTPException,
@@ -248,6 +249,7 @@ async def create_session(
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=session_cookie,
+        max_age=SESSION_MAX_AGE_SECONDS,
         httponly=True,
         secure=True,
         samesite="strict",
@@ -256,6 +258,7 @@ async def create_session(
     response.set_cookie(
         key=CSRF_COOKIE_NAME,
         value=csrf_token,
+        max_age=SESSION_MAX_AGE_SECONDS,
         httponly=False,
         secure=True,
         samesite="strict",

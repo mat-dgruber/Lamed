@@ -3,7 +3,8 @@
 import hashlib
 import secrets
 from dataclasses import dataclass
-from typing import Annotated, Literal, Protocol
+from datetime import timedelta
+from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import Cookie, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
@@ -164,11 +165,79 @@ class InMemorySessionVerifier:
         )
 
 
+SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60
+
+
+class FirebaseSessionVerifier:
+    """Verificador de sessão real via ``firebase_admin.auth`` (lazy init)."""
+
+    def __init__(
+        self,
+        *,
+        auth_module: Any | None = None,
+        max_age_seconds: int = SESSION_MAX_AGE_SECONDS,
+    ) -> None:
+        self._auth_module = auth_module
+        self._max_age = timedelta(seconds=max_age_seconds)
+
+    def _auth(self) -> Any:
+        if self._auth_module is not None:
+            return self._auth_module
+        from firebase_admin import auth
+
+        from app.core.firestore_client import get_firebase_app
+
+        get_firebase_app()
+        return auth
+
+    async def revoke_refresh_tokens(self, uid: str) -> None:
+        self._auth().revoke_refresh_tokens(uid)
+
+    async def create_session_cookie(self, id_token: str) -> str:
+        cleaned = id_token.strip()
+        if not cleaned:
+            raise AuthenticationError("ID Token inválido ou expirado.")
+        try:
+            cookie: str = self._auth().create_session_cookie(cleaned, expires_in=self._max_age)
+            return cookie
+        except Exception as exc:
+            raise AuthenticationError("ID Token inválido ou expirado.") from exc
+
+    async def verify_session_cookie(
+        self,
+        cookie: str,
+        check_revoked: bool = True,
+    ) -> SessionUser:
+        cleaned = cookie.strip()
+        if not cleaned:
+            raise AuthenticationError("Cookie de sessão ausente.")
+        try:
+            claims: dict[str, Any] = self._auth().verify_session_cookie(
+                cleaned,
+                check_revoked=check_revoked,
+            )
+        except Exception as exc:
+            raise AuthenticationError("Cookie de sessão inválido ou revogado.") from exc
+        role_claim = claims.get("role")
+        if role_claim not in VALID_ADMIN_ROLES:
+            raise AuthorizationError("Papel administrativo não atribuído.")
+        uid = str(claims.get("uid") or claims.get("sub") or "")
+        if not uid:
+            raise AuthenticationError("UID ausente no cookie de sessão.")
+        role: AdminRole = "admin" if role_claim == "admin" else "editor"
+        return SessionUser(uid=uid, uid_hash=hash_uid(uid), role=role)
+
+
 _default_session_verifier = InMemorySessionVerifier()
+_default_firebase_session_verifier = FirebaseSessionVerifier()
 
 
 def get_session_verifier() -> SessionVerifier:
     """Provedor DI padrão do verificador de Session Cookie."""
+    from app.core.config import Settings
+
+    if Settings().env != "development":
+        return _default_firebase_session_verifier
     return _default_session_verifier
 
 

@@ -101,7 +101,7 @@ ALLOWED_BUNDLE_EXTENSIONS: frozenset[str] = frozenset(
         ".wav",
     }
 )
-IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp", ".svg"})
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 KNOWN_STORAGE_PREFIXES: tuple[str, ...] = ("covers/", "bundles-zips/", "about/")
 
 
@@ -1214,6 +1214,13 @@ class AdminStorageAndSettingsUseCase:
         actor: SessionUser,
     ) -> UserRoleAssignResponse:
         resolved_role = role if role in {"admin", "editor"} else None
+        if uid == actor.uid and resolved_role != "admin":
+            raise ProblemHTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                title="Bad Request",
+                detail="Não é permitido revogar ou rebaixar o próprio papel admin.",
+                type_uri="https://lamed148.com.br/problems/self-role-revocation",
+            )
         await self._roles.set_role(uid, resolved_role)  # type: ignore[arg-type]
         target_hash = hash_uid(uid)
         await _record_audit(

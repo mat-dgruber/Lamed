@@ -22,6 +22,7 @@ from app.modules.teen_bases.schemas import (
 from app.modules.teen_bases.security import (
     AppCheckError,
     AppCheckVerifier,
+    FirebaseAppCheckVerifier,
     InMemoryAppCheckVerifier,
     InMemoryRateLimiter,
 )
@@ -41,6 +42,7 @@ _default_repository = InMemoryTeenBasesRepository()
 _default_hug_requests_repository = InMemoryHugRequestsRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 _default_app_check_verifier = InMemoryAppCheckVerifier(require_token=True)
+_default_firebase_app_check_verifier = FirebaseAppCheckVerifier()
 _default_rate_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=60.0)
 _default_settings = Settings()
 
@@ -62,6 +64,8 @@ def get_teen_bases_cache() -> SingleFlightCache:
 
 def get_app_check_verifier() -> AppCheckVerifier:
     """Provedor DI padrão do verificador Firebase App Check (com replay protection)."""
+    if _default_settings.env != "development":
+        return _default_firebase_app_check_verifier
     return _default_app_check_verifier
 
 
