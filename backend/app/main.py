@@ -13,6 +13,7 @@ from app.modules.bible.router import router_trails as study_trails_router
 from app.modules.bundles.router import router as bundles_router
 from app.modules.health.router import ReadinessCheck, create_health_router
 from app.modules.home.router import router as home_router
+from app.modules.seo.router import router as seo_router
 from app.modules.teen_bases.router import router as teen_bases_router
 from app.modules.videos.router import router as videos_router
 
@@ -78,6 +79,7 @@ def create_app(
     application.include_router(bible_router)
     application.include_router(study_trails_router)
     application.include_router(admin_router)
+    application.include_router(seo_router)
     return application
 
 
