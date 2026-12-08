@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lamed — Estudos Bíblicos</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Estudos bíblicos profundos, acessíveis e visuais para adolescentes, jovens e professores da Escola Sabatina."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="describedby" href="/llms.txt" />
+
+    <!-- Anti-FOUC synchronous theme initialization -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('lamed-theme');
+          var isValid = stored === 'light' || stored === 'dark' || stored === 'high-contrast';
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var prefersContrast =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-contrast: more)').matches;
+          var theme = isValid
+            ? stored
+            : prefersContrast
+              ? 'high-contrast'
+              : prefersDark
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+        } catch (_err) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+
+    <!-- Adobe Typekit (Caecilia) -->
+    <link rel="preconnect" href="https://use.typekit.net" crossorigin />
+    <link rel="preconnect" href="https://p.typekit.net" crossorigin />
+    <link rel="stylesheet" href="https://use.typekit.net/wub6ikz.css" />
+
+    <!-- Favicons & Web Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon/favicon-96x96.png" />
+    <link rel="shortcut icon" href="/assets/favicon/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png" />
+    <link rel="manifest" href="/favicon/site.webmanifest" />
+  </head>
+  <body>
+    <lmd-root></lmd-root>
+  </body>
+</html>

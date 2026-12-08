@@ -1,0 +1,21 @@
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+
+env:
+  - variable: NODE_ENV
+    value: production
+    availability:
+      - RUNTIME
+  - variable: SITE_ORIGIN
+    value: https://lamed148.com.br
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: BACKEND_ORIGIN
+    value: https://lamed-api-southamerica-east1.run.app
+    availability:
+      - RUNTIME

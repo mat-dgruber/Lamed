@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Lamed Design System — 3-Tier Tokens & 3 Mandatory Themes (WCAG 2.2 AAA)
+   ========================================================================== */
+
+:root {
+  /* Tier 1 — Primitives (Lamed Editorial Palette) */
+  --lamed-amber-500: #f8941b;
+  --lamed-amber-600: #ea580c;
+  --lamed-amber-700: #c2410c;
+  --lamed-orange-bright: #fa761f;
+  --lamed-wine-700: #940312;
+  --lamed-wine-800: #7a020f;
+  --lamed-wine-soft: #fa8a94;
+
+  --lamed-parchment-50: #fffaf2;
+  --lamed-parchment-100: #fff7ed;
+  --lamed-parchment-200: #fed7aa;
+
+  --lamed-earth-950: #120c06;
+  --lamed-earth-925: #1c130a;
+  --lamed-earth-900: #2c1e10;
+  --lamed-earth-800: #41301f;
+  --lamed-earth-200: #e8d9c7;
+
+  --lamed-ink-900: #2c1e10;
+  --lamed-ink-700: #4a4a4a;
+  --lamed-ink-600: #6b5a48;
+
+  --lamed-white: #ffffff;
+  --lamed-black: #000000;
+  --lamed-near-black: #111111;
+  --lamed-hc-yellow: #facc15;
+
+  /* Status Primitives */
+  --lamed-success-600: #047857;
+  --lamed-success-300: #34d399;
+  --lamed-warning-600: #b45309;
+  --lamed-warning-300: #fbbf24;
+  --lamed-danger-600: #b91c1c;
+  --lamed-danger-300: #f87171;
+  --lamed-info-600: #0369a1;
+  --lamed-info-300: #38bdf8;
+
+  /* Tier 2 — Semantic Tokens (Default: Claro / Editorial) */
+  --bg-canvas: var(--lamed-parchment-50);
+  --bg-surface: var(--lamed-white);
+  --bg-surface-warm: var(--lamed-parchment-100);
+  --bg-sculpt: var(--lamed-earth-900);
+  --bg-footer: var(--lamed-earth-900);
+  --surface-overlay: rgba(18, 12, 6, 0.56);
+
+  --text-primary: var(--lamed-earth-900);
+  --text-body: var(--lamed-ink-700);
+  --text-muted: var(--lamed-ink-600);
+  --text-on-action: var(--lamed-earth-900);
+  --text-on-sculpt: var(--lamed-parchment-50);
+  --text-on-wine: var(--lamed-parchment-50);
+
+  --border-subtle: rgba(44, 30, 16, 0.14);
+  --border-strong: rgba(44, 30, 16, 0.3);
+  --border-focus: var(--lamed-wine-700);
+
+  --brand-action: var(--lamed-amber-500);
+  --brand-action-hover: var(--lamed-amber-600);
+  --brand-accent: var(--lamed-wine-700);
+  --link-on-dark: var(--lamed-orange-bright);
+
+  --status-success: var(--lamed-success-600);
+  --status-warning: var(--lamed-warning-600);
+  --status-danger: var(--lamed-danger-600);
+  --status-info: var(--lamed-info-600);
+
+  --glass-bg: rgba(255, 250, 242, 0.86);
+  --glass-border: rgba(44, 30, 16, 0.14);
+  --glass-blur: blur(12px) saturate(150%);
+
+  /* Tier 3 — Component, Typography, Spacing & Z-Index Scale */
+  --font-sans: 'caecilia', Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-hero: clamp(2rem, 4.2vw, 3.5rem);
+  --text-h2: clamp(1.5rem, 3vw, 2.35rem);
+  --text-h3: clamp(1.125rem, 1.8vw, 1.4rem);
+  --text-body-size: 1rem;
+
+  --notched-card-bg: var(--bg-surface);
+  --notched-btn-size: 3rem;
+  --touch-target-min: 2.75rem;
+  --pill-radius: 9999px;
+  --card-radius: 1.5rem;
+  --hero-radius: 1.75rem;
+
+  --shadow-card: 0 2px 10px rgba(44, 30, 16, 0.08);
+  --shadow-elevated: 0 10px 32px rgba(44, 30, 16, 0.14);
+
+  --z-base: 0;
+  --z-elevated: 10;
+  --z-sticky: 100;
+  --z-drawer: 200;
+  --z-backdrop: 300;
+  --z-modal: 400;
+  --z-popover: 500;
+  --z-tooltip: 600;
+  --z-toast: 1000;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Tema Escuro (Terra) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: var(--lamed-earth-925);
+  --bg-surface: var(--lamed-earth-900);
+  --bg-surface-warm: var(--lamed-earth-800);
+  --bg-sculpt: var(--lamed-earth-950);
+  --bg-footer: var(--lamed-earth-950);
+  --surface-overlay: rgba(0, 0, 0, 0.72);
+
+  --text-primary: var(--lamed-parchment-50);
+  --text-body: var(--lamed-earth-200);
+  --text-muted: #d6c5b3;
+  --text-on-action: var(--lamed-earth-900);
+  --text-on-sculpt: var(--lamed-parchment-50);
+  --text-on-wine: var(--lamed-parchment-50);
+
+  --border-subtle: rgba(255, 250, 242, 0.16);
+  --border-strong: rgba(255, 250, 242, 0.34);
+  --border-focus: var(--lamed-amber-500);
+
+  --brand-action: var(--lamed-amber-500);
+  --brand-action-hover: var(--lamed-orange-bright);
+  --brand-accent: var(--lamed-wine-soft);
+
+  --status-success: var(--lamed-success-300);
+  --status-warning: var(--lamed-warning-300);
+  --status-danger: var(--lamed-danger-300);
+  --status-info: var(--lamed-info-300);
+
+  --glass-bg: rgba(28, 19, 10, 0.86);
+  --glass-border: rgba(255, 250, 242, 0.14);
+  --notched-card-bg: var(--bg-surface);
+  --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.36);
+  --shadow-elevated: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+
+/* Tema Alto Contraste AAA */
+:root[data-theme='high-contrast'] {
+  color-scheme: dark;
+  --bg-canvas: var(--lamed-black);
+  --bg-surface: var(--lamed-near-black);
+  --bg-surface-warm: var(--lamed-near-black);
+  --bg-sculpt: var(--lamed-near-black);
+  --bg-footer: var(--lamed-black);
+  --surface-overlay: rgba(0, 0, 0, 0.88);
+
+  --text-primary: var(--lamed-white);
+  --text-body: var(--lamed-white);
+  --text-muted: var(--lamed-hc-yellow);
+  --text-on-action: var(--lamed-black);
+  --text-on-sculpt: var(--lamed-white);
+  --text-on-wine: var(--lamed-white);
+
+  --border-subtle: var(--lamed-hc-yellow);
+  --border-strong: var(--lamed-white);
+  --border-focus: var(--lamed-white);
+
+  --brand-action: var(--lamed-hc-yellow);
+  --brand-action-hover: var(--lamed-white);
+  --brand-accent: var(--lamed-hc-yellow);
+  --link-on-dark: var(--lamed-hc-yellow);
+
+  --status-success: #4ade80;
+  --status-warning: var(--lamed-hc-yellow);
+  --status-danger: var(--lamed-danger-300);
+  --status-info: var(--lamed-info-300);
+
+  --glass-bg: var(--lamed-black);
+  --glass-border: var(--lamed-hc-yellow);
+  --glass-blur: none;
+  --notched-card-bg: var(--lamed-near-black);
+  --shadow-card: none;
+  --shadow-elevated: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg-canvas: var(--lamed-earth-925);
+    --bg-surface: var(--lamed-earth-900);
+    --bg-surface-warm: var(--lamed-earth-800);
+    --bg-sculpt: var(--lamed-earth-950);
+    --bg-footer: var(--lamed-earth-950);
+    --text-primary: var(--lamed-parchment-50);
+    --text-body: var(--lamed-earth-200);
+    --text-muted: #d6c5b3;
+    --border-subtle: rgba(255, 250, 242, 0.16);
+    --border-strong: rgba(255, 250, 242, 0.34);
+    --border-focus: var(--lamed-amber-500);
+    --brand-accent: var(--lamed-wine-soft);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) {
+    --bg-canvas: var(--lamed-black);
+    --bg-surface: var(--lamed-near-black);
+    --text-primary: var(--lamed-white);
+    --text-body: var(--lamed-white);
+    --text-muted: var(--lamed-hc-yellow);
+    --brand-action: var(--lamed-hc-yellow);
+    --text-on-action: var(--lamed-black);
+    --border-subtle: var(--lamed-hc-yellow);
+    --border-focus: var(--lamed-white);
+  }
+}
+
+/* Windows High Contrast / Forced Colors */
+@media (forced-colors: active) {
+  :root {
+    --bg-canvas: Canvas;
+    --bg-surface: Canvas;
+    --bg-surface-warm: Canvas;
+    --bg-sculpt: Canvas;
+    --bg-footer: Canvas;
+    --text-primary: CanvasText;
+    --text-body: CanvasText;
+    --text-muted: GrayText;
+    --brand-action: ButtonFace;
+    --text-on-action: ButtonText;
+    --border-subtle: ButtonText;
+    --border-strong: ButtonText;
+    --border-focus: Highlight;
+    --glass-blur: none;
+    --shadow-card: none;
+    --shadow-elevated: none;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Reduced Transparency */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur: none;
+    --glass-bg: var(--bg-surface);
+  }
+}

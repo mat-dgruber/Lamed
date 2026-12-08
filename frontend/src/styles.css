@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    font-size: 100%;
+    background-color: var(--bg-canvas);
+    color: var(--text-body);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-body);
+    font-size: var(--text-body-size);
+    line-height: 1.6;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+  }
+
+  h1 {
+    font-size: var(--text-hero);
+    font-weight: 800;
+    line-height: 1.12;
+  }
+
+  h2 {
+    font-size: var(--text-h2);
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  h3 {
+    font-size: var(--text-h3);
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  /* Focus Not Obscured (WCAG 2.4.11 / 2.4.12) & High-Contrast Focus Ring */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex],
+  [id] {
+    scroll-margin-top: 5.5rem;
+    scroll-margin-bottom: 2rem;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 3px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-measure {
+  max-width: 68ch;
+}
