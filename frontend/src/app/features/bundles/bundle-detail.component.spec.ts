@@ -1,0 +1,337 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { RESPONSE_INIT } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SeoService } from '../../core/seo/seo.service';
+import { BibleService } from '../../core/services/bible.service';
+import { BundleDetail, BundleService } from '../../core/services/bundle.service';
+import { BundleDetailComponent } from './bundle-detail.component';
+
+const MOCK_BUNDLE_FULL: BundleDetail = {
+  id: 'bundle-2026-q4-l10',
+  title: 'Lição 10 — Esperança na Tempestade',
+  description: 'Kit completo de estudo sobre confiança em Cristo em meio às provações.',
+  week_number: 10,
+  year: 2026,
+  quarter: 4,
+  lesson_key: '2026-Q4-L10',
+  author: 'Matheus Diniz',
+  video_id: 'dQw4w9WgXcQ',
+  thumbnail_url: 'https://storage.googleapis.com/lamed-thumbs/2026-Q4-L10.webp',
+  zip_url: 'https://storage.googleapis.com/lamed-bundles/2026-Q4-L10.zip',
+  resource_types: ['pdf', 'slides', 'infografico', 'audio', 'mapa_mental', 'guia'],
+  is_active: true,
+  published_at: '2026-12-05T10:00:00Z',
+  updated_at: '2026-12-06T12:00:00Z',
+  article_content:
+    'Ao meditarmos em Salmos 23:1 e João 16:32-33, percebemos que a paz em Cristo não depende da ausência de lutas.',
+  article_url: '/article/esperanca-na-tempestade',
+  related_video_urls: ['https://www.youtube.com/watch?v=abc123XYZ00'],
+  resources: [
+    {
+      title: 'Podcast Resumo NotebookLM',
+      type: 'audio',
+      url: 'https://storage.googleapis.com/lamed-audio/l10.mp3',
+    },
+    {
+      title: 'Infográfico Panorama do Capítulo',
+      type: 'infografico',
+      url: 'https://drive.google.com/file/d/1InfoDriveId/view',
+      preview_url: 'https://storage.googleapis.com/lamed-previews/l10-info.webp',
+    },
+    {
+      title: 'Mapa Mental da Lição (Legado Drive)',
+      type: 'mapa_mental',
+      url: 'https://drive.google.com/file/d/1MapaDriveId123/view',
+      preview_url: null,
+    },
+    {
+      title: 'Slides da Escola Sabatina',
+      type: 'slides',
+      url: 'https://drive.google.com/file/d/1SlidesId/view',
+    },
+    {
+      title: 'Esboço em PDF',
+      type: 'pdf',
+      url: 'https://drive.google.com/file/d/1PdfId/view',
+    },
+    {
+      title: 'Guia de Dinâmicas',
+      type: 'guia',
+      url: 'https://drive.google.com/file/d/1GuiaId/view',
+    },
+  ],
+};
+
+const MOCK_BUNDLE_LEGACY_NO_ZIP: BundleDetail = {
+  ...MOCK_BUNDLE_FULL,
+  id: 'bundle-legacy-01',
+  title: 'Lição Legada 01',
+  video_id: null,
+  zip_url: null,
+  resources: [
+    {
+      title: 'Apostila PDF Legada',
+      type: 'pdf',
+      url: 'https://drive.google.com/file/d/1LegacyPdf/view',
+    },
+  ],
+};
+
+describe('BundleDetailComponent', () => {
+  afterEach(() => {
+    document.body.style.overflow = '';
+    document.head
+      .querySelectorAll('script[type="application/ld+json"]')
+      .forEach((node) => node.remove());
+    vi.restoreAllMocks();
+  });
+
+  function setup(options?: {
+    id?: string;
+    bundle$?: ReturnType<typeof of<BundleDetail>>;
+    responseInit?: { status?: number; headers?: Record<string, string> };
+  }) {
+    const paramMap$ = new BehaviorSubject(
+      convertToParamMap({ id: options?.id ?? MOCK_BUNDLE_FULL.id }),
+    );
+    const bundleServiceMock = {
+      getById: vi.fn().mockReturnValue(options?.bundle$ ?? of(MOCK_BUNDLE_FULL)),
+    };
+    const bibleServiceMock = {
+      getVerse: vi.fn().mockReturnValue(
+        of({
+          book: 'Salmos',
+          chapter: 23,
+          verse: 1,
+          text: 'O Senhor é o meu pastor; nada me faltará.',
+          version: 'BLIVRE',
+        }),
+      ),
+      getChapter: vi.fn().mockReturnValue(
+        of({
+          book: 'João',
+          chapter: 16,
+          version: 'BLIVRE',
+          verses: [
+            { verse: 32, text: 'Eis que chega a hora...' },
+            { verse: 33, text: 'Tenho-vos dito estas coisas, para que em mim tenhais paz.' },
+          ],
+        }),
+      ),
+    };
+
+    const providers: unknown[] = [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+      { provide: BundleService, useValue: bundleServiceMock },
+      { provide: BibleService, useValue: bibleServiceMock },
+    ];
+    if (options?.responseInit) {
+      providers.push({ provide: RESPONSE_INIT, useValue: options.responseInit });
+    }
+
+    TestBed.configureTestingModule({
+      imports: [BundleDetailComponent],
+      providers: providers as never[],
+    });
+
+    const fixture: ComponentFixture<BundleDetailComponent> =
+      TestBed.createComponent(BundleDetailComponent);
+    const seo = TestBed.inject(SeoService);
+    fixture.detectChanges();
+
+    return { fixture, bundleServiceMock, bibleServiceMock, seo };
+  }
+
+  it('renders video facade, primary ZIP button, audio player, gallery with fallback, documents, and SEO JSON-LD', () => {
+    const { fixture, seo } = setup();
+    const el: HTMLElement = fixture.nativeElement;
+
+    // Video facade
+    const video = el.querySelector('lmd-video-facade');
+    expect(video).not.toBeNull();
+
+    // Primary ZIP button
+    const zipLink = el.querySelector(
+      'a[href="https://storage.googleapis.com/lamed-bundles/2026-Q4-L10.zip"]',
+    ) as HTMLAnchorElement;
+    expect(zipLink).not.toBeNull();
+    expect(zipLink.textContent).toContain('Baixar Tudo (.ZIP)');
+
+    // Embedded audio player
+    const audio = el.querySelector('audio') as HTMLAudioElement;
+    expect(audio).not.toBeNull();
+    expect(audio.hasAttribute('controls')).toBe(true);
+    expect(audio.getAttribute('preload')).toBe('none');
+    expect(audio.getAttribute('src')).toBe(
+      'https://storage.googleapis.com/lamed-audio/l10.mp3',
+    );
+
+    // Gallery previews: Storage WebP preferred, GoogleDriveImagePipe fallback when preview_url is null
+    const galleryImgs = Array.from(
+      el.querySelectorAll('[data-gallery-item] img'),
+    ) as HTMLImageElement[];
+    expect(galleryImgs).toHaveLength(2);
+    expect(galleryImgs[0].getAttribute('src')).toBe(
+      'https://storage.googleapis.com/lamed-previews/l10-info.webp',
+    );
+    expect(galleryImgs[1].getAttribute('src')).toBe(
+      'https://lh3.googleusercontent.com/d/1MapaDriveId123',
+    );
+
+    // Structured documents list (slides, pdf, guia)
+    const docListText = el.querySelector('[data-documents-list]')?.textContent ?? '';
+    expect(docListText).toContain('Slides da Escola Sabatina');
+    expect(docListText).toContain('Esboço em PDF');
+    expect(docListText).toContain('Guia de Dinâmicas');
+
+    // SEO JSON-LD: LearningResource + VideoObject
+    const schemas = seo.currentConfig()?.jsonLd as Array<Record<string, unknown>>;
+    expect(Array.isArray(schemas)).toBe(true);
+    expect(schemas.map((s) => s['@type'])).toEqual(['LearningResource', 'VideoObject']);
+  });
+
+  it('shows clear fallback for legacy bundles without zip_url and omits video facade when video_id is null', () => {
+    const { fixture, seo } = setup({
+      id: MOCK_BUNDLE_LEGACY_NO_ZIP.id,
+      bundle$: of(MOCK_BUNDLE_LEGACY_NO_ZIP),
+    });
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.querySelector('lmd-video-facade')).toBeNull();
+    expect(el.querySelector('[data-bundle-zip]')).toBeNull();
+
+    const fallback = el.querySelector('[data-zip-fallback]') as HTMLElement;
+    expect(fallback).not.toBeNull();
+    expect(fallback.textContent).toContain('arquivos individuais');
+    expect(el.textContent).toContain('Apostila PDF Legada');
+
+    // Without video_id, only LearningResource JSON-LD is emitted
+    const schemas = seo.currentConfig()?.jsonLd as Array<Record<string, unknown>>;
+    expect(schemas.map((s) => s['@type'])).toEqual(['LearningResource']);
+  });
+
+  it('opens lightbox modal when clicking a gallery image and supports zoom toggle', () => {
+    const { fixture } = setup();
+    const galleryTrigger = fixture.nativeElement.querySelector(
+      '[data-gallery-item] button',
+    ) as HTMLButtonElement;
+    expect(galleryTrigger).not.toBeNull();
+
+    galleryTrigger.click();
+    fixture.detectChanges();
+
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain('Infográfico Panorama do Capítulo');
+
+    const modalImg = dialog.querySelector('img') as HTMLImageElement;
+    expect(modalImg.getAttribute('src')).toBe(
+      'https://storage.googleapis.com/lamed-previews/l10-info.webp',
+    );
+
+    const zoomBtn = dialog.querySelector('button[data-lightbox-zoom]') as HTMLButtonElement;
+    expect(zoomBtn).not.toBeNull();
+    zoomBtn.click();
+    fixture.detectChanges();
+    expect(zoomBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const closeBtn = dialog.querySelector('button[aria-label="Fechar janela"]') as HTMLButtonElement;
+    closeBtn.click();
+    fixture.detectChanges();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('parses bible references in article_content and opens lmd-bible-drawer on click', () => {
+    const { fixture, bibleServiceMock } = setup();
+    const refBtn = fixture.nativeElement.querySelector(
+      'button[data-bible-ref="Salmos 23:1"]',
+    ) as HTMLButtonElement;
+    expect(refBtn).not.toBeNull();
+
+    refBtn.click();
+    fixture.detectChanges();
+
+    expect(bibleServiceMock.getVerse).toHaveBeenCalledWith('Salmos', 23, 1);
+
+    const drawer = document.body.querySelector('[data-lmd-drawer-panel]') as HTMLElement;
+    expect(drawer).not.toBeNull();
+    expect(drawer.textContent).toContain('Salmos 23:1');
+    expect(drawer.textContent).toContain('O Senhor é o meu pastor; nada me faltará.');
+
+    // Verse range triggers getChapter and handles error + retry
+    bibleServiceMock.getChapter.mockReturnValueOnce(throwError(() => new Error('Bible fail')));
+    const rangeBtn = fixture.nativeElement.querySelector(
+      'button[data-bible-ref="João 16:32-33"]',
+    ) as HTMLButtonElement;
+    expect(rangeBtn).not.toBeNull();
+    rangeBtn.click();
+    fixture.detectChanges();
+
+    const retryBibleBtn = drawer.querySelector('[role="alert"] button') as HTMLButtonElement;
+    expect(retryBibleBtn).not.toBeNull();
+    retryBibleBtn.click();
+    fixture.detectChanges();
+
+    expect(bibleServiceMock.getChapter).toHaveBeenCalledWith('João', 16);
+    expect(drawer.textContent).toContain('Tenho-vos dito estas coisas');
+  });
+
+  it('supports external article_url, empty id error, and reloadCurrent retry', () => {
+    const { fixture, bundleServiceMock } = setup({ id: '' });
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'Identificador do kit não informado',
+    );
+    TestBed.resetTestingModule();
+
+    const extBundle: BundleDetail = {
+      ...MOCK_BUNDLE_LEGACY_NO_ZIP,
+      article_url: 'https://lamed148.com.br/artigo-externo',
+      article_content: 'Veja mais detalhes.',
+    };
+    const setupRes = setup({
+      id: extBundle.id,
+      bundle$: throwError(() => new Error('Boom')),
+    });
+    const alertBtn = setupRes.fixture.nativeElement.querySelector(
+      '[role="alert"] button',
+    ) as HTMLButtonElement;
+    setupRes.bundleServiceMock.getById.mockReturnValueOnce(of(extBundle));
+    alertBtn.click();
+    setupRes.fixture.detectChanges();
+
+    const extLink = setupRes.fixture.nativeElement.querySelector(
+      'a[href="https://lamed148.com.br/artigo-externo"]',
+    ) as HTMLAnchorElement;
+    expect(extLink).not.toBeNull();
+    expect(extLink.getAttribute('target')).toBe('_blank');
+    expect(bundleServiceMock.getById).not.toHaveBeenCalled();
+  });
+
+  it('sets SSR RESPONSE_INIT status 404 on not found and 503 on server errors', () => {
+    const responseInit404: { status?: number; headers?: Record<string, string> } = {};
+    const { fixture } = setup({
+      id: 'inexistente',
+      bundle$: throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
+      responseInit: responseInit404,
+    });
+    expect(responseInit404.status).toBe(404);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+
+    const responseInit503: { status?: number; headers?: Record<string, string> } = {};
+    setup({
+      id: 'erro-api',
+      bundle$: throwError(
+        () => new HttpErrorResponse({ status: 500, statusText: 'Server Error' }),
+      ),
+      responseInit: responseInit503,
+    });
+    expect(responseInit503.status).toBe(503);
+    expect(responseInit503.headers?.['Cache-Control']).toBe('no-store');
+  });
+});
