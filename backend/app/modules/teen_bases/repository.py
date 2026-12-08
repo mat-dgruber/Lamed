@@ -1,9 +1,9 @@
-"""Protocolo e repositório in-memory de teen_bases (somente leitura)."""
+"""Protocolo e repositórios in-memory de teen_bases e hug_requests."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.modules.teen_bases.schemas import AbracosKpis, TeenBasePublic
+from app.modules.teen_bases.schemas import AbracosKpis, HugRequestRecord, TeenBasePublic
 
 
 def _compute_kpis(bases: Sequence[TeenBasePublic]) -> AbracosKpis:
@@ -67,3 +67,32 @@ class InMemoryTeenBasesRepository:
         active = [base for base in self._bases if base.is_active]
         active.sort(key=lambda b: (-b.hugs_count, b.name.casefold(), b.id))
         return active
+
+
+class HugRequestsRepository(Protocol):
+    """Contrato de escrita e listagem para fila de pedidos de abraços (hug_requests)."""
+
+    async def create_hug_request(self, record: HugRequestRecord) -> HugRequestRecord:
+        """Persiste um pedido de abraço sem PII."""
+        ...
+
+    async def list_hug_requests(self) -> list[HugRequestRecord]:
+        """Lista pedidos gravados."""
+        ...
+
+
+class InMemoryHugRequestsRepository:
+    """Implementação in-memory de HugRequestsRepository."""
+
+    def __init__(self, records: Sequence[HugRequestRecord] = ()) -> None:
+        self._records: list[HugRequestRecord] = [
+            HugRequestRecord.model_validate(item) for item in records
+        ]
+
+    async def create_hug_request(self, record: HugRequestRecord) -> HugRequestRecord:
+        saved = HugRequestRecord.model_validate(record)
+        self._records.append(saved)
+        return saved
+
+    async def list_hug_requests(self) -> list[HugRequestRecord]:
+        return list(self._records)

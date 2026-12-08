@@ -1,14 +1,47 @@
-"""Casos de uso de leitura de KPIs e ranking de bases teen."""
+"""Casos de uso de leitura de KPIs/ranking e criação de pedidos de abraços."""
 
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from app.core.cache import SingleFlightCache
+from app.core.ip import extract_client_ip
 from app.modules.teen_bases.normalization import normalize_text
-from app.modules.teen_bases.repository import TeenBasesReadRepository
-from app.modules.teen_bases.schemas import AbracosKpis, TeenBasePublic
+from app.modules.teen_bases.repository import (
+    HugRequestsRepository,
+    TeenBasesReadRepository,
+)
+from app.modules.teen_bases.schemas import (
+    BRAZILIAN_UFS,
+    HUG_REQUEST_TTL_DAYS,
+    AbracosKpis,
+    HugRequestCreate,
+    HugRequestRecord,
+    TeenBasePublic,
+)
+from app.modules.teen_bases.security import InMemoryRateLimiter
 
 TEENS_KPIS_CACHE_KEY = "teen_bases:kpis"
 TEENS_RANKING_CACHE_KEY = "teen_bases:ranking"
+
+
+class HoneypotTriggeredError(Exception):
+    """Disparado quando o campo anti-bot oculto é preenchido."""
+
+
+class HugRequestValidationError(Exception):
+    """Disparado quando os dados institucionais/geográficos do pedido são inválidos."""
+
+
+class HugRequestRateLimitError(Exception):
+    """Disparado quando o IP do cliente excede a cota configurada."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            "Muitas solicitações enviadas em sequência. Aguarde antes de tentar novamente."
+        )
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -76,3 +109,61 @@ class ListTeenBasesRanking:
         )
         filtered = [base for base in bases if _matches_ranking_filters(base, query)]
         return filtered[: query.limit]
+
+
+class CreateHugRequest:
+    """Valida e grava um pedido anônimo de abraço com rate limit e TTL de 90 dias."""
+
+    def __init__(
+        self,
+        repository: HugRequestsRepository,
+        rate_limiter: InMemoryRateLimiter | None = None,
+        trusted_proxy_count: int = 1,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._repository = repository
+        self._rate_limiter = rate_limiter or InMemoryRateLimiter()
+        self._trusted_proxy_count = trusted_proxy_count
+        self._clock = clock or (lambda: datetime.now(UTC))
+
+    async def execute(
+        self,
+        payload: HugRequestCreate,
+        *,
+        xff_header: str | None = None,
+        fallback_host: str = "127.0.0.1",
+    ) -> HugRequestRecord:
+        client_ip = extract_client_ip(
+            xff_header,
+            fallback_host=fallback_host,
+            trusted_proxy_count=self._trusted_proxy_count,
+        )
+        allowed, retry_after = await self._rate_limiter.acquire(client_ip)
+        if not allowed:
+            raise HugRequestRateLimitError(retry_after_seconds=retry_after)
+
+        if payload.honeypot.strip():
+            raise HoneypotTriggeredError("Não foi possível processar a solicitação.")
+
+        country = payload.country_code.strip().upper()
+        state = payload.state_code.strip().upper() if payload.state_code else None
+        if country == "BR" and (not state or state not in BRAZILIAN_UFS):
+            raise HugRequestValidationError(
+                "Informe uma UF brasileira válida (27 estados ou DF)."
+            )
+
+        now = self._clock()
+        record = HugRequestRecord(
+            id=f"hr-{uuid.uuid4().hex[:12]}",
+            status="pending",
+            base_name=payload.base_name,
+            church_or_district=payload.church_or_district,
+            city=payload.city,
+            state_code=state,
+            country_code=country,
+            message=payload.message,
+            created_at=now,
+            resolved_at=None,
+            expire_at=now + timedelta(days=HUG_REQUEST_TTL_DAYS),
+        )
+        return await self._repository.create_hug_request(record)

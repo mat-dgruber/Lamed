@@ -1,6 +1,6 @@
 # Schema de Banco de Dados — Lamed v2 (Cloud Firestore `lamed-148`)
 
-> **Última atualização:** 2026-12-08 (Onda 1 — Modelos Read-Only Core)  
+> **Última atualização:** 2026-12-08 (Onda 3 — Inclusão de `hug_requests` com TTL Policy)  
 > **Store:** Google Cloud Firestore (modo nativo, documentos) — zero acesso direto pelo client SDK (`firestore.rules`: `allow read, write: if false;`).
 
 ---
@@ -70,6 +70,7 @@ erDiagram
 | **`bundles`** | `id`, `title`, `description`, `week_number`, `year`, `quarter`, `lesson_key`, `author`, `video_id`, `thumbnail_url`, `zip_url`, `resource_types[]`, `article_content`, `article_url`, `resources[]`, `related_video_urls[]`, `is_active`, `published_at` | 🟢 **CONFIRMADO** | Conteúdo público educacional (sem PII) |
 | **`videos`** | `id` (YouTube ID), `title`, `is_short`, `is_active`, `published_at`, `created_at`, `quarter_key`, `playlist_title`, `lesson_key` | 🟢 **CONFIRMADO** | Conteúdo público audiovisual (sem PII) |
 | **`teen_bases`** | `id`, `normalized_key`, `name`, `church_or_district`, `city`, `state_code`, `country_code`, `hugs_count`, `first_hug_at`, `last_hug_at`, `is_active` | 🟢 **CONFIRMADO** | Apenas dados institucionais/geográficos da base; **zero PII pessoal** (LGPD Art. 14) |
+| **`hug_requests`** | `id`, `status` (`pending`/`used`/`archived`), `base_name`, `church_or_district`, `city`, `state_code`, `country_code`, `message`, `created_at`, `resolved_at`, `expire_at` | 🟢 **CONFIRMADO** | **Zero-Collection LGPD Art. 14** (sem `requester_name`/telefone/e-mail) + Firestore TTL Policy (`+90d` / `+30d`) |
 | **`meta/*`** | `meta/home_summary`, `meta/stats`, `meta/abracos_kpis` (~2 KB cada) | 🟢 **CONFIRMADO** | Contadores públicos agregados |
 
 ---

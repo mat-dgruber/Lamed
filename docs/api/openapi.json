@@ -507,6 +507,22 @@
             }
           },
           {
+            "name": "country_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country Code"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -546,6 +562,66 @@
                     "$ref": "#/components/schemas/TeenBasePublic"
                   },
                   "title": "Response Get Ranking Teen Bases Ranking Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teen-bases/requests": {
+      "post": {
+        "tags": [
+          "teen-bases"
+        ],
+        "summary": "Create Hug Request",
+        "description": "Registra pedido anônimo de abraço protegido por App Check, Honeypot e Rate Limit.",
+        "operationId": "create_hug_request_teen_bases_requests_post",
+        "parameters": [
+          {
+            "name": "X-Firebase-AppCheck",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Firebase-Appcheck"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HugRequestCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HugRequestRecord"
                 }
               }
             }
@@ -1973,6 +2049,164 @@
         ],
         "title": "HomeVideoSummary",
         "description": "Projeção leve de vídeo/short exibida na Home."
+      },
+      "HugRequestCreate": {
+        "properties": {
+          "base_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Base Name"
+          },
+          "church_or_district": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Church Or District"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "City"
+          },
+          "state_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Code"
+          },
+          "country_code": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Country Code",
+            "default": "BR"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "honeypot": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Honeypot",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_name",
+          "city",
+          "message"
+        ],
+        "title": "HugRequestCreate",
+        "description": "Payload anônimo (LGPD Art. 14 — zero PII) para pedir um abraço."
+      },
+      "HugRequestRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "used",
+              "archived"
+            ],
+            "title": "Status",
+            "default": "pending"
+          },
+          "base_name": {
+            "type": "string",
+            "title": "Base Name"
+          },
+          "church_or_district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Church Or District"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "state_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Code"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code",
+            "default": "BR"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "expire_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expire At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "base_name",
+          "city",
+          "message",
+          "created_at",
+          "expire_at"
+        ],
+        "title": "HugRequestRecord",
+        "description": "Registro persistido na coleção hug_requests com TTL Firestore de 90 dias."
       },
       "StudyTrail": {
         "properties": {
