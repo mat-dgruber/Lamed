@@ -1,0 +1,28 @@
+# Fonte canônica: templates/architecture/gitleaks.yml (guia-seguranca-defensiva-zero-trust.md §5.B) — instalado por ZT-03 (opcional)
+name: gitleaks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scan:
+    name: Gitleaks Secret Scan (MIT CLI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Scan secrets (Gitleaks MIT CLI)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: "v8.30.1"
+        run: |
+          TMP_DIR=$(mktemp -d)
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          gh release download "$GITLEAKS_VERSION" -R gitleaks/gitleaks \
+            -p "gitleaks_*_linux_x64.tar.gz" -p "gitleaks_*_checksums.txt" -D "$TMP_DIR"
+          (cd "$TMP_DIR" && sha256sum -c --ignore-missing gitleaks_*_checksums.txt)
+          tar -xzf "$TMP_DIR"/gitleaks_*_linux_x64.tar.gz -C "$TMP_DIR" gitleaks
+          "$TMP_DIR/gitleaks" detect --source=. --redact --verbose

@@ -1,0 +1,181 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" ] && exec python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" claude-search; exit 0"
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" ] && exec python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_guard.py\" claude-read; exit 0"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Write|Edit|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; for d in \"$ROOT/.claude\" . .claude .. ../.claude; do [ -f \"$d/protect-secrets.sh\" ] && exec bash \"$d/protect-secrets.sh\"; done; exit 0"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/verify-semver.sh\" ] && exec bash \"$ROOT/.claude/verify-semver.sh\"; exit 0"
+          },
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/verify-docs.sh\" ] && exec bash \"$ROOT/.claude/verify-docs.sh\"; exit 0"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/blast-radius/bin/blast-radius.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/blast-radius/bin/blast-radius.js\" ] && exec node \"$ROOT/mods/blast-radius/bin/blast-radius.js\"; exit 0",
+            "statusMessage": "Auditando blast radius de comandos críticos..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/you-should-know/bin/risk-advisor.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/you-should-know/bin/risk-advisor.js\" ] && exec node \"$ROOT/mods/you-should-know/bin/risk-advisor.js\"; exit 0",
+            "statusMessage": "Inspecionando riscos de arquitetura e segredos..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" mark",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/replay-theater/bin/replay-collector.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/replay-theater/bin/replay-collector.js\" ] && exec node \"$ROOT/mods/replay-theater/bin/replay-collector.js\"; exit 0",
+            "statusMessage": "Registrando diffs para o Replay Theater..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" flush --background --prune-cache",
+            "statusMessage": "Disparando atualização assíncrona do Grafo de Conhecimento em background..."
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] && exec node \"$ROOT/mods/next-steps/bin/next-steps.js\"; exit 0",
+            "statusMessage": "Sugerindo próximos passos contextuais..."
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/token_economy_runtime.py\" ] && exec python3 \"$ROOT/.claude/token_economy_runtime.py\" session-start; exit 0"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/token_economy_runtime.py\" ] && exec python3 \"$ROOT/.claude/token_economy_runtime.py\" subagent-start; exit 0"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/token_economy_runtime.py\" ] && exec python3 \"$ROOT/.claude/token_economy_runtime.py\" subagent-stop; exit 0"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/.claude/token_economy_runtime.py\" ] && exec python3 \"$ROOT/.claude/token_economy_runtime.py\" prompt-submit; exit 0"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; for f in \"$ROOT/.claude/subagent_dev_redirect.py\" \"$ROOT/hooks/subagent_dev_redirect.py\" \"$ROOT/.agents/ai-guides/hooks/subagent_dev_redirect.py\"; do [ -f \"$f\" ] && exec python3 \"$f\"; done; exit 0"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/cache-tax/bin/cache-check.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/cache-tax/bin/cache-check.js\" ] && exec node \"$ROOT/mods/cache-tax/bin/cache-check.js\"; exit 0",
+            "statusMessage": "Verificando expiração de cache de contexto..."
+          },
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/reflect/bin/reflect.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/reflect/bin/reflect.js\" ] && exec node \"$ROOT/mods/reflect/bin/reflect.js\"; exit 0",
+            "statusMessage": "Capturando correções e novas convenções..."
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.message // \"OpenClaude requer atenção\"' | terminal-notifier -title 'OpenClaude' -sound default -activate com.microsoft.VSCode"
+          }
+        ]
+      }
+    ]
+  }
+}

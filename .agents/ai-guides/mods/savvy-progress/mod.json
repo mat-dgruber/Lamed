@@ -1,0 +1,46 @@
+{
+  "name": "savvy-progress",
+  "version": "1.2.0",
+  "description": "Telemetria de subagentes com progresso visual e estimativa de custos.",
+  "author": "JohnnyVizz & Antigravity Engineering",
+  "type": "mod",
+  "commands": [
+    {
+      "name": "agents-info",
+      "description": "Exibe o painel de telemetria e progresso dos subagentes ativos",
+      "source": "./commands/agents-info.md"
+    }
+  ],
+  "hooks": {
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" ] && exec node \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" --event SubagentStart; exit 0"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" ] && exec node \"$ROOT/mods/savvy-progress/bin/savvy-tracker.js\" --event SubagentStop; exit 0"
+          }
+        ]
+      }
+    ]
+  },
+  "ui": {
+    "band": {
+      "enabled": true,
+      "handler": "renderProgressBand"
+    },
+    "sidePanel": {
+      "enabled": true,
+      "minWidth": 120
+    }
+  }
+}
