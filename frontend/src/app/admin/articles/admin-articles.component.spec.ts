@@ -1,0 +1,320 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ArticleDetail, ArticleSummary } from '../../core/services/article.service';
+import { AdminApiService, AdminRole } from '../admin-api.service';
+import { AdminArticlesComponent } from './admin-articles.component';
+import {
+  buildWebpFilename,
+  computeTargetDimensions,
+  convertImageToWebp,
+  IMAGE_WEBP_CONVERTER,
+} from './image-webp.utils';
+
+const MOCK_ARTICLES: ArticleSummary[] = [
+  {
+    id: 'art-1',
+    title: 'Salmos 119 e a Letra Lamed',
+    subtitle: 'Estrutura acróstica e devoção',
+    summary: 'Estudo exegético sobre a estrofe Lamed no Salmo 119.',
+    cover_image: 'https://storage.googleapis.com/lamed/covers/salmos-119.webp',
+    tags: ['salmos', 'exegese'],
+    author: 'Matheus Diniz',
+    is_active: true,
+    published_at: '2026-12-01T10:00:00Z',
+    slug: 'salmos-119-lamed',
+    pillar: 'exegese',
+    books: ['Salmos'],
+    series_id: 'serie-salmos',
+    lesson_key: '2026-Q4-L10',
+  },
+];
+
+const MOCK_ARTICLE_DETAIL: ArticleDetail = {
+  ...MOCK_ARTICLES[0],
+  content: '<h2>Introdução</h2><p>Leia Salmos 119:89 e <strong>medite</strong>.</p>',
+  highlights: ['Tua palavra permanece para sempre nos céus.'],
+};
+
+describe('image-webp.utils', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('computes proportional downscale dimensions without upscaling smaller images', () => {
+    expect(computeTargetDimensions(3200, 1800, 1600, 900)).toEqual({ width: 1600, height: 900 });
+    expect(computeTargetDimensions(2400, 2400, 1600, 900)).toEqual({ width: 900, height: 900 });
+    expect(computeTargetDimensions(800, 600, 1600, 900)).toEqual({ width: 800, height: 600 });
+    expect(computeTargetDimensions(0, 0, 1600, 900)).toEqual({ width: 1600, height: 900 });
+    expect(buildWebpFilename('Ação & Fé.JPG')).toBe('acao-fe.webp');
+    expect(buildWebpFilename('...')).toBe('imagem.webp');
+  });
+
+  it('rejects non-image or oversized files before attempting canvas resize', async () => {
+    const textFile = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    await expect(convertImageToWebp(textFile)).rejects.toThrow(/Formato de imagem inválido/);
+
+    const hugeFile = new File(['x'], 'huge.png', { type: 'image/png' });
+    Object.defineProperty(hugeFile, 'size', { value: 20 * 1024 * 1024 });
+    await expect(convertImageToWebp(hugeFile)).rejects.toThrow(/limite de 15 MB/);
+  });
+
+  it('resizes and encodes an image file to image/webp via Canvas', async () => {
+    const toBlobMock = vi.fn((cb: BlobCallback, type?: string) => {
+      expect(type).toBe('image/webp');
+      cb(new Blob(['webp-data'], { type: 'image/webp' }));
+    });
+    const drawImageMock = vi.fn();
+
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn().mockReturnValue({ drawImage: drawImageMock }),
+      toBlob: toBlobMock,
+    } as unknown as HTMLCanvasElement;
+
+    const fakeBitmap = {
+      width: 3200,
+      height: 1800,
+      close: vi.fn(),
+    } as unknown as ImageBitmap;
+
+    const result = await convertImageToWebp(
+      new File(['raw-png'], 'Capa Estudo.png', { type: 'image/png' }),
+      {
+        maxWidth: 1600,
+        maxHeight: 900,
+        quality: 0.85,
+        decodeBitmap: async () => fakeBitmap,
+        createCanvas: () => fakeCanvas,
+      },
+    );
+
+    expect(fakeCanvas.width).toBe(1600);
+    expect(fakeCanvas.height).toBe(900);
+    expect(drawImageMock).toHaveBeenCalledTimes(1);
+    expect(fakeBitmap.close).toHaveBeenCalledTimes(1);
+    expect(result.filename).toBe('capa-estudo.webp');
+    expect(result.blob.type).toBe('image/webp');
+    expect(result.width).toBe(1600);
+    expect(result.height).toBe(900);
+  });
+});
+
+describe('AdminArticlesComponent', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function setup(options?: { role?: AdminRole; queryParams?: Record<string, string> }) {
+    const roleSig = signal<AdminRole>(options?.role ?? 'admin');
+    const adminApiMock = {
+      isAdmin: () => roleSig() === 'admin',
+      listArticles: vi.fn().mockReturnValue(of({ items: MOCK_ARTICLES, total: 1 })),
+      getArticle: vi.fn().mockReturnValue(of(MOCK_ARTICLE_DETAIL)),
+      createArticle: vi.fn().mockImplementation((payload) => of({ id: 'art-new', ...payload })),
+      updateArticle: vi.fn().mockImplementation((id, payload) => of({ id, ...payload })),
+      toggleArticleStatus: vi
+        .fn()
+        .mockImplementation((id, isActive) => of({ ...MOCK_ARTICLES[0], id, is_active: isActive })),
+      deleteArticle: vi.fn().mockReturnValue(of(undefined)),
+      uploadCoverImage: vi.fn().mockReturnValue(
+        of({
+          url: 'https://storage.googleapis.com/lamed/covers/capa-nova.webp',
+          path: 'covers/capa-nova.webp',
+          content_type: 'image/webp',
+          size_bytes: 24576,
+        }),
+      ),
+    };
+
+    const webpConverterMock = vi.fn().mockResolvedValue({
+      blob: new Blob(['webp'], { type: 'image/webp' }),
+      filename: 'capa-nova.webp',
+      width: 1200,
+      height: 675,
+      originalSizeBytes: 500000,
+      webpSizeBytes: 24576,
+    });
+
+    TestBed.configureTestingModule({
+      imports: [AdminArticlesComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({}),
+              queryParams: options?.queryParams ?? {},
+              url: [],
+            },
+          },
+        },
+        { provide: AdminApiService, useValue: adminApiMock },
+        { provide: IMAGE_WEBP_CONVERTER, useValue: webpConverterMock },
+      ],
+    });
+
+    const fixture: ComponentFixture<AdminArticlesComponent> =
+      TestBed.createComponent(AdminArticlesComponent);
+    fixture.detectChanges();
+    return { fixture, adminApiMock, webpConverterMock };
+  }
+
+  it('lists articles with pillar filter and admin-only delete modal', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('Salmos 119 e a Letra Lamed');
+    expect(host.textContent).toContain('2026-Q4-L10');
+
+    fixture.componentInstance.onPillarFilterChange('exegese');
+    expect(adminApiMock.listArticles).toHaveBeenCalledWith(
+      expect.objectContaining({ pillar: 'exegese' }),
+    );
+
+    fixture.componentInstance.openDeleteModal(MOCK_ARTICLES[0]);
+    fixture.componentInstance.deleteConfirmationText.set('EXCLUIR');
+    fixture.componentInstance.confirmDelete();
+    expect(adminApiMock.deleteArticle).toHaveBeenCalledWith('art-1');
+  });
+
+  it('renders sanitized rich text preview, editorial fields (pillar, books, series_id, lesson_key, highlights) and Open Graph preview', () => {
+    const { fixture, adminApiMock } = setup({ queryParams: { action: 'new' } });
+    const comp = fixture.componentInstance;
+
+    comp.patchForm('title', 'Esperança em Daniel 12');
+    comp.patchForm('slug', 'esperanca-em-daniel-12');
+    comp.patchForm('summary', 'Resumo claro para redes sociais e motores de busca.');
+    comp.patchForm('pillar', 'teologia');
+    comp.patchForm('series_id', 'profecias-daniel');
+    comp.patchForm('lesson_key', '2026-Q4-L12');
+    comp.booksText.set('Daniel, Apocalipse');
+    comp.highlightsInput.set('Os sábios resplandecerão como o fulgor do firmamento.');
+    comp.addHighlight();
+    comp.patchForm(
+      'content',
+      '<p>Veja Daniel 12:3</p><script>alert("xss")</script><blockquote>Firmeza</blockquote>',
+    );
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const preview = host.querySelector('lmd-article-rich-text') as HTMLElement;
+    expect(preview).not.toBeNull();
+    expect(preview.textContent).toContain('Daniel 12:3');
+    expect(preview.innerHTML).not.toContain('<script');
+
+    // Open Graph live preview
+    const ogPreview = host.querySelector('[data-testid="og-preview"]') as HTMLElement;
+    expect(ogPreview.textContent).toContain('Esperança em Daniel 12');
+    expect(ogPreview.textContent).toContain('lamed148.com.br/article/esperanca-em-daniel-12');
+
+    comp.onSaveArticle();
+    expect(adminApiMock.createArticle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Esperança em Daniel 12',
+        pillar: 'teologia',
+        books: ['Daniel', 'Apocalipse'],
+        series_id: 'profecias-daniel',
+        lesson_key: '2026-Q4-L12',
+        highlights: ['Os sábios resplandecerão como o fulgor do firmamento.'],
+      }),
+    );
+  });
+
+  it('converts selected cover image to WebP client-side before uploading to Storage', async () => {
+    const { fixture, adminApiMock, webpConverterMock } = setup({ queryParams: { action: 'new' } });
+    const comp = fixture.componentInstance;
+
+    const rawFile = new File(['png-bytes'], 'capa.png', { type: 'image/png' });
+    await comp.processAndUploadCover(rawFile);
+    fixture.detectChanges();
+
+    expect(webpConverterMock).toHaveBeenCalledWith(rawFile);
+    expect(adminApiMock.uploadCoverImage).toHaveBeenCalledWith(
+      expect.any(Blob),
+      'capa-nova.webp',
+      'covers',
+    );
+    expect(comp.form().cover_image).toBe(
+      'https://storage.googleapis.com/lamed/covers/capa-nova.webp',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1200×675 WebP');
+  });
+
+  it('supports editing existing articles, toolbar markup insertion, status toggle and highlight removal', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    const comp = fixture.componentInstance;
+
+    comp.setStatusFilter('draft');
+    comp.onSearchChange('salmos');
+    comp.onToggleStatus(MOCK_ARTICLES[0]);
+    expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledWith('art-1', false);
+
+    comp.openEditForm('art-1');
+    fixture.detectChanges();
+    expect(adminApiMock.getArticle).toHaveBeenCalledWith('art-1');
+    expect(comp.mode()).toBe('form');
+    expect(comp.form().highlights.length).toBe(1);
+
+    comp.wrapSelection('<strong>', '</strong>');
+    expect(comp.form().content).toContain('<strong>');
+
+    comp.removeHighlight(0);
+    expect(comp.form().highlights.length).toBe(0);
+
+    comp.onSaveArticle();
+    expect(adminApiMock.updateArticle).toHaveBeenCalledWith(
+      'art-1',
+      expect.objectContaining({ title: 'Salmos 119 e a Letra Lamed' }),
+    );
+  });
+
+  it('handles file selection input, upload errors and empty validation', async () => {
+    const { fixture, adminApiMock, webpConverterMock } = setup({ queryParams: { action: 'new' } });
+    const comp = fixture.componentInstance;
+
+    comp.onSaveArticle();
+    expect(adminApiMock.createArticle).not.toHaveBeenCalled();
+
+    webpConverterMock.mockRejectedValueOnce(new Error('Canvas falhou'));
+    const inputEl = document.createElement('input');
+    Object.defineProperty(inputEl, 'files', {
+      value: [new File(['img'], 'foto.jpg', { type: 'image/jpeg' })],
+    });
+    await comp.onCoverFileSelected({ target: inputEl } as unknown as Event);
+    expect(comp.uploadingCover()).toBe(false);
+    expect(comp.form().cover_image).toBe('');
+
+    adminApiMock.listArticles.mockReturnValueOnce(throwError(() => new Error('500')));
+    comp.loadArticles();
+    expect(comp.viewState()).toBe('error');
+
+    adminApiMock.listArticles.mockReturnValueOnce(of({ items: [], total: 0 }));
+    comp.loadArticles();
+    expect(comp.viewState()).toBe('empty');
+
+    adminApiMock.toggleArticleStatus.mockReturnValueOnce(throwError(() => new Error('500')));
+    comp.onToggleStatus(MOCK_ARTICLES[0]);
+
+    adminApiMock.deleteArticle.mockReturnValueOnce(throwError(() => new Error('500')));
+    comp.openDeleteModal(MOCK_ARTICLES[0]);
+    comp.deleteConfirmationText.set('EXCLUIR');
+    comp.confirmDelete();
+    expect(comp.deleting()).toBe(false);
+
+    adminApiMock.getArticle.mockReturnValueOnce(throwError(() => new Error('404')));
+    comp.openEditForm('missing');
+    expect(comp.mode()).toBe('list');
+
+    adminApiMock.createArticle.mockReturnValueOnce(throwError(() => new Error('500')));
+    comp.openCreateForm();
+    comp.patchForm('title', 'T');
+    comp.patchForm('summary', 'S');
+    comp.onSaveArticle();
+    expect(comp.saving()).toBe(false);
+  });
+});

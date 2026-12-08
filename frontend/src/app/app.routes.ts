@@ -15,4 +15,8 @@ export const routes: Routes = [
   ...ABRACOS_ROUTES,
   ...GUIA_ROUTES,
   ...INSTITUCIONAL_ROUTES,
+  {
+    path: 'admin',
+    loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+  },
 ];

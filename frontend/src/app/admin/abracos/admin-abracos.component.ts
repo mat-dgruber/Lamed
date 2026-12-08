@@ -1,0 +1,740 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { TeenBaseItem } from '../../core/services/teen-bases.service';
+import {
+  ModalComponent,
+  PillButtonComponent,
+  StateViewComponent,
+  ToastService,
+  ViewState,
+} from '../../shared/ui';
+import {
+  AdminApiService,
+  AdminHugRequestItem,
+  AdminImportTeenBasesResult,
+} from '../admin-api.service';
+
+type RequestStatusTab = 'pending' | 'used' | 'archived';
+
+@Component({
+  selector: 'lmd-admin-abracos',
+  standalone: true,
+  imports: [PillButtonComponent, StateViewComponent, ModalComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section aria-labelledby="admin-abracos-heading" class="space-y-8">
+      <header class="space-y-1">
+        <h1 id="admin-abracos-heading" class="text-2xl font-extrabold text-[var(--text-primary)]">
+          Gestão de Abraços &amp; Bases Teen
+        </h1>
+        <p class="text-sm text-[var(--text-muted)]">
+          Incremento rápido (+1) durante as gravações, fila LGPD-safe de pedidos e ferramentas
+          administrativas de importação e merge.
+        </p>
+      </header>
+
+      <!-- 1. Incremento Rápido (+1) com Autocomplete -->
+      <section
+        aria-labelledby="quick-inc-heading"
+        class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="quick-inc-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+              Incremento Rápido (+1)
+            </h2>
+            <p class="text-xs text-[var(--text-muted)]">
+              Busque por nome da base, igreja/distrito ou cidade e dispare +1 abraço imediatamente.
+            </p>
+          </div>
+          <span class="tabular-nums rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]">
+            {{ bases().length }} base(s) carregada(s)
+          </span>
+        </div>
+
+        <div>
+          <label for="autocomplete-base-input" class="sr-only">
+            Buscar base teen para incrementar abraço
+          </label>
+          <input
+            id="autocomplete-base-input"
+            data-testid="autocomplete-base-input"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="filteredBases().length > 0"
+            aria-controls="autocomplete-base-listbox"
+            [value]="baseSearch()"
+            (input)="onBaseSearchInput($event)"
+            placeholder="Digite nome da base, cidade ou igreja..."
+            class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)]"
+          />
+        </div>
+
+        <lmd-state-view
+          [state]="basesViewState()"
+          skeletonVariant="line"
+          [skeletonCount]="3"
+          emptyTitle="Nenhuma base encontrada"
+          emptyDescription="Tente outro termo de busca ou importe a lista de bases."
+          [errorCode]="basesErrorCode()"
+          (retry)="loadBases()"
+        >
+          <ul id="autocomplete-base-listbox" role="listbox" class="divide-y divide-[var(--border-subtle)]">
+            @for (base of filteredBases().slice(0, 12); track base.id) {
+              <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div class="min-w-0">
+                  <div class="font-bold text-[var(--text-primary)]">{{ base.name }}</div>
+                  <div class="text-xs text-[var(--text-muted)]">
+                    {{ base.church_or_district || 'Igreja não informada' }} · {{ base.city }} /
+                    {{ base.state_code || base.country_code }}
+                  </div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">
+                    {{ base.hugs_count }} abraço(s)
+                  </span>
+                  <button
+                    type="button"
+                    [attr.data-testid]="'quick-inc-' + base.id"
+                    [disabled]="incrementingId() === base.id"
+                    (click)="incrementBase(base)"
+                    class="min-h-[44px] min-w-[56px] rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-sm font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)] disabled:opacity-50"
+                  >
+                    +1
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        </lmd-state-view>
+      </section>
+
+      <!-- 2. Fila de Pedidos do Site (LGPD Art. 14) -->
+      <section
+        aria-labelledby="requests-queue-heading"
+        class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="requests-queue-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+              Fila de Pedidos do Site
+            </h2>
+            <p class="text-xs text-[var(--text-muted)]">
+              Zero PII (LGPD Art. 14): expiração automática reduzida para +30 dias ao marcar como usado ou arquivado.
+            </p>
+          </div>
+
+          <div role="group" aria-label="Status da fila de pedidos" class="flex flex-wrap gap-1.5">
+            @for (tab of statusTabs; track tab.id) {
+              <button
+                type="button"
+                [attr.data-testid]="'req-status-' + tab.id"
+                [attr.aria-pressed]="requestStatus() === tab.id"
+                (click)="onRequestStatusChange(tab.id)"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border px-3.5 text-xs font-bold"
+                [class.bg-[var(--brand-action)]]="requestStatus() === tab.id"
+                [class.text-[var(--text-on-action)]]="requestStatus() === tab.id"
+                [class.border-[var(--brand-action)]]="requestStatus() === tab.id"
+                [class.border-[var(--border-strong)]]="requestStatus() !== tab.id"
+                [class.text-[var(--text-primary)]]="requestStatus() !== tab.id"
+              >
+                {{ tab.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <lmd-state-view
+          [state]="requestsViewState()"
+          skeletonVariant="line"
+          [skeletonCount]="2"
+          emptyTitle="Nenhum pedido nesta fila"
+          emptyDescription="Quando bases enviarem novos pedidos pelo site, eles aparecerão aqui."
+          (retry)="loadHugRequests()"
+        >
+          <div class="grid gap-3">
+            @for (req of hugRequests(); track req.id) {
+              <article
+                [attr.data-testid]="'hug-request-' + req.id"
+                class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]/40 p-4"
+              >
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-extrabold text-[var(--text-primary)]">{{ req.base_name }}</h3>
+                    <p class="text-xs text-[var(--text-muted)]">
+                      {{ req.church_or_district || 'Base Institucional' }} · {{ req.city }} /
+                      {{ req.state_code || req.country_code }}
+                    </p>
+                  </div>
+                  <span class="tabular-nums text-xs text-[var(--text-muted)]">
+                    {{ formatDate(req.created_at) }}
+                  </span>
+                </div>
+
+                <p class="text-sm text-[var(--text-body)]">"{{ req.message }}"</p>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    [attr.data-testid]="'copy-script-' + req.id"
+                    (click)="copyToScript(req)"
+                    class="min-h-[44px] rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-xs font-bold text-[var(--text-on-action)]"
+                  >
+                    Copiar para Roteiro
+                  </button>
+
+                  @if (req.status !== 'used') {
+                    <button
+                      type="button"
+                      [attr.data-testid]="'mark-used-' + req.id"
+                      [disabled]="updatingReqId() === req.id"
+                      (click)="updateRequestStatus(req, 'used')"
+                      class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)]"
+                    >
+                      Marcar como Usado
+                    </button>
+                  }
+
+                  @if (req.status !== 'archived') {
+                    <button
+                      type="button"
+                      [attr.data-testid]="'archive-req-' + req.id"
+                      [disabled]="updatingReqId() === req.id"
+                      (click)="updateRequestStatus(req, 'archived')"
+                      class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-subtle)] px-4 text-xs font-bold text-[var(--text-muted)]"
+                    >
+                      Arquivar
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        </lmd-state-view>
+      </section>
+
+      <!-- 3. Ferramentas exclusivas ADMIN -->
+      @if (isAdmin()) {
+        <div class="grid gap-6 lg:grid-cols-2">
+          <!-- Importador CSV/JSON -->
+          <section
+            data-testid="admin-import-panel"
+            aria-labelledby="import-abracos-heading"
+            class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          >
+            <div>
+              <h2 id="import-abracos-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+                Importador CSV / JSON em Lote
+              </h2>
+              <p class="text-xs text-[var(--text-muted)]">
+                Execução idempotente por <code class="font-mono">normalized_key</code> em chunks de &le; 400 ops/batch.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <label for="import-format-select" class="text-xs font-bold text-[var(--text-muted)]">
+                Formato
+              </label>
+              <select
+                id="import-format-select"
+                [value]="importFormat()"
+                (change)="onImportFormatChange($event)"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
+              >
+                <option value="csv">CSV</option>
+                <option value="json">JSON</option>
+              </select>
+
+              <input
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                aria-label="Selecionar arquivo CSV ou JSON para importação"
+                (change)="onFileSelected($event)"
+                class="text-xs text-[var(--text-muted)]"
+              />
+            </div>
+
+            <div>
+              <label for="import-content-input" class="sr-only">Conteúdo CSV ou JSON</label>
+              <textarea
+                id="import-content-input"
+                data-testid="import-content-input"
+                rows="5"
+                [value]="importContent()"
+                (input)="onImportContentInput($event)"
+                placeholder="name,church_or_district,city,state_code,country_code,hugs_count"
+                class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--text-primary)]"
+              ></textarea>
+            </div>
+
+            @if (importPreview(); as preview) {
+              <div class="space-y-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-3 text-xs">
+                <p class="tabular-nums font-bold text-[var(--text-primary)]">
+                  Preview: {{ preview.created }} criação(ões) · {{ preview.updated }} atualização(ões)
+                </p>
+                @if (preview.conflicts && preview.conflicts.length > 0) {
+                  <ul class="list-disc space-y-1 pl-4 text-[var(--status-warning)]">
+                    @for (conflict of preview.conflicts; track conflict) {
+                      <li>{{ conflict }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+
+            <div class="flex flex-wrap gap-3">
+              <lmd-pill-button
+                data-testid="preview-import-btn"
+                variant="ghost"
+                size="sm"
+                [disabled]="!importContent().trim()"
+                [loading]="importingPreview()"
+                (clicked)="runImport(true)"
+              >
+                Simular Preview
+              </lmd-pill-button>
+
+              <lmd-pill-button
+                data-testid="commit-import-btn"
+                variant="amber"
+                size="sm"
+                [disabled]="!importContent().trim()"
+                [loading]="importingCommit()"
+                (clicked)="runImport(false)"
+              >
+                Executar Importação
+              </lmd-pill-button>
+            </div>
+          </section>
+
+          <!-- Merge Anti-Duplicata -->
+          <section
+            data-testid="admin-merge-panel"
+            aria-labelledby="merge-abracos-heading"
+            class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+          >
+            <div>
+              <h2 id="merge-abracos-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+                Merge Anti-Duplicata (<code class="font-mono">source → target</code>)
+              </h2>
+              <p class="text-xs text-[var(--text-muted)]">
+                Soma os abraços em <code class="font-mono">target</code>, preserva o
+                <code class="font-mono">first_hug_at</code> mais antigo e desativa a base origem.
+              </p>
+            </div>
+
+            <div class="grid gap-3">
+              <div class="flex flex-col gap-1">
+                <label for="merge-source-select" class="text-xs font-bold text-[var(--text-muted)]">
+                  Base Origem (será desativada)
+                </label>
+                <select
+                  id="merge-source-select"
+                  data-testid="merge-source-select"
+                  [value]="mergeSourceId()"
+                  (change)="onMergeSourceChange($event)"
+                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                >
+                  <option value="">Selecione a base duplicada...</option>
+                  @for (base of bases(); track base.id) {
+                    <option [value]="base.id">
+                      {{ base.name }} ({{ base.city }}/{{ base.state_code || base.country_code }}) — {{ base.hugs_count }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label for="merge-target-select" class="text-xs font-bold text-[var(--text-muted)]">
+                  Base Destino (soberana)
+                </label>
+                <select
+                  id="merge-target-select"
+                  data-testid="merge-target-select"
+                  [value]="mergeTargetId()"
+                  (change)="onMergeTargetChange($event)"
+                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                >
+                  <option value="">Selecione a base destino...</option>
+                  @for (base of bases(); track base.id) {
+                    <option [value]="base.id">
+                      {{ base.name }} ({{ base.city }}/{{ base.state_code || base.country_code }}) — {{ base.hugs_count }}
+                    </option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            @if (mergeSameBaseError()) {
+              <p role="alert" class="text-xs font-bold text-[var(--status-danger)]">
+                A base origem e a base destino devem ser diferentes.
+              </p>
+            }
+
+            <lmd-pill-button
+              data-testid="open-merge-modal-btn"
+              variant="wine"
+              size="sm"
+              [disabled]="!canOpenMergeModal()"
+              (clicked)="openMergeModal()"
+            >
+              Revisar e Mesclar Bases
+            </lmd-pill-button>
+          </section>
+        </div>
+      }
+
+      <!-- Modal com fricção protetiva explícita para Merge -->
+      <lmd-modal
+        [open]="mergeModalOpen()"
+        (openChange)="mergeModalOpen.set($event)"
+        title="Confirmação Irreversível de Merge"
+        description="Revise o impacto antes de unir os registros no Firestore."
+        size="md"
+      >
+        <div class="space-y-4">
+          @if (selectedSourceBase(); as src) {
+            @if (selectedTargetBase(); as tgt) {
+              <div class="rounded-xl border border-[var(--status-warning)] bg-[var(--bg-surface-warm)] p-3 text-sm">
+                <p class="font-bold text-[var(--text-primary)]">
+                  {{ src.name }} ({{ src.hugs_count }}) → {{ tgt.name }} ({{ tgt.hugs_count }})
+                </p>
+                <p class="tabular-nums mt-1 text-xs text-[var(--text-body)]">
+                  Total resultante: <strong>{{ src.hugs_count + tgt.hugs_count }} abraços</strong>.
+                  A base origem receberá <code class="font-mono">is_active = false</code>.
+                </p>
+              </div>
+            }
+          }
+
+          <label class="flex items-start gap-2.5 text-sm text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              data-testid="merge-ack-checkbox"
+              [checked]="mergeAck()"
+              (change)="mergeAck.set($any($event.target).checked)"
+              class="mt-1 h-4 w-4"
+            />
+            <span>Entendo que a base origem será desativada permanentemente do ranking público.</span>
+          </label>
+
+          <div class="space-y-1">
+            <label for="merge-phrase-input" class="text-xs font-bold text-[var(--text-muted)]">
+              Digite <strong>MESCLAR</strong> para habilitar a confirmação:
+            </label>
+            <input
+              id="merge-phrase-input"
+              data-testid="merge-phrase-input"
+              type="text"
+              [value]="mergePhrase()"
+              (input)="mergePhrase.set($any($event.target).value)"
+              placeholder="MESCLAR"
+              class="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-bold text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div class="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              (click)="mergeModalOpen.set(false)"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-5 text-sm font-bold text-[var(--text-primary)]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              data-testid="confirm-merge-btn"
+              [disabled]="!canConfirmMerge() || merging()"
+              (click)="confirmMerge()"
+              class="min-h-[44px] rounded-[var(--pill-radius)] bg-[var(--brand-accent)] px-5 text-sm font-bold text-[var(--text-on-wine)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Confirmar Merge
+            </button>
+          </div>
+        </div>
+      </lmd-modal>
+    </section>
+  `,
+})
+export class AdminAbracosComponent implements OnInit {
+  private readonly adminApi = inject(AdminApiService);
+  private readonly toast = inject(ToastService);
+
+  readonly isAdmin = this.adminApi.isAdmin;
+
+  readonly statusTabs: readonly { id: RequestStatusTab; label: string }[] = [
+    { id: 'pending', label: 'Pendentes' },
+    { id: 'used', label: 'Usados (+30d TTL)' },
+    { id: 'archived', label: 'Arquivados' },
+  ];
+
+  readonly bases = signal<readonly TeenBaseItem[]>([]);
+  readonly basesLoading = signal<boolean>(true);
+  readonly basesErrorCode = signal<number | string | null>(null);
+  readonly baseSearch = signal<string>('');
+  readonly incrementingId = signal<string | null>(null);
+
+  readonly hugRequests = signal<readonly AdminHugRequestItem[]>([]);
+  readonly requestsLoading = signal<boolean>(true);
+  readonly requestStatus = signal<RequestStatusTab>('pending');
+  readonly updatingReqId = signal<string | null>(null);
+
+  readonly importFormat = signal<'csv' | 'json'>('csv');
+  readonly importContent = signal<string>('');
+  readonly importPreview = signal<AdminImportTeenBasesResult | null>(null);
+  readonly importingPreview = signal<boolean>(false);
+  readonly importingCommit = signal<boolean>(false);
+
+  readonly mergeSourceId = signal<string>('');
+  readonly mergeTargetId = signal<string>('');
+  readonly mergeModalOpen = signal<boolean>(false);
+  readonly mergeAck = signal<boolean>(false);
+  readonly mergePhrase = signal<string>('');
+  readonly merging = signal<boolean>(false);
+
+  readonly filteredBases = computed<readonly TeenBaseItem[]>(() => {
+    const q = this.baseSearch().trim().toLowerCase();
+    const list = this.bases();
+    if (!q) return list;
+    return list.filter((b) =>
+      [b.name, b.city, b.church_or_district ?? '', b.state_code ?? '', b.country_code]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
+
+  readonly basesViewState = computed<ViewState>(() => {
+    if (this.basesLoading()) return 'loading';
+    if (this.basesErrorCode() !== null) return 'error';
+    if (this.filteredBases().length === 0) return 'empty';
+    return 'success';
+  });
+
+  readonly requestsViewState = computed<ViewState>(() => {
+    if (this.requestsLoading()) return 'loading';
+    if (this.hugRequests().length === 0) return 'empty';
+    return 'success';
+  });
+
+  readonly mergeSameBaseError = computed(
+    () => Boolean(this.mergeSourceId() && this.mergeSourceId() === this.mergeTargetId()),
+  );
+
+  readonly canOpenMergeModal = computed(
+    () => Boolean(this.mergeSourceId() && this.mergeTargetId() && !this.mergeSameBaseError()),
+  );
+
+  readonly selectedSourceBase = computed(
+    () => this.bases().find((b) => b.id === this.mergeSourceId()) ?? null,
+  );
+
+  readonly selectedTargetBase = computed(
+    () => this.bases().find((b) => b.id === this.mergeTargetId()) ?? null,
+  );
+
+  readonly canConfirmMerge = computed(
+    () => this.mergeAck() && this.mergePhrase().trim().toUpperCase() === 'MESCLAR',
+  );
+
+  ngOnInit(): void {
+    this.loadBases();
+    this.loadHugRequests();
+  }
+
+  loadBases(): void {
+    this.basesLoading.set(true);
+    this.basesErrorCode.set(null);
+    this.adminApi.listTeenBases({ limit: 500 }).subscribe({
+      next: (res) => {
+        this.bases.set(res.items ?? []);
+        this.basesLoading.set(false);
+      },
+      error: (err: unknown) => {
+        this.basesLoading.set(false);
+        const httpErr = err instanceof HttpErrorResponse ? err : null;
+        this.basesErrorCode.set(httpErr?.status || 500);
+      },
+    });
+  }
+
+  loadHugRequests(): void {
+    this.requestsLoading.set(true);
+    this.adminApi.listHugRequests(this.requestStatus()).subscribe({
+      next: (res) => {
+        this.hugRequests.set(res.items ?? []);
+        this.requestsLoading.set(false);
+      },
+      error: () => {
+        this.requestsLoading.set(false);
+        this.toast.danger('Erro ao carregar fila de pedidos de abraço.');
+      },
+    });
+  }
+
+  onBaseSearchInput(event: Event): void {
+    this.baseSearch.set((event.target as HTMLInputElement).value);
+  }
+
+  incrementBase(base: TeenBaseItem): void {
+    this.incrementingId.set(base.id);
+    this.adminApi.incrementBaseHug(base.id, 1).subscribe({
+      next: (updated) => {
+        this.incrementingId.set(null);
+        this.bases.update((list) =>
+          list.map((item) => (item.id === base.id ? { ...item, ...updated } : item)),
+        );
+        this.toast.success(`+1 abraço registrado para ${base.name}!`);
+      },
+      error: () => {
+        this.incrementingId.set(null);
+        this.toast.danger('Não foi possível registrar o incremento.');
+      },
+    });
+  }
+
+  onRequestStatusChange(status: RequestStatusTab): void {
+    this.requestStatus.set(status);
+    this.loadHugRequests();
+  }
+
+  async copyToScript(req: AdminHugRequestItem): Promise<void> {
+    const location = `${req.city}/${req.state_code || req.country_code}`;
+    const church = req.church_or_district ? ` (${req.church_or_district})` : '';
+    const scriptText = `Abraço para ${req.base_name}${church} — ${location}: "${req.message}"`;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(scriptText);
+      }
+      this.toast.success('Texto copiado para o roteiro da gravação!');
+    } catch {
+      this.toast.info(scriptText, { title: 'Copie manualmente para o roteiro' });
+    }
+  }
+
+  updateRequestStatus(req: AdminHugRequestItem, status: 'used' | 'archived'): void {
+    this.updatingReqId.set(req.id);
+    this.adminApi.updateHugRequestStatus(req.id, status).subscribe({
+      next: () => {
+        this.updatingReqId.set(null);
+        this.hugRequests.update((list) => list.filter((item) => item.id !== req.id));
+        this.toast.success(
+          status === 'used' ? 'Pedido marcado como usado (+30d TTL).' : 'Pedido arquivado.',
+        );
+      },
+      error: () => {
+        this.updatingReqId.set(null);
+        this.toast.danger('Falha ao atualizar status do pedido.');
+      },
+    });
+  }
+
+  onImportFormatChange(event: Event): void {
+    this.importFormat.set((event.target as HTMLSelectElement).value as 'csv' | 'json');
+    this.importPreview.set(null);
+  }
+
+  onImportContentInput(event: Event): void {
+    this.importContent.set((event.target as HTMLTextAreaElement).value);
+    this.importPreview.set(null);
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.name.endsWith('.json')) {
+      this.importFormat.set('json');
+    } else if (file.name.endsWith('.csv')) {
+      this.importFormat.set('csv');
+    }
+    void file.text().then((content) => {
+      this.importContent.set(content);
+      this.importPreview.set(null);
+    });
+  }
+
+  runImport(dryRun: boolean): void {
+    const content = this.importContent().trim();
+    if (!content) return;
+    if (dryRun) {
+      this.importingPreview.set(true);
+    } else {
+      this.importingCommit.set(true);
+    }
+
+    this.adminApi
+      .importTeenBasesBatch({
+        format: this.importFormat(),
+        content,
+        dry_run: dryRun,
+      })
+      .subscribe({
+        next: (result) => {
+          this.importingPreview.set(false);
+          this.importingCommit.set(false);
+          this.importPreview.set(result);
+          if (!dryRun) {
+            this.toast.success(
+              `Importação concluída: ${result.created} criada(s), ${result.updated} atualizada(s).`,
+            );
+            this.loadBases();
+          }
+        },
+        error: () => {
+          this.importingPreview.set(false);
+          this.importingCommit.set(false);
+          this.toast.danger('Erro ao processar importação em lote.');
+        },
+      });
+  }
+
+  onMergeSourceChange(event: Event): void {
+    this.mergeSourceId.set((event.target as HTMLSelectElement).value);
+  }
+
+  onMergeTargetChange(event: Event): void {
+    this.mergeTargetId.set((event.target as HTMLSelectElement).value);
+  }
+
+  openMergeModal(): void {
+    this.mergeAck.set(false);
+    this.mergePhrase.set('');
+    this.mergeModalOpen.set(true);
+  }
+
+  confirmMerge(): void {
+    if (!this.canConfirmMerge() || !this.canOpenMergeModal()) return;
+    this.merging.set(true);
+    this.adminApi.mergeTeenBases(this.mergeSourceId(), this.mergeTargetId()).subscribe({
+      next: () => {
+        this.merging.set(false);
+        this.mergeModalOpen.set(false);
+        this.mergeSourceId.set('');
+        this.mergeTargetId.set('');
+        this.toast.success('Merge concluído e KPIs recalculados.');
+        this.loadBases();
+      },
+      error: () => {
+        this.merging.set(false);
+        this.toast.danger('Erro ao executar merge das bases.');
+      },
+    });
+  }
+
+  formatDate(iso?: string | null): string {
+    if (!iso) return '—';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    return parsed.toLocaleDateString('pt-BR');
+  }
+}

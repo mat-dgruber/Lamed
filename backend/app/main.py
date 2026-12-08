@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.core.config import Settings
+from app.modules.admin.router import router as admin_router
 from app.modules.articles.router import router as articles_router
 from app.modules.bible.router import router as bible_router
 from app.modules.bible.router import router_trails as study_trails_router
@@ -76,6 +77,7 @@ def create_app(
     application.include_router(videos_router)
     application.include_router(bible_router)
     application.include_router(study_trails_router)
+    application.include_router(admin_router)
     return application
 
 
