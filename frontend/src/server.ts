@@ -334,12 +334,17 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     });
   });
 
-  // Static files from /browser
+  // Static files from /browser (1y for hashed chunks, 1h for unhashed /assets/*)
   app.use(
     express.static(browserDistFolder, {
       maxAge: '1y',
       index: false,
       redirect: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+      },
     }),
   );
 
