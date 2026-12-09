@@ -6,7 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.core.cache import SingleFlightCache
-from app.modules.seo.repository import InMemorySeoDataRepository, SeoDataRepository
+from app.core.firestore_client import should_use_firestore
+from app.modules.seo.repository import (
+    FirestoreSeoDataRepository,
+    InMemorySeoDataRepository,
+    SeoDataRepository,
+)
 
 SITE_URL = "https://lamed148.com.br"
 _CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
@@ -60,10 +65,13 @@ _LLMS_FULL_TXT = """# Lamed - Base de Conhecimento Teológico (llms-full.txt)
 """
 
 _default_repo = InMemorySeoDataRepository()
+_default_firestore_repo = FirestoreSeoDataRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=300, jitter_ratio=0.1)
 
 
 def get_seo_repo() -> SeoDataRepository:
+    if should_use_firestore():
+        return _default_firestore_repo
     return _default_repo
 
 

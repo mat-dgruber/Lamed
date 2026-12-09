@@ -1,6 +1,19 @@
 """Inicialização lazy de Firebase Admin SDK e Firestore Client (nunca no import time)."""
 
+import os
+import sys
 from typing import Any
+
+from app.core.config import Settings
+
+
+def should_use_firestore() -> bool:
+    """Retorna True em runtime real; False sob pytest ou LAMED_USE_INMEMORY=1."""
+    if os.getenv("LAMED_USE_INMEMORY") == "1":
+        return False
+    if "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules:
+        return False
+    return True
 
 
 def get_firebase_app() -> Any:
@@ -8,7 +21,8 @@ def get_firebase_app() -> Any:
     import firebase_admin
 
     if not firebase_admin._apps:
-        return firebase_admin.initialize_app()
+        project_id = Settings().firebase_project_id
+        return firebase_admin.initialize_app(options={"projectId": project_id})
     return firebase_admin.get_app()
 
 

@@ -14,3 +14,4 @@ class Settings(BaseSettings):
     env: Literal["development", "staging", "production"] = "development"
     trusted_proxy_count: int = Field(default=1, ge=0)
     allowed_origin: str = "https://lamed148.com.br"
+    firebase_project_id: str = "lamed-148"

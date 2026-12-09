@@ -1,10 +1,17 @@
-"""Testes TDD da Onda R1.2/R1.3: contratos envelope, /admin/session, RFC 9457 global e dev seed."""
+"""Testes da Onda R1/Firestore: contratos, /admin/session, RFC 9457 e Firestore repos."""
 
 from fastapi.testclient import TestClient
 
 from app.core.auth import SessionUser, require_editor
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.articles.repository import FirestoreArticleRepository
+from app.modules.bible.repositories import FirestoreStudyTrailsRepository
+from app.modules.bundles.repository import FirestoreBundleRepository
+from app.modules.home.repository import FirestoreHomeRepository
+from app.modules.seo.repository import FirestoreSeoDataRepository
+from app.modules.teen_bases.repository import FirestoreTeenBasesRepository
+from app.modules.videos.repositories import FirestoreVideoRepository
 
 
 def test_public_routes_return_rfc9457_on_404_and_422() -> None:
@@ -42,30 +49,108 @@ def test_admin_session_get_requires_auth_and_returns_user_info() -> None:
     assert body["role"] == "admin"
 
 
-def test_dev_seed_populates_public_endpoints_in_development() -> None:
-    app = create_app(Settings(env="development"))
-    client = TestClient(app)
+async def test_firestore_repositories_read_from_client() -> None:
+    class FakeSnap:
+        def __init__(self, doc_id: str, data: dict[str, object] | None) -> None:
+            self.id = doc_id
+            self._data = data
+            self.exists = data is not None
 
-    home = client.get("/home/summary")
-    assert home.status_code == 200
-    assert home.json()["latest_bundle"] is not None
+        def to_dict(self) -> dict[str, object] | None:
+            return dict(self._data) if self._data is not None else None
 
-    articles = client.get("/articles/?limit=12")
-    assert articles.status_code == 200
-    assert isinstance(articles.json(), dict)
-    assert len(articles.json()["items"]) >= 1
-    assert articles.json()["total"] >= 1
+    class FakeCollection:
+        def __init__(self, name: str) -> None:
+            self._name = name
 
-    bundles = client.get("/bundles/?limit=12")
-    assert bundles.status_code == 200
-    assert isinstance(bundles.json(), dict)
-    assert len(bundles.json()["items"]) >= 1
+        def where(self, *_args: object, **_kwargs: object) -> "FakeCollection":
+            return self
 
-    ranking = client.get("/teen-bases/ranking?limit=100")
-    assert ranking.status_code == 200
-    assert isinstance(ranking.json(), dict)
-    assert len(ranking.json()["items"]) >= 1
+        def limit(self, _n: int) -> "FakeCollection":
+            return self
 
-    books = client.get("/bible/books?version=blivre")
-    assert books.status_code == 200
-    assert len(books.json()) >= 1
+        def stream(self) -> list[FakeSnap]:
+            if self._name == "articles":
+                return [
+                    FakeSnap(
+                        "a1",
+                        {
+                            "title": "Artigo Real",
+                            "pillar": "exegese",
+                            "is_active": True,
+                            "published_at": "2026-12-01T10:00:00Z",
+                            "content": "<p>Texto</p>",
+                        },
+                    )
+                ]
+            if self._name == "bundles":
+                return [
+                    FakeSnap(
+                        "b1",
+                        {"title": "Bundle Real", "year": 2026, "quarter": 4, "is_active": True},
+                    )
+                ]
+            if self._name == "teen_bases":
+                return [
+                    FakeSnap(
+                        "tb1",
+                        {
+                            "normalized_key": "base-sp",
+                            "name": "Base SP",
+                            "city": "Tatuí",
+                            "state_code": "SP",
+                            "country_code": "BR",
+                            "hugs_count": 10,
+                            "is_active": True,
+                        },
+                    )
+                ]
+            if self._name == "videos":
+                return [
+                    FakeSnap(
+                        "vid1",
+                        {
+                            "title": "Vídeo Real",
+                            "published_at": "2026-12-01T10:00:00Z",
+                            "is_active": True,
+                        },
+                    )
+                ]
+            return []
+
+        def document(self, doc_id: str) -> object:
+            name = self._name
+
+            class Ref:
+                def get(self_ref) -> FakeSnap:
+                    if name == "meta" and doc_id == "home_summary":
+                        return FakeSnap(doc_id, {"latest_articles": []})
+                    if name == "meta" and doc_id == "stats":
+                        return FakeSnap(doc_id, {"total_articles": 1})
+                    if name == "meta" and doc_id == "abracos_kpis":
+                        return FakeSnap(doc_id, {"total_hugs": 10, "total_bases": 1})
+                    if name == "articles" and doc_id == "a1":
+                        return FakeSnap(
+                            "a1",
+                            {"title": "Artigo Real", "is_active": True, "content": "<p>Texto</p>"},
+                        )
+                    return FakeSnap(doc_id, None)
+
+            return Ref()
+
+    class FakeClient:
+        def collection(self, name: str) -> FakeCollection:
+            return FakeCollection(name)
+
+    client = FakeClient()
+    assert len(await FirestoreArticleRepository(client=client).list_published_index()) == 1
+    assert (await FirestoreArticleRepository(client=client).get_by_id_or_slug("a1")) is not None
+    assert len(await FirestoreBundleRepository(client=client).list_active_summaries()) == 1
+    assert (await FirestoreBundleRepository(client=client).get_latest()) is not None
+    assert (await FirestoreHomeRepository(client=client).get_stats()).total_articles == 1
+    assert (await FirestoreTeenBasesRepository(client=client).get_kpis()).total_hugs == 10
+    assert len(await FirestoreTeenBasesRepository(client=client).list_active_bases()) == 1
+    assert len(await FirestoreVideoRepository(client=client).list_all()) == 1
+    assert len(await FirestoreStudyTrailsRepository(client=client).list_study_articles()) == 1
+    assert len(await FirestoreSeoDataRepository(client=client).list_active_articles()) == 1
+    assert len(await FirestoreSeoDataRepository(client=client).list_active_bundles()) == 1

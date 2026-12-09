@@ -4,7 +4,12 @@ from fastapi import APIRouter, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
-from app.modules.videos.repositories import InMemoryVideoRepository, VideoRepository
+from app.core.firestore_client import should_use_firestore
+from app.modules.videos.repositories import (
+    FirestoreVideoRepository,
+    InMemoryVideoRepository,
+    VideoRepository,
+)
 from app.modules.videos.schemas import VideoItem, VideoListResponse
 from app.modules.videos.use_cases import GetVideoById, ListVideos, VideoNotFoundError
 
@@ -36,7 +41,9 @@ def create_videos_router(
     cache: SingleFlightCache | None = None,
 ) -> APIRouter:
     """Cria o router ``/videos`` com repositório e cache injetáveis."""
-    repo = repository or InMemoryVideoRepository()
+    repo: VideoRepository = repository or (
+        FirestoreVideoRepository() if should_use_firestore() else InMemoryVideoRepository()
+    )
     resolved_cache = cache or SingleFlightCache(default_ttl_seconds=60.0)
     list_videos_uc = ListVideos(repository=repo, cache=resolved_cache)
     get_video_uc = GetVideoById(repository=repo, cache=resolved_cache)

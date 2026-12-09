@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
-from app.modules.bundles.repository import BundleRepository, InMemoryBundleRepository
+from app.core.firestore_client import should_use_firestore
+from app.modules.bundles.repository import (
+    BundleRepository,
+    FirestoreBundleRepository,
+    InMemoryBundleRepository,
+)
 from app.modules.bundles.schemas import BundleDetail, BundleListResponse
 from app.modules.bundles.use_cases import (
     BundleQuery,
@@ -18,11 +23,14 @@ from app.modules.bundles.use_cases import (
 CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
 
 _default_repository = InMemoryBundleRepository()
+_default_firestore_repository = FirestoreBundleRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 
 
 def get_bundle_repository() -> BundleRepository:
     """Provedor DI padrão do repositório de bundles."""
+    if should_use_firestore():
+        return _default_firestore_repository
     return _default_repository
 
 

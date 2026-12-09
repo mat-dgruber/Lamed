@@ -1,10 +1,16 @@
 """Repositórios do módulo de Vídeos (Protocol + implementação in-memory)."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
+
+from pydantic import ValidationError
 
 from app.modules.videos.schemas import VideoItem
+
+logger = logging.getLogger(__name__)
 
 
 class VideoRepository(Protocol):
@@ -88,3 +94,43 @@ class InMemoryVideoRepository:
     async def get_by_id(self, video_id: str) -> VideoItem | None:
         """Busca vídeo por ID em memória."""
         return self._items.get(video_id)
+
+
+class FirestoreVideoRepository:
+    """Implementação Cloud Firestore (lamed-148) de VideoRepository."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _list_all_sync(self) -> list[VideoItem]:
+        docs = self._db().collection("videos").stream()
+        items: list[VideoItem] = []
+        for doc in docs:
+            data = doc.to_dict() or {}
+            data.setdefault("id", doc.id)
+            try:
+                items.append(VideoItem.model_validate(data))
+            except ValidationError:
+                logger.warning("Skipping invalid video doc id=%s", doc.id)
+        return items
+
+    async def list_all(self) -> list[VideoItem]:
+        return await asyncio.to_thread(self._list_all_sync)
+
+    def _get_sync(self, video_id: str) -> VideoItem | None:
+        snap = self._db().collection("videos").document(video_id).get()
+        if not snap.exists:
+            return None
+        data = snap.to_dict() or {}
+        data.setdefault("id", snap.id)
+        return VideoItem.model_validate(data)
+
+    async def get_by_id(self, video_id: str) -> VideoItem | None:
+        return await asyncio.to_thread(self._get_sync, video_id)

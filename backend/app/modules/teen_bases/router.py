@@ -7,7 +7,10 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from app.core.cache import SingleFlightCache
 from app.core.config import Settings
 from app.core.errors import problem_response
+from app.core.firestore_client import should_use_firestore
 from app.modules.teen_bases.repository import (
+    FirestoreHugRequestsRepository,
+    FirestoreTeenBasesRepository,
     HugRequestsRepository,
     InMemoryHugRequestsRepository,
     InMemoryTeenBasesRepository,
@@ -39,7 +42,9 @@ from app.modules.teen_bases.use_cases import (
 CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
 
 _default_repository = InMemoryTeenBasesRepository()
+_default_firestore_repository = FirestoreTeenBasesRepository()
 _default_hug_requests_repository = InMemoryHugRequestsRepository()
+_default_firestore_hug_requests_repository = FirestoreHugRequestsRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 _default_app_check_verifier = InMemoryAppCheckVerifier(require_token=True)
 _default_firebase_app_check_verifier = FirebaseAppCheckVerifier()
@@ -49,11 +54,15 @@ _default_settings = Settings()
 
 def get_teen_bases_repository() -> TeenBasesReadRepository:
     """Provedor DI padrão do repositório de bases teen."""
+    if should_use_firestore():
+        return _default_firestore_repository
     return _default_repository
 
 
 def get_hug_requests_repository() -> HugRequestsRepository:
     """Provedor DI padrão do repositório de pedidos de abraço."""
+    if should_use_firestore():
+        return _default_firestore_hug_requests_repository
     return _default_hug_requests_repository
 
 

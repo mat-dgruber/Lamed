@@ -4,9 +4,11 @@ from fastapi import APIRouter, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
+from app.core.firestore_client import should_use_firestore
 from app.modules.bible.domain import BibleNotFoundError, BibleValidationError
 from app.modules.bible.repositories import (
     BibleRepository,
+    FirestoreStudyTrailsRepository,
     InMemoryStudyTrailsRepository,
     StaticBibleRepository,
     StudyTrailsRepository,
@@ -139,7 +141,11 @@ def create_study_trails_router(
     cache: SingleFlightCache | None = None,
 ) -> APIRouter:
     """Cria o router ``/study-trails`` com repositório injetável."""
-    repo = repository or InMemoryStudyTrailsRepository()
+    repo: StudyTrailsRepository = repository or (
+        FirestoreStudyTrailsRepository()
+        if should_use_firestore()
+        else InMemoryStudyTrailsRepository()
+    )
     resolved_cache = cache or SingleFlightCache(default_ttl_seconds=60.0)
     list_trails_uc = ListStudyTrails(repository=repo, cache=resolved_cache)
 

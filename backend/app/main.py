@@ -9,7 +9,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.auth import ProblemHTTPException
 from app.core.config import Settings
-from app.core.dev_seed import seed_dev_repositories
 from app.core.errors import problem_response
 from app.modules.admin.router import router as admin_router
 from app.modules.articles.router import router as articles_router
@@ -136,9 +135,6 @@ def create_app(
             type_uri="https://lamed148.com.br/problems/internal-error",
             instance=request.url.path,
         )
-
-    if resolved_settings.env == "development":
-        seed_dev_repositories()
 
     application.include_router(create_health_router(readiness_check=readiness_check))
     application.include_router(articles_router)

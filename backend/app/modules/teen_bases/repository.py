@@ -1,9 +1,15 @@
 """Protocolo e repositórios in-memory de teen_bases e hug_requests."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Any, Protocol
+
+from pydantic import ValidationError
 
 from app.modules.teen_bases.schemas import AbracosKpis, HugRequestRecord, TeenBasePublic
+
+logger = logging.getLogger(__name__)
 
 
 def _compute_kpis(bases: Sequence[TeenBasePublic]) -> AbracosKpis:
@@ -96,3 +102,75 @@ class InMemoryHugRequestsRepository:
 
     async def list_hug_requests(self) -> list[HugRequestRecord]:
         return list(self._records)
+
+
+class FirestoreTeenBasesRepository:
+    """Implementação Cloud Firestore (lamed-148) de TeenBasesReadRepository."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _get_kpis_sync(self) -> AbracosKpis:
+        snap = self._db().collection("meta").document("abracos_kpis").get()
+        if snap.exists:
+            return AbracosKpis.model_validate(snap.to_dict() or {})
+        return _compute_kpis(self._list_active_sync())
+
+    async def get_kpis(self) -> AbracosKpis:
+        return await asyncio.to_thread(self._get_kpis_sync)
+
+    def _list_active_sync(self) -> list[TeenBasePublic]:
+        docs = self._db().collection("teen_bases").where("is_active", "==", True).stream()
+        bases: list[TeenBasePublic] = []
+        for doc in docs:
+            data = doc.to_dict() or {}
+            data.setdefault("id", doc.id)
+            try:
+                bases.append(TeenBasePublic.model_validate(data))
+            except ValidationError:
+                logger.warning("Skipping invalid teen_base doc id=%s", doc.id)
+        bases.sort(key=lambda b: (-b.hugs_count, b.name.lower()))
+        return bases
+
+    async def list_active_bases(self) -> list[TeenBasePublic]:
+        return await asyncio.to_thread(self._list_active_sync)
+
+
+class FirestoreHugRequestsRepository:
+    """Implementação Cloud Firestore (lamed-148) de HugRequestsRepository."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _create_sync(self, record: HugRequestRecord) -> None:
+        self._db().collection("hug_requests").document(record.id).set(record.model_dump())
+
+    async def create_hug_request(self, record: HugRequestRecord) -> HugRequestRecord:
+        await asyncio.to_thread(self._create_sync, record)
+        return record
+
+    def _list_sync(self) -> list[HugRequestRecord]:
+        docs = self._db().collection("hug_requests").stream()
+        items: list[HugRequestRecord] = []
+        for doc in docs:
+            data = doc.to_dict() or {}
+            data.setdefault("id", doc.id)
+            items.append(HugRequestRecord.model_validate(data))
+        return items
+
+    async def list_hug_requests(self) -> list[HugRequestRecord]:
+        return await asyncio.to_thread(self._list_sync)

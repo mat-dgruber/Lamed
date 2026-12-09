@@ -1,6 +1,7 @@
 """Protocolo e repositório in-memory dos documentos agregados da Home."""
 
-from typing import Protocol
+import asyncio
+from typing import Any, Protocol
 
 from app.modules.home.schemas import HomeStats, HomeSummaryMeta
 from app.modules.teen_bases.schemas import AbracosKpis
@@ -43,3 +44,33 @@ class InMemoryHomeRepository:
 
     async def get_abracos_kpis(self) -> AbracosKpis:
         return self._abracos_kpis
+
+
+class FirestoreHomeRepository:
+    """Implementação Cloud Firestore (lamed-148) de HomeRepository (meta/*)."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _get_meta_sync(self, doc_id: str) -> dict[str, Any]:
+        snap = self._db().collection("meta").document(doc_id).get()
+        return (snap.to_dict() or {}) if snap.exists else {}
+
+    async def get_home_summary_meta(self) -> HomeSummaryMeta:
+        data = await asyncio.to_thread(self._get_meta_sync, "home_summary")
+        return HomeSummaryMeta.model_validate(data)
+
+    async def get_stats(self) -> HomeStats:
+        data = await asyncio.to_thread(self._get_meta_sync, "stats")
+        return HomeStats.model_validate(data)
+
+    async def get_abracos_kpis(self) -> AbracosKpis:
+        data = await asyncio.to_thread(self._get_meta_sync, "abracos_kpis")
+        return AbracosKpis.model_validate(data)

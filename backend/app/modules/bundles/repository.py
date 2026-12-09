@@ -1,10 +1,16 @@
-"""Protocolo e repositório in-memory de bundles."""
+"""Protocolo e repositórios de bundles (InMemory e Cloud Firestore)."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 from datetime import UTC
-from typing import Protocol
+from typing import Any, Protocol
+
+from pydantic import ValidationError
 
 from app.modules.bundles.schemas import BundleRecord, BundleSummary
+
+logger = logging.getLogger(__name__)
 
 
 def _bundle_sort_key(record: BundleRecord) -> tuple[int, int, int, float, str]:
@@ -65,6 +71,56 @@ class InMemoryBundleRepository:
 
     async def get_by_id(self, bundle_id: str) -> BundleRecord | None:
         for record in self._records:
-            if record.id == bundle_id:
+            if record.id == bundle_id and record.is_active:
                 return record
         return None
+
+
+class FirestoreBundleRepository:
+    """Implementação Cloud Firestore (lamed-148) de BundleRepository."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _load_active_sync(self) -> list[BundleRecord]:
+        docs = self._db().collection("bundles").where("is_active", "==", True).stream()
+        records: list[BundleRecord] = []
+        for doc in docs:
+            data = doc.to_dict() or {}
+            data.setdefault("id", doc.id)
+            try:
+                records.append(BundleRecord.model_validate(data))
+            except ValidationError:
+                logger.warning("Skipping invalid bundle doc id=%s", doc.id)
+        records.sort(key=_bundle_sort_key, reverse=True)
+        return records
+
+    async def list_active_summaries(self) -> list[BundleSummary]:
+        records = await asyncio.to_thread(self._load_active_sync)
+        return [_to_summary(r) for r in records]
+
+    async def get_latest(self) -> BundleRecord | None:
+        records = await asyncio.to_thread(self._load_active_sync)
+        return records[0] if records else None
+
+    def _get_sync(self, bundle_id: str) -> BundleRecord | None:
+        snap = self._db().collection("bundles").document(bundle_id).get()
+        if not snap.exists:
+            return None
+        data = snap.to_dict() or {}
+        data.setdefault("id", snap.id)
+        record = BundleRecord.model_validate(data)
+        return record if record.is_active else None
+
+    async def get_by_id(self, bundle_id: str) -> BundleRecord | None:
+        cleaned = bundle_id.strip()
+        if not cleaned:
+            return None
+        return await asyncio.to_thread(self._get_sync, cleaned)

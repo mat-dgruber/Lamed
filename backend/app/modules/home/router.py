@@ -5,18 +5,26 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.core.cache import SingleFlightCache
-from app.modules.home.repository import HomeRepository, InMemoryHomeRepository
+from app.core.firestore_client import should_use_firestore
+from app.modules.home.repository import (
+    FirestoreHomeRepository,
+    HomeRepository,
+    InMemoryHomeRepository,
+)
 from app.modules.home.schemas import HomeSummaryResponse
 from app.modules.home.use_cases import GetHomeSummary
 
 CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
 
 _default_repository = InMemoryHomeRepository()
+_default_firestore_repository = FirestoreHomeRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 
 
 def get_home_repository() -> HomeRepository:
     """Provedor DI padrão do repositório agregado da Home."""
+    if should_use_firestore():
+        return _default_firestore_repository
     return _default_repository
 
 

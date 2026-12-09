@@ -1,11 +1,17 @@
 """Repositórios do módulo Bíblico e Trilhas de Estudo."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
+
+from pydantic import ValidationError
 
 from app.modules.bible.loader import BibleDataset, load_blivre_dataset
 from app.modules.bible.schemas import BibleBookInfo, BibleVerseItem, StudySourceArticle
+
+logger = logging.getLogger(__name__)
 
 
 class BibleRepository(Protocol):
@@ -126,3 +132,32 @@ class InMemoryStudyTrailsRepository:
     async def list_study_articles(self) -> list[StudySourceArticle]:
         """Retorna cópia dos artigos-fonte em memória."""
         return list(self._articles)
+
+
+class FirestoreStudyTrailsRepository:
+    """Implementação Cloud Firestore (lamed-148) de StudyTrailsRepository."""
+
+    def __init__(self, client: Any | None = None) -> None:
+        self._client = client
+
+    def _db(self) -> Any:
+        if self._client is None:
+            from app.core.firestore_client import get_firestore_client
+
+            self._client = get_firestore_client()
+        return self._client
+
+    def _list_sync(self) -> list[StudySourceArticle]:
+        docs = self._db().collection("articles").where("is_active", "==", True).stream()
+        items: list[StudySourceArticle] = []
+        for doc in docs:
+            data = doc.to_dict() or {}
+            data.setdefault("id", doc.id)
+            try:
+                items.append(StudySourceArticle.model_validate(data))
+            except ValidationError:
+                logger.warning("Skipping invalid study article doc id=%s", doc.id)
+        return items
+
+    async def list_study_articles(self) -> list[StudySourceArticle]:
+        return await asyncio.to_thread(self._list_sync)

@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
-from app.modules.articles.repository import ArticleRepository, InMemoryArticleRepository
+from app.core.firestore_client import should_use_firestore
+from app.modules.articles.repository import (
+    ArticleRepository,
+    FirestoreArticleRepository,
+    InMemoryArticleRepository,
+)
 from app.modules.articles.schemas import ArticleDetail, ArticleListResponse
 from app.modules.articles.use_cases import (
     ArticleQuery,
@@ -18,11 +23,14 @@ from app.modules.articles.use_cases import (
 CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
 
 _default_repository = InMemoryArticleRepository()
+_default_firestore_repository = FirestoreArticleRepository()
 _default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 
 
 def get_article_repository() -> ArticleRepository:
     """Provedor DI padrão do repositório de artigos."""
+    if should_use_firestore():
+        return _default_firestore_repository
     return _default_repository
 
 
