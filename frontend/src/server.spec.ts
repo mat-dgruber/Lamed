@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 import type { Request, Response } from 'express';
 import {
+  CONTENT_SECURITY_POLICY,
   getAllowedHosts,
   MAX_PROXY_BODY_BYTES,
   proxyToBackend,
@@ -119,5 +120,12 @@ describe('SSR Server Proxy & Security', () => {
 
     process.env['NG_ALLOWED_HOSTS'] = 'preview.lamed148.com.br, localhost';
     expect(getAllowedHosts()).toEqual(['preview.lamed148.com.br', 'localhost']);
+  });
+
+  it('allows Adobe Typekit (Caecilia) stylesheets and fonts in Content-Security-Policy', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain(
+      "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net",
+    );
+    expect(CONTENT_SECURITY_POLICY).toContain("font-src 'self' https: data:");
   });
 });
