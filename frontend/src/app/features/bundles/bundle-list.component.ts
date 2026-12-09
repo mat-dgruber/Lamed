@@ -19,6 +19,8 @@ import { GoogleDriveImagePipe } from '../../shared/pipes/google-drive-image.pipe
 import {
   BreadcrumbItem,
   BreadcrumbsComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   NotchedCardComponent,
   PaginationComponent,
   PillButtonComponent,
@@ -44,6 +46,7 @@ const PAGE_LIMIT = 12;
   standalone: true,
   imports: [
     BreadcrumbsComponent,
+    LmdSelectComponent,
     SculptHeroComponent,
     NotchedCardComponent,
     SearchBarComponent,
@@ -155,18 +158,15 @@ const PAGE_LIMIT = 12;
             >
               Trimestre
             </label>
-            <select
-              id="bundle-quarter-filter"
+            <lmd-select
+              controlId="bundle-quarter-filter"
               data-filter="quarter"
+              label="Trimestre"
+              placeholder="Todos os trimestres"
+              [options]="quarterSelectOptions()"
               [value]="selectedQuarterKey()"
-              (change)="onQuarterSelect($event)"
-              class="min-h-[48px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--text-primary)]"
-            >
-              <option value="">Todos os trimestres</option>
-              @for (option of quarterOptions(); track option.key) {
-                <option [value]="option.key">{{ option.label }}</option>
-              }
-            </select>
+              (valueChange)="onQuarterSelect($event)"
+            />
           </div>
         </div>
 
@@ -346,8 +346,12 @@ export class BundleListComponent implements OnInit {
     this.resetPaginationAndLoad();
   }
 
-  onQuarterSelect(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  readonly quarterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os trimestres' },
+    ...this.quarterOptions().map((opt) => ({ value: opt.key, label: opt.label })),
+  ]);
+
+  onQuarterSelect(value: string): void {
     this.selectedQuarterKey.set(value);
     this.resetPaginationAndLoad();
   }

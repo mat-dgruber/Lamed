@@ -18,6 +18,8 @@ import { SeoService } from '../../core/seo/seo.service';
 import {
   AccordionComponent,
   type AccordionItem,
+  LmdSelectComponent,
+  type LmdSelectOption,
   PillButtonComponent,
   ToastService,
 } from '../../shared/ui';
@@ -74,7 +76,7 @@ const FIELD_METADATA: ReadonlyArray<{
 @Component({
   selector: 'lmd-contato',
   standalone: true,
-  imports: [ReactiveFormsModule, AccordionComponent, PillButtonComponent],
+  imports: [ReactiveFormsModule, AccordionComponent, LmdSelectComponent, PillButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .lmd-field-shake {
@@ -314,20 +316,16 @@ const FIELD_METADATA: ReadonlyArray<{
               <label for="contato-assunto" class="mb-1.5 block text-sm font-bold text-[var(--text-primary)]">
                 Assunto <span class="text-[var(--status-danger)]" aria-hidden="true">*</span>
               </label>
-              <select
-                id="contato-assunto"
+              <lmd-select
+                controlId="contato-assunto"
                 formControlName="subject"
-                [attr.aria-invalid]="hasError('subject') ? 'true' : null"
-                [attr.aria-describedby]="hasError('subject') ? 'contato-assunto-error' : null"
+                label="Assunto"
+                placeholder="Selecione um assunto"
+                [options]="subjectSelectOptions"
+                [ariaInvalid]="hasError('subject')"
+                [ariaDescribedBy]="hasError('subject') ? 'contato-assunto-error' : null"
                 [class.lmd-field-shake]="shakeCounter() > 0 && hasError('subject')"
-                [class.border-[var(--status-danger)]]="hasError('subject')"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
-              >
-                <option value="">Selecione um assunto</option>
-                @for (option of subjectOptions; track option) {
-                  <option [value]="option">{{ option }}</option>
-                }
-              </select>
+              />
               @if (hasError('subject')) {
                 <p id="contato-assunto-error" class="mt-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--status-danger)]">
                   <span aria-hidden="true">⚠</span>
@@ -396,6 +394,10 @@ export class ContatoComponent implements OnInit {
   readonly officialEmail = LAMED_SOCIAL_OBJECT.email;
   readonly socialChannels = LAMED_SOCIAL_LINKS;
   readonly subjectOptions = SUBJECT_OPTIONS;
+  readonly subjectSelectOptions: readonly LmdSelectOption[] = [
+    { value: '', label: 'Selecione um assunto' },
+    ...SUBJECT_OPTIONS.map((option) => ({ value: option, label: option })),
+  ];
   readonly faqItems = FAQ_ITEMS;
 
   readonly submitState = signal<SubmitState>('idle');

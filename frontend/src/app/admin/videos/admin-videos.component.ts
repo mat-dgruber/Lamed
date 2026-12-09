@@ -12,6 +12,8 @@ import {
   ModalComponent,
   PaginationComponent,
   PillButtonComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   SearchBarComponent,
   StateViewComponent,
   ToastService,
@@ -32,6 +34,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
   selector: 'lmd-admin-videos',
   standalone: true,
   imports: [
+    LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
     StateViewComponent,
@@ -113,18 +116,15 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
           <label for="quarter-filter" class="text-xs font-bold text-[var(--text-muted)]">
             Trimestre (<code class="font-mono">quarter_key</code>)
           </label>
-          <select
-            id="quarter-filter"
+          <lmd-select
+            controlId="quarter-filter"
             data-testid="quarter-filter"
+            label="Trimestre (quarter_key)"
+            placeholder="Todos os trimestres"
+            [options]="quarterSelectOptions()"
             [value]="selectedQuarter()"
-            (change)="onQuarterChange($event)"
-            class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-          >
-            <option value="">Todos os trimestres</option>
-            @for (q of availableQuarters(); track q) {
-              <option [value]="q">{{ q }}</option>
-            }
-          </select>
+            (valueChange)="onQuarterChange($event)"
+          />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -488,8 +488,13 @@ export class AdminVideosComponent implements OnInit {
     this.resetPaginationAndLoad();
   }
 
-  onQuarterChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  readonly quarterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os trimestres' },
+    ...this.availableQuarters().map((q) => ({ value: q, label: q })),
+  ]);
+
+  onQuarterChange(input: string | Event): void {
+    const value = typeof input === 'string' ? input : (input.target as HTMLSelectElement).value;
     this.selectedQuarter.set(value);
     this.resetPaginationAndLoad();
   }

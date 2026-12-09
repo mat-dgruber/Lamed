@@ -172,7 +172,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       <a
                         [routerLink]="['/artigos']"
                         [queryParams]="{ pillar: art.pillar }"
-                        class="inline-flex min-h-[36px] items-center rounded-[var(--pill-radius)] bg-[var(--bg-surface-warm)] px-3.5 text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)] hover:underline"
+                        class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] bg-[var(--bg-surface-warm)] px-3.5 text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)] hover:underline"
                       >
                         {{ pillarLabel(art.pillar) }}
                       </a>
@@ -181,7 +181,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       <a
                         [routerLink]="['/artigos']"
                         [queryParams]="{ series_id: art.series_id }"
-                        class="inline-flex min-h-[36px] items-center rounded-[var(--pill-radius)] border border-[var(--border-subtle)] px-3 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-subtle)] px-3 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         Série: {{ art.series_id }}
                       </a>
@@ -278,14 +278,14 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       <a
                         [routerLink]="['/artigos']"
                         [queryParams]="{ book: book }"
-                        class="inline-flex min-h-[34px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-bold text-[var(--text-primary)] hover:underline"
+                        class="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-bold text-[var(--text-primary)] hover:underline"
                       >
                         {{ book }}
                       </a>
                     }
                     @for (tag of art.tags; track tag) {
                       <span
-                        class="inline-flex min-h-[34px] items-center rounded-full border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]"
+                        class="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]"
                       >
                         #{{ tag }}
                       </span>

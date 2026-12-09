@@ -22,6 +22,7 @@ export interface TeamMember {
   readonly verseFull: string;
   readonly verseRef: string;
   readonly bio: string;
+  readonly favoritePartAnswer?: string;
 }
 
 interface ManifestoPillar {
@@ -43,54 +44,63 @@ const TEAM_MEMBERS: readonly TeamMember[] = [
     name: 'Matheus Diniz',
     role: 'Apresentador',
     photoUrl: '/assets/team/matheus-diniz.jpg',
-    verseExcerpt: 'Lâmpada para os meus pés é a tua palavra...',
-    verseFull: 'Lâmpada para os meus pés é a tua palavra, e luz para o meu caminho.',
-    verseRef: 'Salmos 119:105',
-    bio: 'Idealizador, apresentador e desenvolvedor da plataforma web do Lamed. Formado em Produção Audiovisual pelo UNASP, atua na área de tecnologia e dedica suas horas vagas para tornar o estudo bíblico claro, visual e conectado à vida real.',
+    verseExcerpt: 'Mas minha vida não vale coisa alguma para mim, a menos que eu a use...',
+    verseFull:
+      'Mas minha vida não vale coisa alguma para mim, a menos que eu a use para completar a missão que me foi confiada pelo Senhor Jesus: dar testemunho das boas-novas da graça de Deus.',
+    verseRef: 'Atos 20:24',
+    bio: 'Nascido em Tatuí (SP), Matheus deu o primeiro passo para criar o Lamed aos 15 anos. Formado em Produção Audiovisual pelo UNASP e atuando em tecnologia na CPB, ajuda na coordenação e edição para levar a Bíblia com clareza e acessibilidade.',
+    favoritePartAnswer:
+      'Ver Deus usando cada vídeo ou artigo publicado para alcançar exatamente quem precisa naquele momento.',
   },
   {
     id: 'neila-oliveira',
     name: 'Neila Oliveira',
     role: 'Roteirista e Apresentadora',
     photoUrl: '/assets/team/neila-oliveira.jpg',
-    verseExcerpt: 'Confia no Senhor de todo o teu coração...',
+    verseExcerpt: 'Porque eu sei os planos que tenho para vocês, diz o Senhor...',
     verseFull:
-      'Confia no Senhor de todo o teu coração e não te estribes no teu próprio entendimento. Reconhece-o em todos os teus caminhos, e ele endireitará as tuas veredas.',
-    verseRef: 'Provérbios 3:5–6',
-    bio: 'Formada em Letras e Mestre em Educação. Atua na Casa Publicadora Brasileira (CPB) há mais de 30 anos e coordena editorialmente a Lição da Escola Sabatina dos Adolescentes (Roteiro Teen), contribuindo nos roteiros e apresentações semanais do Lamed.',
+      'Porque eu sei os planos que tenho para vocês, diz o Senhor. São planos de bem, e não de mal, para lhes dar o futuro pelo qual anseiam.',
+    verseRef: 'Jeremias 29:11',
+    bio: 'Formada em Letras e Mestre em Educação, atua na Casa Publicadora Brasileira (CPB) há mais de 35 anos, onde ajuda na coordenação infantojuvenil e na edição do Roteiro Teen. No Lamed, prepara cuidadosamente os roteiros semanais.',
+    favoritePartAnswer:
+      'A construção do roteiro: mergulhar no tema para garantir uma mensagem fiel, profunda e relevante aos jovens.',
   },
   {
     id: 'maria-izabela',
     name: 'Maria Izabela',
     role: 'Escritora e Pesquisadora',
     photoUrl: '/assets/team/maria-izabela.jpg',
-    verseExcerpt: 'Os meus olhos antecipam as vigílias da noite...',
-    verseFull:
-      'Os meus olhos antecipam as vigílias da noite, para que eu medite na tua palavra.',
-    verseRef: 'Salmos 119:148',
-    bio: 'Escritora e pesquisadora teológica responsável por artigos exegéticos aprofundados no Lamed, explorando o contexto histórico-cultural, termos em hebraico e grego koiné e aplicações práticas para jovens e professores.',
+    verseExcerpt: 'A luz brilha na escuridão, e a escuridão nunca conseguiu apagá-la...',
+    verseFull: 'A luz brilha na escuridão, e a escuridão nunca conseguiu apagá-la.',
+    verseRef: 'João 1:5',
+    bio: 'Com formação em Teologia e cursando Jornalismo, Maria Izabela une o rigor da pesquisa bíblica com a clareza da comunicação para ajudar jovens e adolescentes a se aprofundarem na Palavra de Deus.',
+    favoritePartAnswer:
+      'O momento da tradução: transformar um conceito complexo em algo claro que toca o coração.',
   },
   {
     id: 'levi-gruber',
     name: 'Levi Gruber',
     role: 'Diretor de Arte',
     photoUrl: '/assets/team/levi-gruber.jpg',
-    verseExcerpt: 'Seja sobre nós a graça do Senhor...',
+    verseExcerpt: 'Porque Deus amou o mundo de tal maneira que deu o seu Filho unigênito...',
     verseFull:
-      'Seja sobre nós a graça do Senhor, nosso Deus; e confirma sobre nós a obra das nossas mãos; sim, confirma a obra das nossas mãos.',
-    verseRef: 'Salmos 90:17',
-    bio: 'Diretor de Arte responsável pela identidade visual, cenografia e captação de câmera das gravações. Designer gráfico com experiência internacional, traduz conceitos teológicos profundos em composições visuais acolhedoras.',
+      'Porque Deus amou o mundo de tal maneira que deu o seu Filho unigênito, para que todo o que nele crê não pereça, mas tenha a vida eterna.',
+    verseRef: 'João 3:16',
+    bio: 'Designer gráfico por 33 anos na CPB, com projetos internacionais para a Safeliz e a Associação Geral. Aposentado, dedica seu talento à identidade visual, arte gráfica e captação de câmera do Lamed.',
+    favoritePartAnswer:
+      'A etapa da finalização: ver roteiro, câmera e design gráfico unidos para comunicar com beleza e clareza.',
   },
   {
     id: 'lucas-nobrega',
     name: 'Lucas Nóbrega',
     role: 'Design e Editor de Vídeos',
     photoUrl: '/assets/team/lucas-nobrega.jpg',
-    verseExcerpt: 'Tudo quanto fizerdes, fazei-o de todo o coração...',
-    verseFull:
-      'Tudo quanto fizerdes, fazei-o de todo o coração, como para o Senhor e não para homens.',
-    verseRef: 'Colossenses 3:23',
-    bio: 'Integrante da equipe criativa e audiovisual do Lamed, atuando no design gráfico dos materiais de apoio e na edição dinâmica das aulas semanais e Shorts para alcançar adolescentes e jovens.',
+    verseExcerpt: 'O homem sábio é forte, e o homem de conhecimento consolida a força...',
+    verseFull: 'O homem sábio é forte, e o homem de conhecimento consolida a força.',
+    verseRef: 'Provérbios 24:5',
+    bio: 'Nascido em São Paulo (2007), técnico em Produção Multimídia pelo Sesi e graduando em Design Gráfico. Desde 2025 integra o Lamed atuando na edição de vídeo e pós-produção para atingir o público jovem de forma direta.',
+    favoritePartAnswer:
+      'O processo de edição de vídeo e pós-produção, estruturando cada aula para comunicar de forma eficaz.',
   },
 ];
 
@@ -121,27 +131,27 @@ const MANIFESTO_PILLARS: readonly ManifestoPillar[] = [
 const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
   {
     era: 'Origem',
-    title: 'A Semente',
+    title: 'Cultos Domésticos & O Povo da Bíblia',
     description:
-      'Infância cercada pelos livros da CPB em família e a inspiração no estilo visual do Bible Project para explicar as Escrituras com clareza.',
+      'Cultos diários em família com os livros da CPB e o desejo de resgatar a identidade de sermos conhecidos como o Povo da Bíblia.',
   },
   {
-    era: 'Março de 2020',
-    title: 'Março de 2020',
+    era: 'Aos 15 Anos',
+    title: 'O Chamado para o YouTube',
     description:
-      'Na pausa inicial de duas semanas da quarentena, gravamos um vídeo improvisado em casa para ajudar a nossa própria classe de Adolescentes.',
+      'Na saída da escola, nasceu o chamado de abrir um canal para espalhar a mensagem de salvação e apoiar o estudo semanal em casa.',
   },
   {
-    era: '2021 — 2024',
-    title: 'A Virada',
+    era: 'Expansão',
+    title: 'Mais de 11.700 Pessoas por Semana',
     description:
-      'O alcance cresceu organicamente para classes da Escola Sabatina em todo o Brasil e no exterior, conduzido nas horas vagas como ministério voluntário.',
+      'O que começou pensando em uma base alcançou centenas de bases no Brasil e países como Portugal, Cabo Verde, Bolívia, Paraguai, EUA e Inglaterra.',
   },
   {
     era: 'Hoje',
-    title: 'O Ecossistema Hoje',
+    title: 'Ecossistema Lamed (@Lamed148)',
     description:
-      'YouTube (@Lamed148) com 27+ trimestres consecutivos, Artigos Exegéticos, Bundles semanais gratuitos, Guia de Estudos e Mapa de Abraços Teen.',
+      'Roteiro Teen semanal em vídeo, Artigos Exegéticos, Bundles gratuitos, Guia de Estudos e Mapa de Abraços Teen.',
   },
 ];
 
@@ -152,7 +162,7 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .lmd-sobre-frame {
-      background-color: #2c1e10;
+      background-color: var(--bg-sculpt);
       border-radius: var(--hero-radius, 1.75rem);
       padding: 1rem;
       box-shadow: var(--shadow-elevated);
@@ -166,8 +176,8 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
 
     .lmd-sobre-hero-card {
       position: relative;
-      background-color: #fffaf2;
-      color: #2c1e10;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
       border-radius: var(--card-radius, 1.5rem);
       padding: 1.75rem;
     }
@@ -180,10 +190,10 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
 
     .lmd-sobre-cutout {
       border-radius: 1.25rem;
-      background-color: #2c1e10;
-      color: #fffaf2;
+      background-color: var(--bg-sculpt);
+      color: var(--text-on-sculpt);
       padding: 1.25rem 1.5rem;
-      border: 1px solid rgba(248, 148, 27, 0.35);
+      border: 1px solid var(--border-subtle);
     }
 
     :host-context([data-theme='high-contrast']) .lmd-sobre-frame {
@@ -191,7 +201,8 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
       border: 2px solid #facc15;
     }
 
-    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card {
+    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card,
+    :host-context([data-theme='high-contrast']) .lmd-sobre-cutout {
       background-color: #111111;
       color: #ffffff;
       border: 1px solid #facc15;
@@ -498,11 +509,21 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
               [alt]="member.name + ' — ' + member.role"
               width="96"
               height="96"
+              loading="lazy"
+              decoding="async"
               class="h-24 w-24 shrink-0 rounded-2xl border border-[var(--border-subtle)] object-cover"
             />
-            <p class="text-sm leading-relaxed text-[var(--text-body)]">
-              {{ member.bio }}
-            </p>
+            <div class="space-y-3">
+              <p class="text-sm leading-relaxed text-[var(--text-body)]">
+                {{ member.bio }}
+              </p>
+              @if (member.favoritePartAnswer) {
+                <p class="text-xs italic leading-relaxed text-[var(--text-muted)]">
+                  <strong class="not-italic text-[var(--text-primary)]">Parte favorita no Lamed:</strong>
+                  {{ member.favoritePartAnswer }}
+                </p>
+              }
+            </div>
           </div>
 
           <blockquote

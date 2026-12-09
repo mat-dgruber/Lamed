@@ -95,9 +95,13 @@ describe('AdminSettingsComponent', () => {
     targetInput.value = 'novo@lamed148.com.br';
     targetInput.dispatchEvent(new Event('input'));
 
-    const roleSelect = el.querySelector('[data-testid="role-select-input"]') as HTMLSelectElement;
-    roleSelect.value = 'editor';
-    roleSelect.dispatchEvent(new Event('change'));
+    const roleHost = el.querySelector('lmd-select[data-testid="role-select-input"]') as HTMLElement;
+    (roleHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const editorOpt = Array.from(roleHost.querySelectorAll('[role="option"]')).find((o) =>
+      o.textContent?.includes('editor'),
+    ) as HTMLButtonElement;
+    editorOpt.click();
     fixture.detectChanges();
 
     const assignBtn = el.querySelector('[data-testid="assign-role-btn"] button') as HTMLButtonElement;
@@ -168,9 +172,13 @@ describe('AdminSettingsComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('sha256:8f41c09b221a');
 
-    const actionSelect = el.querySelector('[data-testid="audit-action-filter"]') as HTMLSelectElement;
-    actionSelect.value = 'create';
-    actionSelect.dispatchEvent(new Event('change'));
+    const actionHost = el.querySelector('lmd-select[data-testid="audit-action-filter"]') as HTMLElement;
+    (actionHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const createOpt = Array.from(actionHost.querySelectorAll('[role="option"]')).find((o) =>
+      o.textContent?.includes('create'),
+    ) as HTMLButtonElement;
+    createOpt.click();
     fixture.detectChanges();
 
     const filteredReq = httpMock.expectOne(

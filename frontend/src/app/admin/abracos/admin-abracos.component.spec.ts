@@ -210,14 +210,19 @@ describe('AdminAbracosComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const sourceSelect = el.querySelector('[data-testid="merge-source-select"]') as HTMLSelectElement;
-    const targetSelect = el.querySelector('[data-testid="merge-target-select"]') as HTMLSelectElement;
+    const pickMergeOpt = (testId: string, match: string): void => {
+      const host = el.querySelector(`lmd-select[data-testid="${testId}"]`) as HTMLElement;
+      (host.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const opt = Array.from(host.querySelectorAll('[role="option"]')).find((o) =>
+        o.textContent?.includes(match),
+      ) as HTMLButtonElement;
+      opt.click();
+      fixture.detectChanges();
+    };
 
-    sourceSelect.value = 'base-2';
-    sourceSelect.dispatchEvent(new Event('change'));
-    targetSelect.value = 'base-1';
-    targetSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickMergeOpt('merge-source-select', 'Base Alfa Duplicada');
+    pickMergeOpt('merge-target-select', 'Base Alfa');
 
     const openMergeBtn = el.querySelector(
       '[data-testid="open-merge-modal-btn"] button',

@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { TeenBaseItem } from '../../core/services/teen-bases.service';
 import {
+  LmdSelectComponent,
+  type LmdSelectOption,
   ModalComponent,
   PillButtonComponent,
   StateViewComponent,
@@ -26,7 +28,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
 @Component({
   selector: 'lmd-admin-abracos',
   standalone: true,
-  imports: [PillButtonComponent, StateViewComponent, ModalComponent],
+  imports: [LmdSelectComponent, PillButtonComponent, StateViewComponent, ModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="admin-abracos-heading" class="space-y-8">
@@ -243,15 +245,13 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               <label for="import-format-select" class="text-xs font-bold text-[var(--text-muted)]">
                 Formato
               </label>
-              <select
-                id="import-format-select"
+              <lmd-select
+                controlId="import-format-select"
+                label="Formato"
+                [options]="importFormatSelectOptions"
                 [value]="importFormat()"
-                (change)="onImportFormatChange($event)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
-              >
-                <option value="csv">CSV</option>
-                <option value="json">JSON</option>
-              </select>
+                (valueChange)="onImportFormatChange($event)"
+              />
 
               <input
                 type="file"
@@ -336,40 +336,30 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 <label for="merge-source-select" class="text-xs font-bold text-[var(--text-muted)]">
                   Base Origem (será desativada)
                 </label>
-                <select
-                  id="merge-source-select"
+                <lmd-select
+                  controlId="merge-source-select"
                   data-testid="merge-source-select"
+                  label="Base Origem (será desativada)"
+                  placeholder="Selecione a base duplicada..."
+                  [options]="mergeSourceSelectOptions()"
                   [value]="mergeSourceId()"
-                  (change)="onMergeSourceChange($event)"
-                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-                >
-                  <option value="">Selecione a base duplicada...</option>
-                  @for (base of bases(); track base.id) {
-                    <option [value]="base.id">
-                      {{ base.name }} ({{ base.city }}/{{ base.state_code || base.country_code }}) — {{ base.hugs_count }}
-                    </option>
-                  }
-                </select>
+                  (valueChange)="onMergeSourceChange($event)"
+                />
               </div>
 
               <div class="flex flex-col gap-1">
                 <label for="merge-target-select" class="text-xs font-bold text-[var(--text-muted)]">
                   Base Destino (soberana)
                 </label>
-                <select
-                  id="merge-target-select"
+                <lmd-select
+                  controlId="merge-target-select"
                   data-testid="merge-target-select"
+                  label="Base Destino (soberana)"
+                  placeholder="Selecione a base destino..."
+                  [options]="mergeTargetSelectOptions()"
                   [value]="mergeTargetId()"
-                  (change)="onMergeTargetChange($event)"
-                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-                >
-                  <option value="">Selecione a base destino...</option>
-                  @for (base of bases(); track base.id) {
-                    <option [value]="base.id">
-                      {{ base.name }} ({{ base.city }}/{{ base.state_code || base.country_code }}) — {{ base.hugs_count }}
-                    </option>
-                  }
-                </select>
+                  (valueChange)="onMergeTargetChange($event)"
+                />
               </div>
             </div>
 
@@ -638,8 +628,32 @@ export class AdminAbracosComponent implements OnInit {
     });
   }
 
-  onImportFormatChange(event: Event): void {
-    this.importFormat.set((event.target as HTMLSelectElement).value as 'csv' | 'json');
+  readonly importFormatSelectOptions: readonly LmdSelectOption[] = [
+    { value: 'csv', label: 'CSV' },
+    { value: 'json', label: 'JSON' },
+  ];
+
+  readonly mergeSourceSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Selecione a base duplicada...' },
+    ...this.bases().map((b) => ({
+      value: b.id,
+      label: `${b.name} (${b.city}/${b.state_code || b.country_code}) — ${b.hugs_count}`,
+    })),
+  ]);
+
+  readonly mergeTargetSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Selecione a base destino...' },
+    ...this.bases().map((b) => ({
+      value: b.id,
+      label: `${b.name} (${b.city}/${b.state_code || b.country_code}) — ${b.hugs_count}`,
+    })),
+  ]);
+
+  onImportFormatChange(input: string | Event): void {
+    const val = (
+      typeof input === 'string' ? input : (input.target as HTMLSelectElement).value
+    ) as 'csv' | 'json';
+    this.importFormat.set(val);
     this.importPreview.set(null);
   }
 
@@ -698,12 +712,14 @@ export class AdminAbracosComponent implements OnInit {
       });
   }
 
-  onMergeSourceChange(event: Event): void {
-    this.mergeSourceId.set((event.target as HTMLSelectElement).value);
+  onMergeSourceChange(input: string | Event): void {
+    const val = typeof input === 'string' ? input : (input.target as HTMLSelectElement).value;
+    this.mergeSourceId.set(val);
   }
 
-  onMergeTargetChange(event: Event): void {
-    this.mergeTargetId.set((event.target as HTMLSelectElement).value);
+  onMergeTargetChange(input: string | Event): void {
+    const val = typeof input === 'string' ? input : (input.target as HTMLSelectElement).value;
+    this.mergeTargetId.set(val);
   }
 
   openMergeModal(): void {

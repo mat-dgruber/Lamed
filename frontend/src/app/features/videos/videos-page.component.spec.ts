@@ -108,9 +108,17 @@ describe('VideosPageComponent', () => {
     expect(el.querySelector('.aspect-video')).not.toBeNull();
 
     // Quarter select populated with available_quarters
-    const quarterSelect = el.querySelector('select[name="quarter_key"]') as HTMLSelectElement;
-    const optionValues = Array.from(quarterSelect.options).map((o) => o.value);
-    expect(optionValues).toEqual(['', '2026-Q4', '2026-Q3']);
+    const quarterTrigger = el.querySelector('#videos-quarter-select') as HTMLButtonElement;
+    quarterTrigger.click();
+    fixture.detectChanges();
+    const optionTexts = Array.from(el.querySelectorAll('[role="option"]')).map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(optionTexts[0]).toContain('Todos os trimestres');
+    expect(optionTexts.some((t) => t?.includes('2026-Q4'))).toBe(true);
+    expect(optionTexts.some((t) => t?.includes('2026-Q3'))).toBe(true);
+    quarterTrigger.click();
+    fixture.detectChanges();
 
     // JSON-LD CollectionPage + ItemList of VideoObject
     const jsonLdScripts = Array.from(
@@ -214,11 +222,15 @@ describe('VideosPageComponent', () => {
       fixture.detectChanges();
 
       // Change quarter_key -> resets cursor
-      const quarterSelect = fixture.nativeElement.querySelector(
-        'select[name="quarter_key"]',
-      ) as HTMLSelectElement;
-      quarterSelect.value = '2026-Q3';
-      quarterSelect.dispatchEvent(new Event('change'));
+      const quarterTrigger = fixture.nativeElement.querySelector(
+        '#videos-quarter-select',
+      ) as HTMLButtonElement;
+      quarterTrigger.click();
+      fixture.detectChanges();
+      const q3Opt = Array.from(
+        quarterTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+      ).find((o) => o.textContent?.includes('2026-Q3')) as HTMLButtonElement;
+      q3Opt.click();
       fixture.detectChanges();
 
       const quarterReq = httpMock.expectOne((r) => r.url === '/api/videos/');

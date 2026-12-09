@@ -52,7 +52,7 @@ import {
               </div>
 
               <div class="rounded-2xl border border-[#f8941b]/40 bg-[var(--bg-surface-warm)] p-4">
-                <p class="tabular-nums text-3xl font-extrabold text-[#c2410c]">45%</p>
+                <p class="tabular-nums text-3xl font-extrabold text-[var(--brand-accent)]">45%</p>
                 <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">
                   Operação e Produção
                 </p>
@@ -138,7 +138,7 @@ import {
                   <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">
                     Caixa operacional e produção
                   </th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[#c2410c]">
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--brand-accent)]">
                     45%
                   </td>
                 </tr>

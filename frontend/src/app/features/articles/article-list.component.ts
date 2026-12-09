@@ -20,6 +20,8 @@ import {
 import {
   BreadcrumbItem,
   BreadcrumbsComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   NotchedCardComponent,
   PaginationComponent,
   PillButtonComponent,
@@ -57,6 +59,7 @@ const DEFAULT_BOOKS = [
   standalone: true,
   imports: [
     BreadcrumbsComponent,
+    LmdSelectComponent,
     SculptHeroComponent,
     SearchBarComponent,
     PillButtonComponent,
@@ -174,18 +177,15 @@ const DEFAULT_BOOKS = [
             >
               Autor
             </label>
-            <select
-              id="filter-author"
+            <lmd-select
+              controlId="filter-author"
               data-filter="author"
+              label="Autor"
+              placeholder="Todos os autores"
+              [options]="authorSelectOptions()"
               [value]="selectedAuthor() ?? ''"
-              (change)="onAuthorChange($event)"
-              class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-medium text-[var(--text-primary)]"
-            >
-              <option value="">Todos os autores</option>
-              @for (author of authorOptions(); track author) {
-                <option [value]="author">{{ author }}</option>
-              }
-            </select>
+              (valueChange)="onAuthorChange($event)"
+            />
           </div>
 
           <div>
@@ -195,18 +195,15 @@ const DEFAULT_BOOKS = [
             >
               Livro Bíblico
             </label>
-            <select
-              id="filter-book"
+            <lmd-select
+              controlId="filter-book"
               data-filter="book"
+              label="Livro Bíblico"
+              placeholder="Todos os livros"
+              [options]="bookSelectOptions()"
               [value]="selectedBook() ?? ''"
-              (change)="onBookChange($event)"
-              class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-medium text-[var(--text-primary)]"
-            >
-              <option value="">Todos os livros</option>
-              @for (book of bookOptions(); track book) {
-                <option [value]="book">{{ book }}</option>
-              }
-            </select>
+              (valueChange)="onBookChange($event)"
+            />
           </div>
 
           <div>
@@ -216,18 +213,15 @@ const DEFAULT_BOOKS = [
             >
               Série de Estudos
             </label>
-            <select
-              id="filter-series"
+            <lmd-select
+              controlId="filter-series"
               data-filter="series"
+              label="Série de Estudos"
+              placeholder="Todas as séries"
+              [options]="seriesSelectOptions()"
               [value]="selectedSeries() ?? ''"
-              (change)="onSeriesChange($event)"
-              class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-medium text-[var(--text-primary)]"
-            >
-              <option value="">Todas as séries</option>
-              @for (series of seriesOptions(); track series) {
-                <option [value]="series">{{ series }}</option>
-              }
-            </select>
+              (valueChange)="onSeriesChange($event)"
+            />
           </div>
 
           <div class="flex items-end justify-between gap-2">
@@ -482,26 +476,41 @@ export class ArticleListComponent implements OnInit {
     this.resetAndReload();
   }
 
-  onAuthorChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim() || null;
+  onAuthorChange(rawValue: string): void {
+    const value = rawValue.trim() || null;
     this.selectedAuthor.set(value);
     this.syncFilterQueryParams();
     this.resetAndReload();
   }
 
-  onBookChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim() || null;
+  onBookChange(rawValue: string): void {
+    const value = rawValue.trim() || null;
     this.selectedBook.set(value);
     this.syncFilterQueryParams();
     this.resetAndReload();
   }
 
-  onSeriesChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim() || null;
+  onSeriesChange(rawValue: string): void {
+    const value = rawValue.trim() || null;
     this.selectedSeries.set(value);
     this.syncFilterQueryParams();
     this.resetAndReload();
   }
+
+  readonly authorSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os autores' },
+    ...this.authorOptions().map((a) => ({ value: a, label: a })),
+  ]);
+
+  readonly bookSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os livros' },
+    ...this.bookOptions().map((b) => ({ value: b, label: b })),
+  ]);
+
+  readonly seriesSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todas as séries' },
+    ...this.seriesOptions().map((s) => ({ value: s, label: s })),
+  ]);
 
   clearAllFilters(): void {
     this.searchQuery.set('');

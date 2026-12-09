@@ -68,8 +68,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm test
+      - name: Unit tests with coverage
+        run: npm run test:ci
 
       - name: Production SSR build
         run: npm run build
@@ -105,8 +105,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Validate docs/api/openapi.json exists and is valid JSON
+      - name: Validate docs/api/openapi.json exists, is valid JSON, and matches FastAPI schema
         run: |
           test -f docs/api/openapi.json
           python3 -m json.tool docs/api/openapi.json > /dev/null
           python3 -m json.tool firestore.indexes.json > /dev/null
+          cp docs/api/openapi.json /tmp/openapi.before.json
+          cd backend && uv sync --frozen && PYTHONPATH=. uv run python scripts/export_openapi.py
+          cd ..
+          diff -u /tmp/openapi.before.json docs/api/openapi.json

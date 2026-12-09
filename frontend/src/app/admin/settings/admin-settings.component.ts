@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import {
+  LmdSelectComponent,
+  type LmdSelectOption,
   ModalComponent,
   PaginationComponent,
   PillButtonComponent,
@@ -25,7 +27,7 @@ import {
 @Component({
   selector: 'lmd-admin-settings',
   standalone: true,
-  imports: [PillButtonComponent, StateViewComponent, PaginationComponent, ModalComponent],
+  imports: [LmdSelectComponent, PillButtonComponent, StateViewComponent, PaginationComponent, ModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .admin-table-wrap {
@@ -89,16 +91,14 @@ import {
             <label for="role-select-input" class="text-xs font-bold text-[var(--text-muted)]">
               Papel
             </label>
-            <select
-              id="role-select-input"
+            <lmd-select
+              controlId="role-select-input"
               data-testid="role-select-input"
+              label="Papel"
+              [options]="roleSelectOptions"
               [value]="roleInput()"
-              (change)="roleInput.set($any($event.target).value)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--text-primary)]"
-            >
-              <option value="editor">editor</option>
-              <option value="admin">admin</option>
-            </select>
+              (valueChange)="roleInput.set($any($event))"
+            />
           </div>
 
           <div class="flex items-end">
@@ -147,15 +147,12 @@ import {
                       {{ user.email || '—' }}
                     </td>
                     <td class="px-4 py-3">
-                      <select
-                        [attr.aria-label]="'Alterar papel de ' + (user.email || user.uid)"
+                      <lmd-select
+                        [ariaLabel]="'Alterar papel de ' + (user.email || user.uid)"
+                        [options]="roleSelectOptions"
                         [value]="user.role || 'editor'"
-                        (change)="changeUserRole(user, $any($event.target).value)"
-                        class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
-                      >
-                        <option value="editor">editor</option>
-                        <option value="admin">admin</option>
-                      </select>
+                        (valueChange)="changeUserRole(user, $any($event))"
+                      />
                     </td>
                     <td class="px-4 py-3 text-right">
                       <button
@@ -217,40 +214,23 @@ import {
           </div>
 
           <div class="flex flex-wrap gap-3">
-            <select
-              aria-label="Filtrar audit_logs por ação"
+            <lmd-select
+              ariaLabel="Filtrar audit_logs por ação"
               data-testid="audit-action-filter"
+              placeholder="Todas as ações"
+              [options]="auditActionSelectOptions"
               [value]="actionFilter()"
-              (change)="onActionFilterChange($event)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
-            >
-              <option value="">Todas as ações</option>
-              <option value="create">create</option>
-              <option value="update">update</option>
-              <option value="delete">delete</option>
-              <option value="sync">sync</option>
-              <option value="import">import</option>
-              <option value="merge">merge</option>
-              <option value="role_change">role_change</option>
-              <option value="cache_rebuild">cache_rebuild</option>
-            </select>
+              (valueChange)="onActionFilterChange($event)"
+            />
 
-            <select
-              aria-label="Filtrar audit_logs por recurso"
+            <lmd-select
+              ariaLabel="Filtrar audit_logs por recurso"
               data-testid="audit-resource-filter"
+              placeholder="Todos os recursos"
+              [options]="auditResourceSelectOptions"
               [value]="resourceFilter()"
-              (change)="onResourceFilterChange($event)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
-            >
-              <option value="">Todos os recursos</option>
-              <option value="bundle">bundle</option>
-              <option value="article">article</option>
-              <option value="video">video</option>
-              <option value="teen_base">teen_base</option>
-              <option value="hug_request">hug_request</option>
-              <option value="storage">storage</option>
-              <option value="user_role">user_role</option>
-            </select>
+              (valueChange)="onResourceFilterChange($event)"
+            />
           </div>
         </div>
 
@@ -512,15 +492,45 @@ export class AdminSettingsComponent implements OnInit {
     });
   }
 
-  onActionFilterChange(event: Event): void {
-    this.actionFilter.set((event.target as HTMLSelectElement).value);
+  readonly roleSelectOptions: readonly LmdSelectOption[] = [
+    { value: 'editor', label: 'editor' },
+    { value: 'admin', label: 'admin' },
+  ];
+
+  readonly auditActionSelectOptions: readonly LmdSelectOption[] = [
+    { value: '', label: 'Todas as ações' },
+    { value: 'create', label: 'create' },
+    { value: 'update', label: 'update' },
+    { value: 'delete', label: 'delete' },
+    { value: 'sync', label: 'sync' },
+    { value: 'import', label: 'import' },
+    { value: 'merge', label: 'merge' },
+    { value: 'role_change', label: 'role_change' },
+    { value: 'cache_rebuild', label: 'cache_rebuild' },
+  ];
+
+  readonly auditResourceSelectOptions: readonly LmdSelectOption[] = [
+    { value: '', label: 'Todos os recursos' },
+    { value: 'bundle', label: 'bundle' },
+    { value: 'article', label: 'article' },
+    { value: 'video', label: 'video' },
+    { value: 'teen_base', label: 'teen_base' },
+    { value: 'hug_request', label: 'hug_request' },
+    { value: 'storage', label: 'storage' },
+    { value: 'user_role', label: 'user_role' },
+  ];
+
+  onActionFilterChange(input: string | Event): void {
+    const value = typeof input === 'string' ? input : (input.target as HTMLSelectElement).value;
+    this.actionFilter.set(value);
     this.logsCursorStack.set([]);
     this.logsCurrentCursor.set(undefined);
     this.loadAuditLogs();
   }
 
-  onResourceFilterChange(event: Event): void {
-    this.resourceFilter.set((event.target as HTMLSelectElement).value);
+  onResourceFilterChange(input: string | Event): void {
+    const value = typeof input === 'string' ? input : (input.target as HTMLSelectElement).value;
+    this.resourceFilter.set(value);
     this.logsCursorStack.set([]);
     this.logsCurrentCursor.set(undefined);
     this.loadAuditLogs();

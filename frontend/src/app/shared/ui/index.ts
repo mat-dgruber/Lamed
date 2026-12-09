@@ -23,3 +23,4 @@ export * from './state-view/pagination.component';
 export * from './state-view/state-view.component';
 export * from './kpi-abracos/kpi-abracos.component';
 export * from './bible-drawer/bible-drawer.component';
+export * from './select/select.component';

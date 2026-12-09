@@ -214,14 +214,31 @@ describe('GuiaDeEstudosComponent', () => {
     bookSearch.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const bookSelect = el.querySelector('#bible-book-select') as HTMLSelectElement;
-    const visibleOptions = Array.from(bookSelect.options).map((o) => o.value);
-    expect(visibleOptions).toContain('João');
+    const pickLmdOption = (selector: string, textMatch: string): void => {
+      const trigger = el.querySelector(selector) as HTMLButtonElement;
+      trigger.click();
+      fixture.detectChanges();
+      const opts = Array.from(
+        trigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+      ) as HTMLButtonElement[];
+      const match = opts.find((o) => o.textContent?.includes(textMatch));
+      expect(match).toBeDefined();
+      match!.click();
+      fixture.detectChanges();
+    };
+
+    const bookTrigger = el.querySelector('#bible-book-select') as HTMLButtonElement;
+    bookTrigger.click();
+    fixture.detectChanges();
+    const visibleOptions = Array.from(
+      bookTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).map((o) => o.textContent?.trim());
+    expect(visibleOptions.some((t) => t?.includes('João'))).toBe(true);
+    bookTrigger.click();
+    fixture.detectChanges();
 
     // Change book to João -> fetches João 1
-    bookSelect.value = 'João';
-    bookSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickLmdOption('#bible-book-select', 'João');
 
     const jo1Req = httpMock.expectOne((r) => r.url === '/api/bible/chapter');
     expect(jo1Req.request.params.get('book')).toBe('João');
@@ -230,10 +247,7 @@ describe('GuiaDeEstudosComponent', () => {
     fixture.detectChanges();
 
     // Change chapter to 3 -> fetches João 3
-    const chapterSelect = el.querySelector('#bible-chapter-select') as HTMLSelectElement;
-    chapterSelect.value = '3';
-    chapterSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickLmdOption('#bible-chapter-select', 'Capítulo 3');
 
     const jo3Req = httpMock.expectOne((r) => r.url === '/api/bible/chapter');
     expect(jo3Req.request.params.get('book')).toBe('João');
@@ -242,10 +256,7 @@ describe('GuiaDeEstudosComponent', () => {
     fixture.detectChanges();
 
     // Select optional verse 16 -> calls getVerse
-    const verseSelect = el.querySelector('#bible-verse-select') as HTMLSelectElement;
-    verseSelect.value = '16';
-    verseSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickLmdOption('#bible-verse-select', 'Versículo 16');
 
     const verseReq = httpMock.expectOne((r) => r.url === '/api/bible/verse');
     expect(verseReq.request.params.get('book')).toBe('João');
@@ -264,9 +275,7 @@ describe('GuiaDeEstudosComponent', () => {
     expect(el.querySelectorAll('[data-testid="bible-verse-number"]')).toHaveLength(1);
 
     // Clear verse selector -> reloads full chapter
-    verseSelect.value = '';
-    verseSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickLmdOption('#bible-verse-select', 'Capítulo inteiro');
 
     const reloadChapterReq = httpMock.expectOne((r) => r.url === '/api/bible/chapter');
     expect(reloadChapterReq.request.params.get('chapter')).toBe('3');
@@ -325,9 +334,13 @@ describe('GuiaDeEstudosComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const pillarSelect = el.querySelector('#trails-pillar-select') as HTMLSelectElement;
-    pillarSelect.value = 'teologia';
-    pillarSelect.dispatchEvent(new Event('change'));
+    const pillarTrigger = el.querySelector('#trails-pillar-select') as HTMLButtonElement;
+    pillarTrigger.click();
+    fixture.detectChanges();
+    const teologiaOpt = Array.from(
+      pillarTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).find((o) => o.textContent?.includes('Teologia')) as HTMLButtonElement;
+    teologiaOpt.click();
     fixture.detectChanges();
 
     expect(el.querySelectorAll('lmd-notched-card')).toHaveLength(1);
@@ -335,9 +348,13 @@ describe('GuiaDeEstudosComponent', () => {
     expect(el.textContent).not.toContain('Profecias & Esperança');
 
     // Simulate reader chapter error and retry
-    const chapterSelect = el.querySelector('#bible-chapter-select') as HTMLSelectElement;
-    chapterSelect.value = '2';
-    chapterSelect.dispatchEvent(new Event('change'));
+    const chapterTrigger = el.querySelector('#bible-chapter-select') as HTMLButtonElement;
+    chapterTrigger.click();
+    fixture.detectChanges();
+    const ch2Opt = Array.from(
+      chapterTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).find((o) => o.textContent?.trim().startsWith('Capítulo 2')) as HTMLButtonElement;
+    ch2Opt.click();
     fixture.detectChanges();
 
     const failedReq = httpMock.expectOne((r) => r.url === '/api/bible/chapter');
@@ -476,15 +493,23 @@ describe('GuiaDeEstudosComponent', () => {
     expect(el.textContent).toContain('Porque Deus amou o mundo.');
 
     // Filter trails by book -> empty combination -> reset filters
-    const trailBookSelect = el.querySelector('#trails-book-select') as HTMLSelectElement;
-    trailBookSelect.value = 'Ap';
-    trailBookSelect.dispatchEvent(new Event('change'));
+    const trailBookTrigger = el.querySelector('#trails-book-select') as HTMLButtonElement;
+    trailBookTrigger.click();
+    fixture.detectChanges();
+    const apOpt = Array.from(
+      trailBookTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).find((o) => o.textContent?.includes('Ap')) as HTMLButtonElement;
+    apOpt.click();
     fixture.detectChanges();
     expect(el.querySelectorAll('lmd-notched-card')).toHaveLength(1);
 
-    const pillarSelect = el.querySelector('#trails-pillar-select') as HTMLSelectElement;
-    pillarSelect.value = 'teologia';
-    pillarSelect.dispatchEvent(new Event('change'));
+    const pillarTrigger = el.querySelector('#trails-pillar-select') as HTMLButtonElement;
+    pillarTrigger.click();
+    fixture.detectChanges();
+    const teologiaOpt = Array.from(
+      pillarTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).find((o) => o.textContent?.includes('Teologia')) as HTMLButtonElement;
+    teologiaOpt.click();
     fixture.detectChanges();
     expect(el.querySelectorAll('lmd-notched-card')).toHaveLength(0);
 

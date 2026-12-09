@@ -133,12 +133,16 @@ describe('BundleListComponent', () => {
     const { fixture, bundleServiceMock } = setup();
 
     // Filter by quarter
-    const quarterSelect = fixture.nativeElement.querySelector(
-      'select[data-filter="quarter"]',
-    ) as HTMLSelectElement;
-    expect(quarterSelect).not.toBeNull();
-    quarterSelect.value = '2026-3';
-    quarterSelect.dispatchEvent(new Event('change'));
+    const quarterHost = fixture.nativeElement.querySelector(
+      'lmd-select[data-filter="quarter"]',
+    ) as HTMLElement;
+    expect(quarterHost).not.toBeNull();
+    (quarterHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const q3Option = Array.from(quarterHost.querySelectorAll('[role="option"]')).find(
+      (o) => o.textContent?.includes('2026') && o.textContent?.includes('3'),
+    ) as HTMLButtonElement;
+    q3Option.click();
     fixture.detectChanges();
 
     expect(bundleServiceMock.list).toHaveBeenLastCalledWith(

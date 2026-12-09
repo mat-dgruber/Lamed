@@ -15,6 +15,8 @@ import { ArticlePillar, ArticleSummary } from '../../core/services/article.servi
 import { ARTICLE_PILLARS, getPillarLabel } from '../../features/articles/article-content.utils';
 import { ArticleRichTextComponent } from '../../features/articles/article-rich-text.component';
 import {
+  LmdSelectComponent,
+  type LmdSelectOption,
   ModalComponent,
   PillButtonComponent,
   SearchBarComponent,
@@ -79,6 +81,7 @@ function splitCsvField(raw: string): string[] {
   standalone: true,
   imports: [
     FormsModule,
+    LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
     StateViewComponent,
@@ -128,17 +131,14 @@ function splitCsvField(raw: string): string[] {
 
             <div>
               <label for="filter-article-pillar" class="sr-only">Filtrar por pilar</label>
-              <select
-                id="filter-article-pillar"
+              <lmd-select
+                controlId="filter-article-pillar"
+                label="Filtrar por pilar"
+                placeholder="Todos os pilares"
+                [options]="pillarFilterSelectOptions"
                 [ngModel]="pillarFilter()"
                 (ngModelChange)="onPillarFilterChange($event)"
-                class="min-h-[44px] rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-xs font-extrabold text-[var(--text-primary)]"
-              >
-                <option value="">Todos os pilares</option>
-                @for (pillar of pillars; track pillar.id) {
-                  <option [value]="pillar.id">{{ pillar.label }}</option>
-                }
-              </select>
+              />
             </div>
           </div>
 
@@ -312,17 +312,14 @@ function splitCsvField(raw: string): string[] {
                   <label for="art-pillar" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                     Pilar *
                   </label>
-                  <select
-                    id="art-pillar"
+                  <lmd-select
+                    controlId="art-pillar"
                     name="pillar"
+                    label="Pilar"
+                    [options]="pillarFormSelectOptions"
                     [ngModel]="form().pillar"
                     (ngModelChange)="patchForm('pillar', $event)"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-                  >
-                    @for (pillar of pillars; track pillar.id) {
-                      <option [value]="pillar.id">{{ pillar.label }}</option>
-                    }
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -706,6 +703,14 @@ export class AdminArticlesComponent implements OnInit {
   private readonly contentEditor = viewChild<ElementRef<HTMLTextAreaElement>>('contentEditor');
 
   readonly pillars = ARTICLE_PILLARS;
+  readonly pillarFilterSelectOptions: readonly LmdSelectOption[] = [
+    { value: '', label: 'Todos os pilares' },
+    ...ARTICLE_PILLARS.map((p) => ({ value: p.id, label: p.label })),
+  ];
+  readonly pillarFormSelectOptions: readonly LmdSelectOption[] = ARTICLE_PILLARS.map((p) => ({
+    value: p.id,
+    label: p.label,
+  }));
   readonly statusFilters: ReadonlyArray<{ id: AdminPublishFilter; label: string }> = [
     { id: 'all', label: 'Todos' },
     { id: 'active', label: 'Publicados' },

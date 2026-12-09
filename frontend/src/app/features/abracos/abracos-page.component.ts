@@ -33,6 +33,8 @@ import {
   BreadcrumbItem,
   BreadcrumbsComponent,
   KpiAbracosComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   NotchedCardComponent,
   PillButtonComponent,
   SculptHeroComponent,
@@ -75,6 +77,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
   imports: [
     ReactiveFormsModule,
     BreadcrumbsComponent,
+    LmdSelectComponent,
     SculptHeroComponent,
     KpiAbracosComponent,
     BrazilMapComponent,
@@ -380,18 +383,14 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
             >
               Filtrar por UF
             </label>
-            <select
-              id="abracos-uf-filter"
-              name="uf_filter"
+            <lmd-select
+              controlId="abracos-uf-filter"
+              label="Filtrar por UF"
+              placeholder="Todas as UFs"
+              [options]="ufFilterSelectOptions()"
               [value]="selectedUf() ?? ''"
-              (change)="onUfSelectChange($event)"
-              class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              <option value="">Todas as UFs</option>
-              @for (state of brazilStates; track state.code) {
-                <option [value]="state.code">{{ state.code }} — {{ state.name }}</option>
-              }
-            </select>
+              (valueChange)="onUfSelectChange($event)"
+            />
           </div>
 
           <div class="flex flex-col justify-center gap-1">
@@ -401,19 +400,14 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
             >
               País / Internacional
             </label>
-            <select
-              id="abracos-country-filter"
-              name="country_filter"
+            <lmd-select
+              controlId="abracos-country-filter"
+              label="País / Internacional"
+              placeholder="Todos os países"
+              [options]="countryFilterSelectOptions()"
               [value]="selectedCountry() ?? ''"
-              (change)="onCountrySelectChange($event)"
-              class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              <option value="">Todos os países</option>
-              <option value="BR">Brasil (BR)</option>
-              @for (entry of internationalEntries(); track entry.code) {
-                <option [value]="entry.code">{{ entry.name }} ({{ entry.code }})</option>
-              }
-            </select>
+              (valueChange)="onCountrySelectChange($event)"
+            />
           </div>
         </div>
 
@@ -676,20 +670,15 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
                   }
                 </label>
                 @if (isBrazilRequest()) {
-                  <select
-                    id="hug-state-code"
+                  <lmd-select
+                    controlId="hug-state-code"
                     formControlName="state_code"
-                    [attr.aria-invalid]="isFieldInvalid('state_code') ? 'true' : null"
-                    [attr.aria-describedby]="isFieldInvalid('state_code') ? 'hug-state-err' : null"
-                    class="min-h-[48px] w-full rounded-xl border bg-[var(--bg-surface)] px-4 text-base text-[var(--text-primary)]"
-                    [class.border-[var(--status-danger)]]="isFieldInvalid('state_code')"
-                    [class.border-[var(--border-strong)]]="!isFieldInvalid('state_code')"
-                  >
-                    <option value="">Selecione a UF</option>
-                    @for (state of brazilStates; track state.code) {
-                      <option [value]="state.code">{{ state.code }} — {{ state.name }}</option>
-                    }
-                  </select>
+                    label="Estado (UF)"
+                    placeholder="Selecione a UF"
+                    [options]="ufFormSelectOptions()"
+                    [ariaInvalid]="isFieldInvalid('state_code')"
+                    [ariaDescribedBy]="isFieldInvalid('state_code') ? 'hug-state-err' : null"
+                  />
                 } @else {
                   <input
                     id="hug-state-code"
@@ -730,6 +719,9 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
                 [class.border-[var(--status-danger)]]="isFieldInvalid('message')"
                 [class.border-[var(--border-strong)]]="!isFieldInvalid('message')"
               ></textarea>
+              <p class="text-xs text-[var(--text-muted)]">
+                Proteção de menores (LGPD Art. 14): não informe telefone, WhatsApp, e-mail ou nome pessoal no recado.
+              </p>
               @if (isFieldInvalid('message')) {
                 <p id="hug-message-err" class="flex items-center gap-1.5 text-xs font-bold text-[var(--status-danger)]">
                   <span aria-hidden="true">!</span>
@@ -932,8 +924,27 @@ export class AbracosPageComponent implements OnInit {
     this.rankingTrigger$.next();
   }
 
-  onUfSelectChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim();
+  readonly ufFilterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todas as UFs' },
+    ...this.brazilStates.map((s) => ({ value: s.code, label: `${s.code} — ${s.name}` })),
+  ]);
+
+  readonly ufFormSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Selecione a UF' },
+    ...this.brazilStates.map((s) => ({ value: s.code, label: `${s.code} — ${s.name}` })),
+  ]);
+
+  readonly countryFilterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os países' },
+    { value: 'BR', label: 'Brasil (BR)' },
+    ...this.internationalEntries().map((e) => ({
+      value: e.code,
+      label: `${e.name} (${e.code})`,
+    })),
+  ]);
+
+  onUfSelectChange(rawValue: string): void {
+    const value = rawValue.trim();
     this.onUfSelected(value || null);
   }
 
@@ -947,8 +958,8 @@ export class AbracosPageComponent implements OnInit {
     this.rankingTrigger$.next();
   }
 
-  onCountrySelectChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim().toUpperCase();
+  onCountrySelectChange(rawValue: string): void {
+    const value = rawValue.trim().toUpperCase();
     this.selectedCountry.set(value || null);
     if (value && value !== 'BR') {
       this.selectedUf.set(null);

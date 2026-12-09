@@ -17,6 +17,8 @@ import { BibleService } from '../../core/services/bible.service';
 import {
   BreadcrumbItem,
   BreadcrumbsComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   NotchedCardComponent,
   PillButtonComponent,
   SculptHeroComponent,
@@ -59,6 +61,7 @@ const QUICK_PASSAGES: ReadonlyArray<{
   imports: [
     RouterLink,
     BreadcrumbsComponent,
+    LmdSelectComponent,
     SculptHeroComponent,
     NotchedCardComponent,
     PillButtonComponent,
@@ -200,19 +203,13 @@ const QUICK_PASSAGES: ReadonlyArray<{
             >
               Livro (66 livros PT-BR)
             </label>
-            <select
-              id="bible-book-select"
-              name="bible_book"
+            <lmd-select
+              controlId="bible-book-select"
+              label="Livro (66 livros PT-BR)"
+              [options]="bookSelectOptions()"
               [value]="selectedBookName()"
-              (change)="onBookSelectChange($event)"
-              class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              @for (book of filteredBooks(); track book.name) {
-                <option [value]="book.name">
-                  {{ book.name }} ({{ book.abbr }})
-                </option>
-              }
-            </select>
+              (valueChange)="onBookSelectChange($event)"
+            />
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -222,17 +219,13 @@ const QUICK_PASSAGES: ReadonlyArray<{
             >
               Capítulo
             </label>
-            <select
-              id="bible-chapter-select"
-              name="bible_chapter"
-              [value]="selectedChapter()"
-              (change)="onChapterSelectChange($event)"
-              class="tabular-nums min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              @for (chapter of chapterOptions(); track chapter) {
-                <option [value]="chapter">Capítulo {{ chapter }}</option>
-              }
-            </select>
+            <lmd-select
+              controlId="bible-chapter-select"
+              label="Capítulo"
+              [options]="chapterSelectOptions()"
+              [value]="selectedChapter().toString()"
+              (valueChange)="onChapterSelectChange($event)"
+            />
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -242,18 +235,14 @@ const QUICK_PASSAGES: ReadonlyArray<{
             >
               Versículo (opcional)
             </label>
-            <select
-              id="bible-verse-select"
-              name="bible_verse"
-              [value]="selectedVerse() ?? ''"
-              (change)="onVerseSelectChange($event)"
-              class="tabular-nums min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              <option value="">Capítulo inteiro</option>
-              @for (verseNum of verseOptions(); track verseNum) {
-                <option [value]="verseNum">Versículo {{ verseNum }}</option>
-              }
-            </select>
+            <lmd-select
+              controlId="bible-verse-select"
+              label="Versículo (opcional)"
+              placeholder="Capítulo inteiro"
+              [options]="verseSelectOptions()"
+              [value]="selectedVerse()?.toString() ?? ''"
+              (valueChange)="onVerseSelectChange($event)"
+            />
           </div>
         </div>
 
@@ -336,18 +325,14 @@ const QUICK_PASSAGES: ReadonlyArray<{
               >
                 Pilar Editorial
               </label>
-              <select
-                id="trails-pillar-select"
-                name="trail_pillar"
+              <lmd-select
+                controlId="trails-pillar-select"
+                label="Pilar Editorial"
+                placeholder="Todos os pilares"
+                [options]="trailPillarSelectOptions()"
                 [value]="selectedTrailPillar()"
-                (change)="onTrailPillarChange($event)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-              >
-                <option value="">Todos os pilares</option>
-                @for (pillar of availableTrailPillars(); track pillar) {
-                  <option [value]="pillar">{{ pillarLabel(pillar) }}</option>
-                }
-              </select>
+                (valueChange)="onTrailPillarChange($event)"
+              />
             </div>
 
             <div class="flex flex-col gap-1">
@@ -357,18 +342,14 @@ const QUICK_PASSAGES: ReadonlyArray<{
               >
                 Livro na Trilha
               </label>
-              <select
-                id="trails-book-select"
-                name="trail_book"
+              <lmd-select
+                controlId="trails-book-select"
+                label="Livro na Trilha"
+                placeholder="Todos os livros"
+                [options]="trailBookSelectOptions()"
                 [value]="selectedTrailBook()"
-                (change)="onTrailBookChange($event)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-              >
-                <option value="">Todos os livros</option>
-                @for (bookCode of availableTrailBooks(); track bookCode) {
-                  <option [value]="bookCode">{{ bookCode }}</option>
-                }
-              </select>
+                (valueChange)="onTrailBookChange($event)"
+              />
             </div>
           </div>
         </div>
@@ -633,8 +614,46 @@ export class GuiaDeEstudosComponent implements OnInit {
     this.bookQuery.set(value);
   }
 
-  onBookSelectChange(event: Event): void {
-    const bookName = (event.target as HTMLSelectElement).value.trim();
+  readonly bookSelectOptions = computed<readonly LmdSelectOption[]>(() =>
+    this.filteredBooks().map((book) => ({
+      value: book.name,
+      label: `${book.name} (${book.abbr})`,
+    })),
+  );
+
+  readonly chapterSelectOptions = computed<readonly LmdSelectOption[]>(() =>
+    this.chapterOptions().map((c) => ({
+      value: String(c),
+      label: `Capítulo ${c}`,
+    })),
+  );
+
+  readonly verseSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Capítulo inteiro' },
+    ...this.verseOptions().map((v) => ({
+      value: String(v),
+      label: `Versículo ${v}`,
+    })),
+  ]);
+
+  readonly trailPillarSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os pilares' },
+    ...this.availableTrailPillars().map((p) => ({
+      value: p,
+      label: this.pillarLabel(p),
+    })),
+  ]);
+
+  readonly trailBookSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os livros' },
+    ...this.availableTrailBooks().map((b) => ({
+      value: b,
+      label: b,
+    })),
+  ]);
+
+  onBookSelectChange(rawValue: string): void {
+    const bookName = rawValue.trim();
     if (!bookName || bookName === this.selectedBookName()) {
       return;
     }
@@ -645,8 +664,8 @@ export class GuiaDeEstudosComponent implements OnInit {
     this.loadPassage();
   }
 
-  onChapterSelectChange(event: Event): void {
-    const parsed = Number.parseInt((event.target as HTMLSelectElement).value, 10);
+  onChapterSelectChange(rawValue: string): void {
+    const parsed = Number.parseInt(rawValue, 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed === this.selectedChapter()) {
       return;
     }
@@ -656,8 +675,8 @@ export class GuiaDeEstudosComponent implements OnInit {
     this.loadPassage();
   }
 
-  onVerseSelectChange(event: Event): void {
-    const raw = (event.target as HTMLSelectElement).value.trim();
+  onVerseSelectChange(rawValue: string): void {
+    const raw = rawValue.trim();
     if (!raw) {
       if (this.selectedVerse() !== null) {
         this.selectedVerse.set(null);
@@ -738,12 +757,12 @@ export class GuiaDeEstudosComponent implements OnInit {
     }
   }
 
-  onTrailPillarChange(event: Event): void {
-    this.selectedTrailPillar.set((event.target as HTMLSelectElement).value.trim());
+  onTrailPillarChange(rawValue: string): void {
+    this.selectedTrailPillar.set(rawValue.trim());
   }
 
-  onTrailBookChange(event: Event): void {
-    this.selectedTrailBook.set((event.target as HTMLSelectElement).value.trim());
+  onTrailBookChange(rawValue: string): void {
+    this.selectedTrailBook.set(rawValue.trim());
   }
 
   resetTrailFilters(): void {

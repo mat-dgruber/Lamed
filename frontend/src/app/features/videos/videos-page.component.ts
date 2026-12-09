@@ -26,6 +26,8 @@ import {
 import {
   BreadcrumbItem,
   BreadcrumbsComponent,
+  LmdSelectComponent,
+  type LmdSelectOption,
   ModalComponent,
   NotchedCardComponent,
   PaginationComponent,
@@ -57,6 +59,7 @@ const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
   imports: [
     NgTemplateOutlet,
     BreadcrumbsComponent,
+    LmdSelectComponent,
     SculptHeroComponent,
     NotchedCardComponent,
     TabsComponent,
@@ -165,18 +168,14 @@ const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
             >
               Trimestre / Playlist
             </label>
-            <select
-              id="videos-quarter-select"
-              name="quarter_key"
+            <lmd-select
+              controlId="videos-quarter-select"
+              label="Trimestre / Playlist"
+              placeholder="Todos os trimestres"
+              [options]="quarterSelectOptions()"
               [value]="selectedQuarter()"
-              (change)="onQuarterChange($event)"
-              class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)]"
-            >
-              <option value="">Todos os trimestres</option>
-              @for (quarter of availableQuarters(); track quarter) {
-                <option [value]="quarter">{{ formatQuarterLabel(quarter) }}</option>
-              }
-            </select>
+              (valueChange)="onQuarterChange($event)"
+            />
           </div>
         </div>
 
@@ -540,9 +539,16 @@ export class VideosPageComponent implements OnInit {
     this.loadTrigger$.next();
   }
 
-  onQuarterChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value.trim();
-    this.selectedQuarter.set(value);
+  readonly quarterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Todos os trimestres' },
+    ...this.availableQuarters().map((q) => ({
+      value: q,
+      label: this.formatQuarterLabel(q),
+    })),
+  ]);
+
+  onQuarterChange(rawValue: string): void {
+    this.selectedQuarter.set(rawValue.trim());
     this.resetPagination();
     this.loadTrigger$.next();
   }

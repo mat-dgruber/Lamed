@@ -24,6 +24,17 @@ import {
       --lmd-map-label-light: var(--lamed-parchment-50, #fffaf2);
     }
 
+    :host-context([data-theme='dark']) {
+      --lmd-map-tier-0: var(--lamed-earth-800, #41301f);
+      --lmd-map-tier-1: #6b4c2a;
+      --lmd-map-tier-2: var(--lamed-amber-500, #f8941b);
+      --lmd-map-tier-3: #c2410c;
+      --lmd-map-tier-4: var(--lamed-wine-700, #940312);
+      --lmd-map-stroke: var(--lamed-earth-200, #e8d9c7);
+      --lmd-map-label-dark: var(--lamed-parchment-50, #fffaf2);
+      --lmd-map-label-light: var(--lamed-parchment-50, #fffaf2);
+    }
+
     :host-context([data-theme='high-contrast']) {
       --lmd-map-tier-0: #111111;
       --lmd-map-tier-1: #41301f;
@@ -78,8 +89,8 @@ import {
     }
 
     .lmd-uf-path[aria-pressed='true'] {
-      stroke: var(--border-focus);
-      stroke-width: 3.25;
+      stroke: var(--text-primary);
+      stroke-width: 3.5;
       transform: scale(1.035);
     }
 

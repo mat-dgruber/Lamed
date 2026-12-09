@@ -7,10 +7,18 @@ export default defineConfig({
   retries: process.env['CI'] ? 2 : 0,
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
-    baseURL: process.env['BASE_URL'] ?? 'http://localhost:4200',
+    baseURL: process.env['BASE_URL'] ?? 'http://localhost:4000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
+  webServer: process.env['BASE_URL']
+    ? undefined
+    : {
+        command: 'PORT=4000 node dist/lamed-frontend/server/server.mjs',
+        url: 'http://localhost:4000',
+        reuseExistingServer: !process.env['CI'],
+        timeout: 60_000,
+      },
   projects: [
     {
       name: 'mobile-android',

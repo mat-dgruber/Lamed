@@ -73,10 +73,10 @@ describe('SobreComponent', () => {
 
     // Bloco 3: Linha do Tempo 2020 -> Hoje + oração editorial
     const timeline = el.querySelector('[data-sobre-timeline]');
-    expect(timeline?.textContent).toContain('A Semente');
-    expect(timeline?.textContent).toContain('Março de 2020');
-    expect(timeline?.textContent).toContain('A Virada');
-    expect(timeline?.textContent).toContain('O Ecossistema Hoje');
+    expect(timeline?.textContent).toContain('Cultos Domésticos & O Povo da Bíblia');
+    expect(timeline?.textContent).toContain('O Chamado para o YouTube');
+    expect(timeline?.textContent).toContain('Mais de 11.700 Pessoas por Semana');
+    expect(timeline?.textContent).toContain('Ecossistema Lamed (@Lamed148)');
     expect(el.querySelector('blockquote')?.textContent).toContain(
       'Todo vídeo ou artigo postado tem um propósito',
     );
@@ -115,7 +115,7 @@ describe('SobreComponent', () => {
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain('Matheus Diniz');
     expect(dialog?.textContent).toContain('Apresentador');
-    expect(dialog?.textContent).toContain('Salmos 119:105');
+    expect(dialog?.textContent).toContain('Atos 20:24');
 
     const closeBtn = dialog!.querySelector<HTMLButtonElement>('button[aria-label="Fechar janela"]');
     closeBtn!.click();

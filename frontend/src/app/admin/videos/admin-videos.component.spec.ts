@@ -169,9 +169,13 @@ describe('AdminVideosComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const quarterSelect = el.querySelector('[data-testid="quarter-filter"]') as HTMLSelectElement;
-    quarterSelect.value = '2026-Q3';
-    quarterSelect.dispatchEvent(new Event('change'));
+    const quarterHost = el.querySelector('lmd-select[data-testid="quarter-filter"]') as HTMLElement;
+    (quarterHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const q3Opt = Array.from(quarterHost.querySelectorAll('[role="option"]')).find((o) =>
+      o.textContent?.includes('2026-Q3'),
+    ) as HTMLButtonElement;
+    q3Opt.click();
     fixture.detectChanges();
 
     const qReq = httpMock.expectOne(

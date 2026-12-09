@@ -11,6 +11,8 @@ import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { BundleResource, BundleSummary } from '../../core/services/bundle.service';
 import {
+  LmdSelectComponent,
+  type LmdSelectOption,
   ModalComponent,
   PillButtonComponent,
   SearchBarComponent,
@@ -69,6 +71,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
   standalone: true,
   imports: [
     FormsModule,
+    LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
     StateViewComponent,
@@ -490,21 +493,14 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 </div>
                 <div class="sm:col-span-3">
                   <label [for]="'res-type-' + idx" class="sr-only">Tipo do recurso</label>
-                  <select
-                    [id]="'res-type-' + idx"
+                  <lmd-select
+                    [controlId]="'res-type-' + idx"
+                    label="Tipo do recurso"
+                    [options]="resourceTypeSelectOptions"
                     [ngModel]="res.type"
                     (ngModelChange)="updateResource(idx, 'type', $event)"
                     [ngModelOptions]="{ standalone: true }"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
-                  >
-                    <option value="pdf">PDF</option>
-                    <option value="slides">Slides</option>
-                    <option value="infografico">Infográfico</option>
-                    <option value="audio">Áudio</option>
-                    <option value="video">Vídeo</option>
-                    <option value="mapa_mental">Mapa Mental</option>
-                    <option value="guia">Guia</option>
-                  </select>
+                  />
                 </div>
                 <div class="sm:col-span-4">
                   <label [for]="'res-url-' + idx" class="sr-only">URL do recurso</label>
@@ -616,6 +612,16 @@ export class AdminBundlesComponent implements OnInit {
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
   readonly viewState = signal<ViewState>('loading');
+  readonly resourceTypeSelectOptions: readonly LmdSelectOption[] = [
+    { value: 'pdf', label: 'PDF' },
+    { value: 'slides', label: 'Slides' },
+    { value: 'infografico', label: 'Infográfico' },
+    { value: 'audio', label: 'Áudio' },
+    { value: 'video', label: 'Vídeo' },
+    { value: 'mapa_mental', label: 'Mapa Mental' },
+    { value: 'guia', label: 'Guia' },
+  ];
+
   readonly bundles = signal<readonly BundleSummary[]>([]);
   readonly searchQuery = signal('');
   readonly statusFilter = signal<AdminPublishFilter>('all');

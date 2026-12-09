@@ -136,11 +136,12 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
               Escola Sabatina &amp; Exegese Bíblica
             </p>
             <h1 id="home-hero-heading" class="font-extrabold tracking-tight text-[var(--text-primary)]">
-              Estudos bíblicos profundos, visuais e gratuitos para cada semana
+              Onde você estuda a Bíblia de um jeito diferenciado
             </h1>
             <p class="reading-measure text-base leading-relaxed text-[var(--text-body)]">
-              Slides, PDFs, infográficos e aulas em vídeo para adolescentes, jovens e professores
-              mergulharem nas Escrituras com clareza histórico-gramatical.
+              Materiais semanais gratuitos — slides, PDFs, infográficos e guias — junto com estudos
+              bíblicos e exegéticos para adolescentes, jovens e professores mergulharem nas
+              Escrituras.
             </p>
           </div>
 

@@ -247,36 +247,32 @@ describe('ArticleListComponent', () => {
     initialReq.flush({ items: [], next_cursor: null, total: 0 });
     fixture.detectChanges();
 
-    const authorSelect = fixture.nativeElement.querySelector(
-      'select[data-filter="author"]',
-    ) as HTMLSelectElement;
-    authorSelect.value = 'Lamed';
-    authorSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    const pickFilter = (filter: string, label: string): void => {
+      const host = fixture.nativeElement.querySelector(`lmd-select[data-filter="${filter}"]`) as HTMLElement;
+      (host.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const opt = Array.from(host.querySelectorAll('[role="option"]')).find((o) =>
+        o.textContent?.includes(label),
+      ) as HTMLButtonElement;
+      opt.click();
+      fixture.detectChanges();
+    };
+
+    pickFilter('author', 'Lamed');
 
     const authorReq = httpMock.expectOne((r) => r.url === '/api/articles/');
     expect(authorReq.request.params.get('author')).toBe('Lamed');
     authorReq.flush({ items: [], next_cursor: null });
     fixture.detectChanges();
 
-    const bookSelect = fixture.nativeElement.querySelector(
-      'select[data-filter="book"]',
-    ) as HTMLSelectElement;
-    bookSelect.value = 'Daniel';
-    bookSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickFilter('book', 'Daniel');
 
     const bookReq = httpMock.expectOne((r) => r.url === '/api/articles/');
     expect(bookReq.request.params.get('book')).toBe('Daniel');
     bookReq.flush({ items: [], next_cursor: null });
     fixture.detectChanges();
 
-    const seriesSelect = fixture.nativeElement.querySelector(
-      'select[data-filter="series"]',
-    ) as HTMLSelectElement;
-    seriesSelect.value = 'pentateuco';
-    seriesSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    pickFilter('series', 'pentateuco');
 
     const seriesReq = httpMock.expectOne((r) => r.url === '/api/articles/');
     expect(seriesReq.request.params.get('series_id')).toBe('pentateuco');
