@@ -84,6 +84,37 @@ describe('ShareBarComponent', () => {
     expect(toastService.toasts().some((t) => t.tone === 'danger')).toBe(true);
   });
 
+  it('keeps visible labels by default and switches to icon-only channels with accessible names when compact', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ShareBarComponent],
+    }).compileComponents();
+
+    const defaultFixture = TestBed.createComponent(ShareBarComponent);
+    defaultFixture.componentRef.setInput('title', 'Estudo');
+    defaultFixture.detectChanges();
+    const defaultWa = defaultFixture.nativeElement.querySelector(
+      'a[data-share="whatsapp"]',
+    ) as HTMLAnchorElement;
+    expect(defaultWa.textContent).toContain('WhatsApp');
+    expect(defaultWa.getAttribute('aria-label')).toBeNull();
+
+    const compactFixture = TestBed.createComponent(ShareBarComponent);
+    compactFixture.componentRef.setInput('title', 'Estudo');
+    compactFixture.componentRef.setInput('compact', true);
+    compactFixture.detectChanges();
+
+    const compactWa = compactFixture.nativeElement.querySelector(
+      'a[data-share="whatsapp"]',
+    ) as HTMLAnchorElement;
+    const compactCopy = compactFixture.nativeElement.querySelector(
+      'button[data-share="copy"]',
+    ) as HTMLButtonElement;
+    expect(compactWa.getAttribute('aria-label')).toBe('Compartilhar no WhatsApp');
+    expect(compactWa.querySelector('span')).toBeNull();
+    expect(compactCopy.getAttribute('aria-label')).toBe('Copiar link');
+    expect(compactCopy.querySelector('span')).toBeNull();
+  });
+
   it('uses execCommand fallback when navigator.clipboard is unavailable', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: undefined,
