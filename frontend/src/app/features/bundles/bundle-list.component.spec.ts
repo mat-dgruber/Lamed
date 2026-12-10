@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeoService } from '../../core/seo/seo.service';
 import {
@@ -26,7 +26,11 @@ const MOCK_LATEST: BundleDetail = {
   resource_types: ['pdf', 'slides', 'infografico', 'audio', 'video'],
   is_active: true,
   published_at: '2026-12-05T10:00:00Z',
-  resources: [],
+  resources: [
+    { title: 'Slides', type: 'slides', url: 'https://drive.google.com/s1' },
+    { title: 'Guia', type: 'pdf', url: 'https://drive.google.com/p1' },
+    { title: 'Podcast', type: 'audio', url: 'https://drive.google.com/a1' },
+  ],
 };
 
 const MOCK_ITEMS: BundleSummary[] = [
@@ -90,32 +94,134 @@ describe('BundleListComponent', () => {
     return { fixture, bundleServiceMock, seo };
   }
 
-  it('highlights the latest bundle with Abrir Kit da Aula and Baixar Tudo (.ZIP) CTAs', () => {
+  function findAnchorByText(root: HTMLElement, text: string): HTMLAnchorElement | undefined {
+    return Array.from(root.querySelectorAll('a')).find((a) =>
+      a.textContent?.includes(text),
+    ) as HTMLAnchorElement | undefined;
+  }
+
+  it('highlights the latest bundle in a split featured block with Abrir Kit da Aula and Baixar Tudo (.ZIP) CTAs', () => {
     const { fixture, bundleServiceMock } = setup();
 
     expect(bundleServiceMock.getLatest).toHaveBeenCalledTimes(1);
-    const hero = fixture.nativeElement.querySelector('lmd-sculpt-hero') as HTMLElement;
-    expect(hero).not.toBeNull();
-    expect(hero.textContent).toContain('Lição 10 — Esperança na Tempestade');
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured).not.toBeNull();
+    expect(featured.textContent).toContain('Lição 10 — Esperança na Tempestade');
 
-    const openCta = hero.querySelector('a[href="/bundle/bundle-2026-q4-l10"]') as HTMLAnchorElement;
-    expect(openCta).not.toBeNull();
-    expect(openCta.textContent).toContain('Abrir Kit da Aula');
+    const openCta = findAnchorByText(featured, 'Abrir Kit da Aula');
+    expect(openCta).toBeDefined();
+    expect(openCta?.getAttribute('href')).toBe('/bundle/bundle-2026-q4-l10');
 
-    const zipCta = hero.querySelector(
-      'a[href="https://storage.googleapis.com/lamed-bundles/2026-Q4-L10.zip"]',
-    ) as HTMLAnchorElement;
-    expect(zipCta).not.toBeNull();
-    expect(zipCta.textContent).toContain('Baixar Tudo (.ZIP)');
+    const zipCta = findAnchorByText(featured, 'Baixar Tudo (.ZIP)');
+    expect(zipCta).toBeDefined();
+    expect(zipCta?.getAttribute('href')).toBe(
+      'https://storage.googleapis.com/lamed-bundles/2026-Q4-L10.zip',
+    );
   });
 
-  it('renders notched cards grid and emits CollectionPage + ItemList JSON-LD', () => {
+  it('shows the featured video only as a small corner pill on the cover, not inside the content block', () => {
+    const { fixture } = setup();
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent?.match(/Vídeo da lição/g)).toHaveLength(1);
+    expect(featured.textContent).not.toContain('Vídeo Principal');
+
+    const pill = Array.from(featured.querySelectorAll('span')).find((el) =>
+      el.textContent?.includes('Vídeo da lição'),
+    ) as HTMLElement;
+    expect(pill.classList.contains('top-3')).toBe(true);
+    expect(pill.classList.contains('left-3')).toBe(true);
+  });
+
+  it('renders the featured block on neutral surface, without the wine background', () => {
+    const { fixture } = setup();
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.classList.contains('bg-[var(--bg-sculpt)]')).toBe(false);
+    expect(featured.classList.contains('bg-[var(--bg-surface)]')).toBe(true);
+  });
+
+  it('draws each content chip with a thin outline instead of a filled background', () => {
+    const { fixture } = setup();
+
+    const section = fixture.nativeElement.querySelector(
+      '[aria-labelledby="featured-bundle-content-heading"]',
+    ) as HTMLElement;
+    const chips = Array.from(section.querySelectorAll('li')) as HTMLElement[];
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      expect(chip.classList.contains('border')).toBe(true);
+      expect(chip.classList.contains('bg-[var(--bg-surface-warm)]')).toBe(false);
+    }
+  });
+
+  it('shows the content block with one chip per material type and its count', () => {
+    const { fixture } = setup();
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent).toContain('Conteúdo Deste Estudo');
+    expect(featured.textContent).toContain('PDF ×1');
+    expect(featured.textContent).toContain('Slides ×1');
+    expect(featured.textContent).toContain('Áudio ×1');
+    expect(featured.textContent).not.toContain('Materiais para Download');
+    expect(featured.textContent).not.toContain('Arquivos:');
+  });
+
+  it('groups repeated material types into a single chip with the total count', () => {
+    const { fixture } = setup({
+      latest$: of({
+        ...MOCK_LATEST,
+        resources: [
+          { title: 'Guia 1', type: 'pdf', url: 'https://drive.google.com/p1' },
+          { title: 'Guia 2', type: 'pdf', url: 'https://drive.google.com/p2' },
+          { title: 'Slides', type: 'slides', url: 'https://drive.google.com/s1' },
+        ],
+      }),
+    });
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent).toContain('PDF ×2');
+    expect(featured.textContent).toContain('Slides ×1');
+  });
+
+  it('falls back to resource_types with one chip per type when the resources list is missing', () => {
+    const { fixture } = setup({
+      latest$: of({ ...MOCK_LATEST, resources: [], resource_types: ['pdf', 'slides'] }),
+    });
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent).toContain('PDF ×1');
+    expect(featured.textContent).toContain('Slides ×1');
+  });
+
+  it('groups unknown or missing material types under Outros', () => {
+    const { fixture } = setup({
+      latest$: of({
+        ...MOCK_LATEST,
+        resources: [{ title: 'Extra', type: 'kit_extra', url: 'https://drive.google.com/x1' }],
+      }),
+    });
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent).toContain('Outros ×1');
+  });
+
+  it('hides the content block when the bundle has no materials at all', () => {
+    const { fixture } = setup({
+      latest$: of({ ...MOCK_LATEST, resources: [], resource_types: [] }),
+    });
+
+    const featured = fixture.nativeElement.querySelector('[data-featured-bundle]') as HTMLElement;
+    expect(featured.textContent).not.toContain('Conteúdo Deste Estudo');
+  });
+
+  it('renders the grid of bundle cards without repeating the featured bundle and emits CollectionPage + ItemList JSON-LD', () => {
     const { fixture, seo } = setup();
 
-    const cards = fixture.nativeElement.querySelectorAll('lmd-notched-card');
-    expect(cards.length).toBe(2);
-    expect(cards[0].textContent).toContain('2026-Q4-L10');
-    expect(cards[0].textContent).toContain('5 recursos');
+    const cards = fixture.nativeElement.querySelectorAll('[data-bundle-card]');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('2026-Q3-L05');
+    expect(cards[0].textContent).toContain('3 recursos');
 
     const config = seo.currentConfig();
     expect(config?.path).toBe('/materiais-extras');
@@ -220,7 +326,8 @@ describe('BundleListComponent', () => {
     retryBtn.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('lmd-notched-card').length).toBe(2);
+    // Página 1 sem filtros: o destaque sai do grid, sobra 1 card.
+    expect(fixture.nativeElement.querySelectorAll('[data-bundle-card]').length).toBe(1);
   });
 
   it('shows empty state when no bundles match filters and clears filters on action', () => {
@@ -237,6 +344,43 @@ describe('BundleListComponent', () => {
     clearBtn.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('lmd-notched-card').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('[data-bundle-card]').length).toBe(1);
+  });
+
+  it('does not render the kicker above the title', () => {
+    const { fixture } = setup();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Biblioteca da Escola Sabatina');
+  });
+
+  it('keeps a single h1 and no featured block when there is no latest bundle', () => {
+    const { fixture } = setup({ latest$: throwError(() => new Error('offline')) as never });
+
+    expect(fixture.nativeElement.querySelector('[data-featured-bundle]')).toBeNull();
+    const headings = fixture.nativeElement.querySelectorAll('h1');
+    expect(headings.length).toBe(1);
+    expect(headings[0].textContent).toContain('Materiais Extras');
+  });
+
+  it('ignores a stale list response that resolves after a newer filter request', () => {
+    const { fixture, bundleServiceMock } = setup();
+    const staleResponse$ = new Subject<BundleListResponse>();
+    const freshResponse$ = new Subject<BundleListResponse>();
+    bundleServiceMock.list.mockReturnValueOnce(staleResponse$.asObservable() as never);
+    bundleServiceMock.list.mockReturnValueOnce(freshResponse$.asObservable() as never);
+
+    (fixture.nativeElement.querySelector('button[data-resource-type="slides"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[data-resource-type="all"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    freshResponse$.next({ items: [MOCK_ITEMS[1]], next_cursor: null, total: 1 });
+    freshResponse$.complete();
+    staleResponse$.next({ items: MOCK_ITEMS, next_cursor: null, total: 2 });
+    staleResponse$.complete();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('[data-bundle-card]').length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('1 kits disponíveis');
   });
 });

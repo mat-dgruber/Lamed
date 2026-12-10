@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import type { Subscription } from 'rxjs';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import {
   BundleDetail,
@@ -21,10 +23,8 @@ import {
   BreadcrumbsComponent,
   LmdSelectComponent,
   type LmdSelectOption,
-  NotchedCardComponent,
   PaginationComponent,
   PillButtonComponent,
-  SculptHeroComponent,
   SearchBarComponent,
   StateViewComponent,
   ViewState,
@@ -34,8 +34,10 @@ import {
   formatBundleDate,
   formatBundleEyebrow,
   getResourceTypeLabel,
+  OTHER_RESOURCE_KEY,
   RESOURCE_TYPE_OPTIONS,
   resolveBundleThumbnail,
+  resolveResourceTypeKey,
 } from './bundle-ui.utils';
 
 const SITE_ORIGIN = 'https://lamed148.com.br';
@@ -45,10 +47,9 @@ const PAGE_LIMIT = 12;
   selector: 'lmd-bundle-list',
   standalone: true,
   imports: [
+    RouterLink,
     BreadcrumbsComponent,
     LmdSelectComponent,
-    SculptHeroComponent,
-    NotchedCardComponent,
     SearchBarComponent,
     PillButtonComponent,
     StateViewComponent,
@@ -56,96 +57,258 @@ const PAGE_LIMIT = 12;
     GoogleDriveImagePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    /* Card no padrão de Artigos: borda diamante com canto de ação (fallback retangular) */
+    .lmd-bundle-card {
+      --check: 2.75rem;
+      --gap: 0.45rem;
+      --r: calc(var(--check) / 2 + var(--gap));
+      --c: calc(var(--r) * 1.41421356);
+
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 1rem;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      padding: 1.25rem;
+      transition:
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .lmd-bundle-card-action {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface-warm);
+      color: var(--brand-accent);
+      transition:
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @supports (border-shape: polygon(0 0, 100% 0, 100% 100%)) {
+      .lmd-bundle-card {
+        border-radius: 1rem;
+        border: 1.5px solid var(--border-strong);
+        border-shape: polygon(
+          round var(--r),
+          0 0,
+          calc(100% - var(--c)) 0,
+          calc(100% - var(--c) * 2) var(--c),
+          calc(100% - var(--c)) calc(var(--c) * 2),
+          100% var(--c),
+          100% 100%,
+          0 100%
+        );
+      }
+
+      .lmd-bundle-card-action {
+        top: 0;
+        right: 0;
+        width: var(--check);
+        height: var(--check);
+        transform: translate(calc(50% - var(--c)), calc(var(--c) - 50%));
+        background-color: var(--brand-action);
+        border-color: var(--brand-action);
+        color: var(--text-on-action);
+      }
+    }
+
+    @media (hover: hover) {
+      .lmd-bundle-card:hover {
+        border-color: var(--brand-action);
+        transform: translateY(-2px);
+      }
+
+      .lmd-bundle-card:hover .lmd-bundle-card-action {
+        background-color: var(--brand-action);
+        border-color: var(--brand-action);
+        color: var(--text-on-action);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-bundle-card,
+      .lmd-bundle-card-action {
+        transition-duration: 0.01ms;
+      }
+
+      .lmd-bundle-card:hover {
+        transform: none;
+      }
+    }
+  `,
   template: `
-    <div class="mx-auto w-full max-w-6xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="mx-auto w-full max-w-6xl space-y-10 px-4 py-6 sm:px-6 lg:px-8">
       <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/materiais-extras" />
 
-      <header class="space-y-3">
-        <p class="text-xs font-extrabold uppercase tracking-widest text-[var(--brand-accent)]">
-          Biblioteca da Escola Sabatina
-        </p>
-        <h1 class="text-balance font-extrabold tracking-tight text-[var(--text-primary)]">
+      <!-- 1. Cabeçalho editorial centralizado (mesmo padrão de Artigos) -->
+      <header class="mx-auto max-w-2xl space-y-3 text-center">
+        <h1 class="font-serif font-extrabold tracking-[-0.02em] text-[var(--text-primary)] [text-wrap:balance]">
           Materiais Extras &amp; Kits da Aula
         </h1>
-        <p class="reading-measure text-base leading-relaxed text-[var(--text-body)] sm:text-lg">
+        <p class="mx-auto max-w-[56ch] text-base leading-relaxed text-[var(--text-body)] [text-wrap:pretty] sm:text-lg">
           Acesse slides, esboços em PDF, infográficos, mapas mentais, guias e áudios de estudo
           organizados por trimestre para fortalecer o ensino bíblico.
         </p>
       </header>
 
+      <!-- 2. Kit da semana em destaque (split: capa à esquerda, texto/CTA à direita) -->
       @if (latestBundle(); as latest) {
-        <lmd-sculpt-hero
-          variant="sculpt"
-          [headingLevel]="2"
-          [title]="latest.title"
-          [subtitle]="latest.description"
-        >
-          <div sculpt-badge class="flex flex-wrap items-center gap-2">
-            <span
-              class="inline-flex items-center rounded-full bg-[var(--brand-action)] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-on-action)]"
+        <section aria-labelledby="featured-bundle-heading" class="space-y-4">
+          <div class="flex items-center justify-between gap-4">
+            <h2
+              id="featured-bundle-heading"
+              class="font-serif text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl"
             >
-              Lição da Semana
-            </span>
+              Kit da semana em destaque
+            </h2>
             <span
-              class="tabular-nums rounded-full border border-[var(--border-strong)] px-3 py-1 text-xs font-bold text-[var(--text-on-sculpt)]"
+              class="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]"
             >
-              {{ formatEyebrow(latest) }}
+              Novidade
             </span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 text-xs opacity-90">
-            @if (latest.resource_types.length > 0) {
-              <span class="tabular-nums font-bold">
-                {{ latest.resource_types.length }} tipos de recurso
-              </span>
-            }
-            @if (formatDate(latest.published_at); as dateText) {
-              <span>• {{ dateText }}</span>
-            }
-          </div>
-
-          <div sculpt-actions class="flex flex-wrap items-center gap-3">
-            <lmd-pill-button variant="amber" [routerLink]="['/bundle', latest.id]">
-              Abrir Kit da Aula
-            </lmd-pill-button>
-
-            @if (latest.zip_url) {
-              <lmd-pill-button
-                variant="dark"
-                [href]="latest.zip_url"
-                target="_blank"
-                ariaLabel="Baixar Tudo (.ZIP) do kit da semana"
+          <article
+            data-featured-bundle
+            class="grid grid-cols-1 items-center gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-[var(--text-body)] sm:p-6 lg:grid-cols-12 lg:gap-8"
+          >
+            @if (resolveThumb(latest); as heroThumb) {
+              <a
+                [routerLink]="['/bundle', latest.id]"
+                class="relative block overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] lg:col-span-7"
               >
-                Baixar Tudo (.ZIP)
-              </lmd-pill-button>
+                <img
+                  [src]="heroThumb"
+                  [alt]="'Capa do kit ' + latest.title"
+                  fetchpriority="high"
+                  decoding="async"
+                  class="aspect-video w-full object-cover"
+                />
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-[var(--border-strong)]"
+                ></span>
+                @if (latest.video_id) {
+                  <span
+                    class="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--brand-accent)]"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="6 4 20 12 6 20 6 4" />
+                    </svg>
+                    Vídeo da lição
+                  </span>
+                }
+              </a>
             }
-          </div>
 
-          @if (resolveThumb(latest); as heroThumb) {
-            <div
-              sculpt-media
-              class="overflow-hidden rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-            >
-              <img
-                [src]="heroThumb"
-                [alt]="'Capa do kit ' + latest.title"
-                loading="eager"
-                decoding="async"
-                class="aspect-video w-full object-cover"
-              />
+            <div class="min-w-0 space-y-4 lg:col-span-5">
+              <h3
+                class="font-serif text-2xl font-extrabold leading-snug text-[var(--text-primary)] [text-wrap:balance] sm:text-3xl"
+              >
+                <a
+                  [routerLink]="['/bundle', latest.id]"
+                  class="text-[var(--text-primary)] underline-offset-4 hover:underline"
+                >
+                  {{ latest.title }}
+                </a>
+              </h3>
+
+              <p
+                class="reading-measure line-clamp-3 text-sm leading-relaxed text-[var(--text-body)] sm:text-base"
+              >
+                {{ summarizeDescription(latest.description) }}
+              </p>
+
+              @if (featuredContent().length > 0) {
+                <section aria-labelledby="featured-bundle-content-heading" class="space-y-3 pt-2">
+                  <h4
+                    id="featured-bundle-content-heading"
+                    class="text-sm font-extrabold text-[var(--text-primary)]"
+                  >
+                    Conteúdo Deste Estudo
+                  </h4>
+                  <ul class="flex flex-wrap gap-2 text-sm font-bold">
+                    @for (chip of featuredContent(); track chip.key) {
+                      <li
+                        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-transparent px-3 py-1 tabular-nums text-[var(--text-primary)] [&>svg]:text-[var(--brand-accent)]"
+                      >
+                        @switch (chip.key) {
+                          @case ('video') {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <polygon points="6 4 20 12 6 20 6 4" />
+                            </svg>
+                          }
+                          @case ('audio') {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                          }
+                          @default {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                              <polyline points="14 3 14 9 20 9" />
+                            </svg>
+                          }
+                        }
+                        {{ chip.label }} <span aria-hidden="true">×</span>{{ chip.count }}
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  [routerLink]="['/bundle', latest.id]"
+                  class="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-sm font-extrabold text-[var(--brand-accent)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
+                >
+                  Abrir Kit da Aula
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="m13 6 6 6-6 6" />
+                  </svg>
+                </a>
+
+                @if (latest.zip_url) {
+                  <lmd-pill-button
+                    variant="dark"
+                    [href]="latest.zip_url"
+                    target="_blank"
+                    ariaLabel="Baixar Tudo (.ZIP) do kit da semana"
+                  >
+                    Baixar Tudo (.ZIP)
+                  </lmd-pill-button>
+                }
+              </div>
             </div>
-          }
-        </lmd-sculpt-hero>
+          </article>
+        </section>
       }
 
+      <!-- 3. Busca & filtros (faixa com hairlines, sem caixa) -->
       <section
         aria-label="Filtros da biblioteca de materiais"
-        class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6"
+        class="space-y-4 border-y border-[var(--border-subtle)] py-5"
       >
         <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <lmd-search-bar
             label="Buscar kits e lições"
-            placeholder="Buscar por título, tema ou código da lição..."
+            placeholder="Buscar por título ou tema..."
             [value]="searchQuery()"
             (searchChange)="onSearchChange($event)"
             (submitted)="onSearchChange($event)"
@@ -174,13 +337,17 @@ const PAGE_LIMIT = 12;
           <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Tipo de recurso
           </p>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo de recurso">
+          <div
+            class="flex snap-x snap-proximity gap-2 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]"
+            role="group"
+            aria-label="Filtrar por tipo de recurso"
+          >
             <button
               type="button"
               data-resource-type="all"
               [attr.aria-pressed]="selectedResourceType() === '' ? 'true' : 'false'"
               (click)="selectResourceType('')"
-              class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors"
+              class="inline-flex min-h-[44px] shrink-0 snap-start items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors motion-reduce:transition-none"
               [class.bg-[var(--brand-action)]]="selectedResourceType() === ''"
               [class.text-[var(--text-on-action)]]="selectedResourceType() === ''"
               [class.border-transparent]="selectedResourceType() === ''"
@@ -197,7 +364,7 @@ const PAGE_LIMIT = 12;
                 [attr.data-resource-type]="typeOption.value"
                 [attr.aria-pressed]="selectedResourceType() === typeOption.value ? 'true' : 'false'"
                 (click)="selectResourceType(typeOption.value)"
-                class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors"
+                class="inline-flex min-h-[44px] shrink-0 snap-start items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors motion-reduce:transition-none"
                 [class.bg-[var(--brand-action)]]="selectedResourceType() === typeOption.value"
                 [class.text-[var(--text-on-action)]]="selectedResourceType() === typeOption.value"
                 [class.border-transparent]="selectedResourceType() === typeOption.value"
@@ -212,13 +379,16 @@ const PAGE_LIMIT = 12;
         </div>
       </section>
 
+      <!-- 4. Cabeçalho do acervo + contagem -->
       <section aria-label="Acervo de kits de aula" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-xl font-extrabold text-[var(--text-primary)]">Acervo de Kits</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+          <h2 class="font-serif text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+            {{ hasActiveFilters() ? 'Resultados encontrados' : 'Mais kits' }}
+          </h2>
           @if (totalCount() !== null) {
-            <span class="tabular-nums text-sm font-bold text-[var(--text-muted)]">
+            <p class="tabular-nums text-sm font-bold text-[var(--text-muted)]" aria-live="polite">
               {{ totalCount() }} kits disponíveis
-            </span>
+            </p>
           }
         </div>
 
@@ -234,32 +404,62 @@ const PAGE_LIMIT = 12;
           (emptyAction)="clearFilters()"
           (retry)="loadBundles()"
         >
-          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            @for (bundle of bundles(); track bundle.id) {
-              <lmd-notched-card
-                variant="surface"
-                [title]="bundle.title"
-                [eyebrow]="formatEyebrow(bundle)"
-                [actionRouterLink]="['/bundle', bundle.id]"
-                [actionLabel]="'Abrir kit ' + bundle.title"
-              >
+          <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" data-bundles-grid>
+            @for (bundle of gridBundles(); track bundle.id) {
+              <article class="lmd-bundle-card group h-full" data-bundle-card>
+                <a
+                  [routerLink]="['/bundle', bundle.id]"
+                  [attr.aria-label]="'Abrir kit: ' + bundle.title"
+                  class="lmd-bundle-card-action"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="7" y1="17" x2="17" y2="7" />
+                    <polyline points="7 7 17 7 17 17" />
+                  </svg>
+                </a>
+
                 <div class="space-y-3">
+                  <div class="pr-14">
+                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                      {{ formatEyebrow(bundle) }}
+                    </p>
+                    <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                      <a
+                        [routerLink]="['/bundle', bundle.id]"
+                        class="transition-colors group-hover:text-[var(--brand-accent)]"
+                      >
+                        {{ bundle.title }}
+                      </a>
+                    </h3>
+                  </div>
+
                   @if (bundle.thumbnail_url | googleDriveImage; as cardThumb) {
-                    <div
-                      class="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
+                    <a
+                      [routerLink]="['/bundle', bundle.id]"
+                      class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                     >
                       <img
                         [src]="cardThumb"
                         [alt]="'Capa do material ' + bundle.title"
                         loading="lazy"
                         decoding="async"
-                        class="aspect-video w-full object-cover"
+                        class="h-full w-full object-cover"
                       />
-                    </div>
+                    </a>
                   }
 
                   <p class="line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
-                    {{ bundle.description }}
+                    {{ summarizeDescription(bundle.description) }}
                   </p>
 
                   @if (bundle.resource_types.length > 0) {
@@ -275,16 +475,18 @@ const PAGE_LIMIT = 12;
                   }
                 </div>
 
-                <div card-footer class="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-[var(--text-muted)]"
+                >
                   <span class="tabular-nums font-bold text-[var(--text-primary)]">
                     {{ bundle.resource_types.length }}
                     {{ bundle.resource_types.length === 1 ? 'recurso' : 'recursos' }}
                   </span>
                   @if (formatDate(bundle.published_at); as dateText) {
-                    <span class="text-[var(--text-muted)]">{{ dateText }}</span>
+                    <time [attr.datetime]="bundle.published_at">{{ dateText }}</time>
                   }
                 </div>
-              </lmd-notched-card>
+              </article>
             }
           </div>
 
@@ -329,7 +531,49 @@ export class BundleListComponent implements OnInit {
   readonly viewState = signal<ViewState>('loading');
   readonly errorMessage = signal<string>('');
 
+  readonly hasActiveFilters = computed(
+    () =>
+      Boolean(this.searchQuery()) ||
+      Boolean(this.selectedQuarterKey()) ||
+      Boolean(this.selectedResourceType()),
+  );
+
+  // Como em Artigos: o destaque não se repete no grid na primeira página sem filtros.
+  readonly gridBundles = computed<readonly BundleSummary[]>(() => {
+    const list = this.bundles();
+    const latest = this.latestBundle();
+    if (!latest || this.hasActiveFilters() || this.cursorStack().length > 0) {
+      return list;
+    }
+    return list.filter((item) => item.id !== latest.id);
+  });
+
+  // Um chip por tipo com contagem. Sem `resources` (legado), usa `resource_types` com 1 por tipo.
+  readonly featuredContent = computed(() => {
+    const latest = this.latestBundle();
+    if (!latest) {
+      return [];
+    }
+    const resources = latest.resources ?? [];
+    const legacy = resources.length === 0;
+    const types = legacy
+      ? [...new Set(latest.resource_types)]
+      : resources.map((resource) => resource.type);
+    const counts = new Map<string, number>();
+    for (const type of types) {
+      const key = resolveResourceTypeKey(type);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts, ([key, count]) => ({
+      key,
+      count,
+      label: key === OTHER_RESOURCE_KEY ? 'Outros' : getResourceTypeLabel(key),
+    }));
+  });
+
   readonly quarterOptions = computed(() => buildQuarterOptions(this.bundles()));
+
+  private listSubscription?: Subscription;
 
   ngOnInit(): void {
     this.updateSeo([]);
@@ -393,11 +637,12 @@ export class BundleListComponent implements OnInit {
   }
 
   loadBundles(): void {
+    this.listSubscription?.unsubscribe();
     this.viewState.set('loading');
     this.errorMessage.set('');
 
     const params = this.buildListParams();
-    this.bundleService
+    this.listSubscription = this.bundleService
       .list(params)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -420,6 +665,20 @@ export class BundleListComponent implements OnInit {
 
   formatEyebrow(bundle: BundleSummary): string {
     return formatBundleEyebrow(bundle);
+  }
+
+  summarizeDescription(raw: string | null | undefined): string {
+    if (!raw) {
+      return '';
+    }
+    const cleaned = raw
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned.length <= 200) {
+      return cleaned;
+    }
+    return `${cleaned.slice(0, 197).trimEnd()}…`;
   }
 
   formatDate(isoDate: string): string {
