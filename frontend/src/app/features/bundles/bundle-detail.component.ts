@@ -12,15 +12,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
-import { BibleService } from '../../core/services/bible.service';
 import {
   BundleDetail,
   BundleResource,
   BundleService,
 } from '../../core/services/bundle.service';
 import {
-  BibleDrawerComponent,
-  BiblePassageData,
   BreadcrumbItem,
   BreadcrumbsComponent,
   ModalComponent,
@@ -31,16 +28,15 @@ import {
   ViewState,
 } from '../../shared/ui';
 import {
-  BibleReference,
   BibleTextSegment,
   splitTextWithBibleReferences,
 } from '../../shared/utils/bible-reference.utils';
 import {
   formatBundleDate,
-  formatBundleEyebrow,
   getResourceTypeLabel,
   resolveBundleThumbnail,
   resolveResourcePreview,
+  splitTextWithLinks,
 } from './bundle-ui.utils';
 
 const SITE_ORIGIN = 'https://lamed148.com.br';
@@ -59,7 +55,6 @@ interface ArticleParagraph {
     VideoFacadeComponent,
     PillButtonComponent,
     ModalComponent,
-    BibleDrawerComponent,
     ShareBarComponent,
     StateViewComponent,
   ],
@@ -82,32 +77,33 @@ interface ArticleParagraph {
             <header
               class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8"
             >
-              <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-                <span
-                  class="tabular-nums rounded-full bg-[var(--bg-surface-warm)] px-3 py-1 uppercase tracking-wider text-[var(--brand-accent)]"
-                >
-                  {{ formatEyebrow(current) }}
-                </span>
-
-                @if (current.week_number) {
-                  <span
-                    class="tabular-nums rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[var(--text-muted)]"
-                  >
-                    Semana {{ current.week_number }}
-                  </span>
-                }
-
-                @if (formatDate(current.published_at); as dateText) {
-                  <span class="text-[var(--text-muted)]">{{ dateText }}</span>
-                }
-              </div>
+              @if (formatMeta(current); as meta) {
+                <p data-bundle-meta class="tabular-nums text-sm text-[var(--text-body)]">
+                  {{ meta }}
+                </p>
+              }
 
               <h1 class="text-balance font-extrabold tracking-tight text-[var(--text-primary)]">
                 {{ current.title }}
               </h1>
 
-              <p class="reading-measure text-base leading-relaxed text-[var(--text-body)] sm:text-lg">
-                {{ current.description }}
+              <p
+                data-bundle-description
+                class="reading-measure text-base leading-relaxed text-[var(--text-body)] sm:text-lg"
+              >
+                @for (segment of descriptionSegments(); track $index) {
+                  @if (segment.type === 'link') {
+                    <a
+                      [href]="segment.href"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="break-all font-bold text-[var(--brand-accent)] underline underline-offset-4"
+                      >{{ segment.label }} ↗</a
+                    >
+                  } @else {
+                    {{ segment.text }}
+                  }
+                }
               </p>
 
               @if (current.author) {
@@ -129,27 +125,18 @@ interface ArticleParagraph {
                     Baixar Tudo (.ZIP)
                   </lmd-pill-button>
                 } @else {
-                  <div
-                    data-zip-fallback
-                    class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-4 text-sm text-[var(--text-body)]"
-                  >
-                    <p class="font-bold text-[var(--text-primary)]">
-                      Pacote único .ZIP indisponível para este kit legado
-                    </p>
-                    <p class="mt-1">
-                      Você pode baixar todos os arquivos individuais diretamente nas seções
-                      abaixo.
-                    </p>
+                  <p data-zip-fallback class="text-sm text-[var(--text-body)]">
+                    Pacote .ZIP indisponível para este kit.
                     <a
                       href="#recursos-individuais"
-                      class="mt-2 inline-flex min-h-[44px] items-center font-bold text-[var(--brand-accent)] underline underline-offset-4"
+                      class="inline-flex min-h-[44px] items-center font-bold text-[var(--brand-accent)] underline underline-offset-4"
+                      >ver downloads individuais ↓</a
                     >
-                      Ir para downloads individuais ↓
-                    </a>
-                  </div>
+                  </p>
                 }
 
                 <lmd-share-bar
+                  [compact]="true"
                   [title]="current.title"
                   [url]="canonicalUrl()"
                   [text]="current.description"
@@ -364,15 +351,12 @@ interface ArticleParagraph {
                       <p>
                         @for (seg of paragraph.segments; track $index) {
                           @if (seg.type === 'reference' && seg.reference) {
-                            <button
-                              type="button"
+                            <span
                               [attr.data-bible-ref]="seg.text"
-                              [attr.aria-label]="'Ler referência bíblica ' + seg.text"
-                              (click)="openBibleReference(seg.reference)"
-                              class="inline rounded px-1 font-bold text-[var(--brand-accent)] underline decoration-2 underline-offset-4 transition-colors hover:bg-[var(--bg-surface-warm)]"
+                              class="inline rounded px-1 font-bold text-[var(--brand-accent)]"
                             >
                               {{ seg.text }}
-                            </button>
+                            </span>
                           } @else {
                             <span>{{ seg.text }}</span>
                           }
@@ -455,21 +439,12 @@ interface ArticleParagraph {
         }
       </lmd-modal>
 
-      <lmd-bible-drawer
-        [(open)]="bibleDrawerOpen"
-        [reference]="selectedBibleLabel()"
-        [passage]="biblePassage()"
-        [loading]="bibleLoading()"
-        [error]="bibleError()"
-        (retry)="retryBibleLookup()"
-      />
     </div>
   `,
 })
 export class BundleDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly bundleService = inject(BundleService);
-  private readonly bibleService = inject(BibleService);
   private readonly seoService = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly responseInit = inject(RESPONSE_INIT, { optional: true });
@@ -484,11 +459,6 @@ export class BundleDetailComponent implements OnInit {
   readonly lightboxZoomed = signal<boolean>(false);
   readonly activeGalleryItem = signal<BundleResource | null>(null);
 
-  readonly bibleDrawerOpen = signal<boolean>(false);
-  readonly selectedBibleRef = signal<BibleReference | null>(null);
-  readonly biblePassage = signal<BiblePassageData | null>(null);
-  readonly bibleLoading = signal<boolean>(false);
-  readonly bibleError = signal<string | null>(null);
 
   readonly currentPath = computed(() =>
     this.bundleId() ? `/bundle/${this.bundleId()}` : '/bundle',
@@ -533,7 +503,10 @@ export class BundleDetailComponent implements OnInit {
       }));
   });
 
-  readonly selectedBibleLabel = computed(() => this.selectedBibleRef()?.raw ?? '');
+
+  readonly descriptionSegments = computed(() =>
+    splitTextWithLinks(this.bundle()?.description ?? ''),
+  );
 
   ngOnInit(): void {
     this.route.paramMap
@@ -572,25 +545,12 @@ export class BundleDetailComponent implements OnInit {
     return resolveResourcePreview(resource);
   }
 
-  openBibleReference(ref: BibleReference): void {
-    this.selectedBibleRef.set(ref);
-    this.bibleDrawerOpen.set(true);
-    this.fetchBiblePassage(ref);
-  }
-
-  retryBibleLookup(): void {
-    const ref = this.selectedBibleRef();
-    if (ref) {
-      this.fetchBiblePassage(ref);
-    }
-  }
-
-  formatEyebrow(bundle: BundleDetail): string {
-    return formatBundleEyebrow(bundle);
-  }
-
-  formatDate(isoDate: string): string {
-    return formatBundleDate(isoDate);
+  formatMeta(bundle: BundleDetail): string {
+    const parts = [
+      bundle.week_number ? `Semana ${bundle.week_number}` : '',
+      formatBundleDate(bundle.published_at),
+    ].filter((part) => part.length > 0);
+    return parts.join(' · ');
   }
 
   getTypeLabel(type: string): string {
@@ -655,56 +615,6 @@ export class BundleDetailComponent implements OnInit {
     }
 
     this.viewState.set('error');
-  }
-
-  private fetchBiblePassage(ref: BibleReference): void {
-    this.bibleLoading.set(true);
-    this.bibleError.set(null);
-    this.biblePassage.set(null);
-
-    if (ref.verseEnd === null) {
-      this.bibleService
-        .getVerse(ref.book, ref.chapter, ref.verseStart)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (res) => {
-            this.biblePassage.set({
-              reference: ref.raw,
-              version: res.version,
-              verses: [{ number: res.verse, text: res.text }],
-            });
-            this.bibleLoading.set(false);
-          },
-          error: () => {
-            this.bibleError.set('Não foi possível localizar esta passagem bíblica.');
-            this.bibleLoading.set(false);
-          },
-        });
-      return;
-    }
-
-    this.bibleService
-      .getChapter(ref.book, ref.chapter)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          const endVerse = ref.verseEnd ?? ref.verseStart;
-          const filtered = res.verses
-            .filter((v) => v.verse >= ref.verseStart && v.verse <= endVerse)
-            .map((v) => ({ number: v.verse, text: v.text }));
-
-          this.biblePassage.set({
-            reference: ref.raw,
-            version: res.version,
-            verses: filtered,
-          });
-          this.bibleLoading.set(false);
-        },
-        error: () => {
-          this.bibleError.set('Não foi possível localizar esta passagem bíblica.');
-          this.bibleLoading.set(false);
-        },
-      });
   }
 
   private updateSeo(detail: BundleDetail): void {

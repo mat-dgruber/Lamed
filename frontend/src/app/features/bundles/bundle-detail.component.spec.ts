@@ -206,7 +206,10 @@ describe('BundleDetailComponent', () => {
 
     const fallback = el.querySelector('[data-zip-fallback]') as HTMLElement;
     expect(fallback).not.toBeNull();
-    expect(fallback.textContent).toContain('arquivos individuais');
+    expect(fallback.textContent).toContain('downloads individuais');
+    expect(fallback.querySelector('a[href="#recursos-individuais"]')).not.toBeNull();
+    expect(fallback.className).not.toContain('bg-[var(--bg-surface-warm)]');
+    expect(fallback.className).not.toContain('border-[var(--border-strong)]');
     expect(el.textContent).toContain('Apostila PDF Legada');
 
     // Without video_id, only LearningResource JSON-LD is emitted
@@ -245,39 +248,19 @@ describe('BundleDetailComponent', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('parses bible references in article_content and opens lmd-bible-drawer on click', () => {
+  it('renders bible references as plain highlighted text, without opening a drawer', () => {
     const { fixture, bibleServiceMock } = setup();
-    const refBtn = fixture.nativeElement.querySelector(
-      'button[data-bible-ref="Salmos 23:1"]',
-    ) as HTMLButtonElement;
-    expect(refBtn).not.toBeNull();
+    const refEl = fixture.nativeElement.querySelector(
+      '[data-bible-ref="Salmos 23:1"]',
+    ) as HTMLElement;
+    expect(refEl).not.toBeNull();
+    expect(refEl.tagName).toBe('SPAN');
 
-    refBtn.click();
+    refEl.click();
     fixture.detectChanges();
 
-    expect(bibleServiceMock.getVerse).toHaveBeenCalledWith('Salmos', 23, 1);
-
-    const drawer = document.body.querySelector('[data-lmd-drawer-panel]') as HTMLElement;
-    expect(drawer).not.toBeNull();
-    expect(drawer.textContent).toContain('Salmos 23:1');
-    expect(drawer.textContent).toContain('O Senhor é o meu pastor; nada me faltará.');
-
-    // Verse range triggers getChapter and handles error + retry
-    bibleServiceMock.getChapter.mockReturnValueOnce(throwError(() => new Error('Bible fail')));
-    const rangeBtn = fixture.nativeElement.querySelector(
-      'button[data-bible-ref="João 16:32-33"]',
-    ) as HTMLButtonElement;
-    expect(rangeBtn).not.toBeNull();
-    rangeBtn.click();
-    fixture.detectChanges();
-
-    const retryBibleBtn = drawer.querySelector('[role="alert"] button') as HTMLButtonElement;
-    expect(retryBibleBtn).not.toBeNull();
-    retryBibleBtn.click();
-    fixture.detectChanges();
-
-    expect(bibleServiceMock.getChapter).toHaveBeenCalledWith('João', 16);
-    expect(drawer.textContent).toContain('Tenho-vos dito estas coisas');
+    expect(bibleServiceMock.getVerse).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[data-lmd-drawer-panel]')).toBeNull();
   });
 
   it('supports external article_url, empty id error, and reloadCurrent retry', () => {
@@ -333,5 +316,72 @@ describe('BundleDetailComponent', () => {
     });
     expect(responseInit503.status).toBe(503);
     expect(responseInit503.headers?.['Cache-Control']).toBe('no-store');
+  });
+
+  it('shows week and date in a single meta line without the duplicated week chip', () => {
+    const { fixture } = setup();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const meta = el.querySelector('header [data-bundle-meta]') as HTMLElement;
+    expect(meta).not.toBeNull();
+    expect(meta.textContent).toContain('Semana 10');
+    expect(meta.textContent).toContain('·');
+    expect(meta.textContent).toContain('2026');
+
+    const weekSpans = Array.from(el.querySelectorAll('header span')).filter((span) =>
+      span.textContent?.includes('Semana 10'),
+    );
+    expect(weekSpans).toHaveLength(0);
+  });
+
+  it('shows only the date in the meta line when week_number is missing', () => {
+    const { fixture } = setup({
+      bundle$: of({ ...MOCK_BUNDLE_FULL, week_number: null }),
+    });
+    const meta = fixture.nativeElement.querySelector('[data-bundle-meta]') as HTMLElement;
+    expect(meta).not.toBeNull();
+    expect(meta.textContent).not.toContain('Semana');
+    expect(meta.textContent).toContain('2026');
+  });
+
+  it('omits the meta line when there is neither week nor date', () => {
+    const { fixture } = setup({
+      bundle$: of({ ...MOCK_BUNDLE_FULL, week_number: null, published_at: '' }),
+    });
+    expect(fixture.nativeElement.querySelector('[data-bundle-meta]')).toBeNull();
+  });
+
+  it('renders URLs in the description as external links labelled with their domain', () => {
+    const { fixture } = setup({
+      bundle$: of({
+        ...MOCK_BUNDLE_FULL,
+        description: 'Veja o estudo em https://lamed148.com.br/estudo.',
+      }),
+    });
+    const description = fixture.nativeElement.querySelector(
+      '[data-bundle-description]',
+    ) as HTMLElement;
+    const link = description.querySelector(
+      'a[href="https://lamed148.com.br/estudo"]',
+    ) as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(link.textContent).toContain('lamed148.com.br');
+    expect(description.textContent).toContain('Veja o estudo em');
+  });
+
+  it('places the ZIP button first and the compact share bar after it in the actions row', () => {
+    const { fixture } = setup();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const zip = el.querySelector('[data-bundle-zip]') as HTMLElement;
+    const share = el.querySelector('lmd-share-bar') as HTMLElement;
+    expect(zip).not.toBeNull();
+    expect(share).not.toBeNull();
+    expect(zip.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const copy = share.querySelector('button[data-share="copy"]') as HTMLButtonElement;
+    expect(copy.getAttribute('aria-label')).toBe('Copiar link');
   });
 });
