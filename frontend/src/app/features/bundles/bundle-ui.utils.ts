@@ -48,6 +48,12 @@ export function getResourceTypeLabel(type: string): string {
   return RESOURCE_LABEL_MAP.get(type) ?? type.replace(/[_-]+/g, ' ').toUpperCase();
 }
 
+export const OTHER_RESOURCE_KEY = 'outros';
+
+export function resolveResourceTypeKey(type: string | null | undefined): string {
+  return type && RESOURCE_LABEL_MAP.has(type) ? type : OTHER_RESOURCE_KEY;
+}
+
 export function formatBundleDate(isoDate: string | null | undefined): string {
   if (!isoDate) {
     return '';
@@ -132,4 +138,42 @@ export function buildQuarterOptions(items: readonly BundleSummary[]): readonly Q
   return Array.from(map.values()).sort((a, b) =>
     a.year !== b.year ? b.year - a.year : b.quarter - a.quarter,
   );
+}
+
+export type BundleTextSegment =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'link'; readonly href: string; readonly label: string };
+
+const URL_PATTERN = /https?:\/\/[^\s<>"()]*[^\s<>"().,;:!?]/g;
+
+function toDomainLabel(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+// ponytail: regex cobre https?; URL que o parser recusa continua como texto puro.
+export function splitTextWithLinks(text: string): BundleTextSegment[] {
+  const segments: BundleTextSegment[] = [];
+  let cursor = 0;
+
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const index = match.index ?? 0;
+    const label = toDomainLabel(match[0]);
+    if (label === null) {
+      continue;
+    }
+    if (index > cursor) {
+      segments.push({ type: 'text', text: text.slice(cursor, index) });
+    }
+    segments.push({ type: 'link', href: match[0], label });
+    cursor = index + match[0].length;
+  }
+
+  if (cursor < text.length) {
+    segments.push({ type: 'text', text: text.slice(cursor) });
+  }
+  return segments;
 }
