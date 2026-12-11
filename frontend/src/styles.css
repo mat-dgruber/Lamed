@@ -128,3 +128,24 @@
     animation: none;
   }
 }
+
+.lmd-reveal {
+  opacity: 0;
+  transform: translateY(var(--motion-shift));
+  transition:
+    opacity var(--motion-dur) var(--motion-ease),
+    transform var(--motion-dur) var(--motion-ease);
+  transition-delay: calc(var(--reveal-i, 0) * 60ms);
+}
+
+.lmd-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media print {
+  .lmd-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

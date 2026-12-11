@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
 import { SeoService } from '../../core/seo/seo.service';
 import { HomeService, type HomeSummary } from '../../core/services/home.service';
-import { ModalComponent, NotchedCardComponent, PillButtonComponent } from '../../shared/ui';
+import { ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective } from '../../shared/ui';
 import { SobreTimelineComponent, type TimelineMilestone } from './sobre-timeline.component';
 
 export interface TeamMember {
@@ -258,7 +258,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 @Component({
   selector: 'lmd-sobre',
   standalone: true,
-  imports: [ModalComponent, NotchedCardComponent, PillButtonComponent, SobreTimelineComponent],
+  imports: [ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective, SobreTimelineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-motion': 'lively' },
   styles: `
@@ -370,7 +370,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
   template: `
     <div class="space-y-16">
       <!-- Bloco 1: Hero -->
-      <section aria-labelledby="sobre-hero-title" data-sobre-hero-frame class="lmd-sobre-frame">
+      <section lmdReveal aria-labelledby="sobre-hero-title" data-sobre-hero-frame class="lmd-sobre-frame">
         <div class="lmd-sobre-hero-card grid gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center">
           <div class="max-w-[60ch] space-y-4">
             <p data-eyebrow class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
@@ -412,6 +412,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
       <!-- Bloco 2: Por que "Lamed"? -->
       <section
+        lmdReveal
         aria-labelledby="sobre-manifesto-title"
         data-sobre-manifesto
         class="rounded-2xl bg-[var(--bg-sculpt)] p-6 text-[var(--text-on-sculpt)] sm:p-10"
@@ -486,7 +487,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
       </section>
 
       <!-- Bloco 3: Significado da letra (produção) -->
-      <section aria-labelledby="sobre-letter-title" data-sobre-letter class="space-y-8">
+      <section lmdReveal aria-labelledby="sobre-letter-title" data-sobre-letter class="space-y-8">
         <div class="space-y-2">
           <h2 id="sobre-letter-title" class="font-extrabold text-[var(--text-primary)]">
             O significado de “Lamed” (ל)
@@ -541,7 +542,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
       </section>
 
       <!-- Bloco 4: Nossa História (linha do tempo em lista) -->
-      <section aria-labelledby="sobre-timeline-title" data-sobre-timeline class="space-y-8">
+      <section lmdReveal aria-labelledby="sobre-timeline-title" data-sobre-timeline class="space-y-8">
         <h2 id="sobre-timeline-title" class="font-extrabold text-[var(--text-primary)]">
           De um vídeo improvisado em 2020 ao Brasil inteiro
         </h2>
@@ -582,7 +583,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
       </section>
 
       <!-- Bloco 5: Foco, Missão e Meta (tipografia, sem cards) -->
-      <section aria-labelledby="sobre-focus-title" data-sobre-focus class="space-y-8">
+      <section lmdReveal aria-labelledby="sobre-focus-title" data-sobre-focus class="space-y-8">
         <h2 id="sobre-focus-title" class="font-extrabold text-[var(--text-primary)]">
           Foco, Missão e Meta
         </h2>
@@ -602,7 +603,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
       </section>
 
       <!-- Bloco 6: Citação -->
-      <section aria-label="Citação do ministério" data-sobre-quote>
+      <section lmdReveal aria-label="Citação do ministério" data-sobre-quote>
         <blockquote
           class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 text-base italic leading-relaxed text-[var(--text-primary)] sm:p-8 sm:text-lg"
         >
@@ -613,6 +614,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
       <!-- Bloco 7: Como Estudamos / Para Quem Fazemos -->
       <section
+        lmdReveal
         aria-label="Abordagem bíblica e público-alvo"
         data-sobre-split
         class="grid overflow-hidden rounded-2xl border border-[var(--border-subtle)] md:grid-cols-2"
@@ -637,7 +639,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
       </section>
 
       <!-- Bloco 8: Galeria da Equipe (5 integrantes + modal acessível) -->
-      <section aria-labelledby="sobre-team-title" class="space-y-6">
+      <section lmdReveal aria-labelledby="sobre-team-title" class="space-y-6">
         <div class="space-y-2">
           <h2 id="sobre-team-title" class="font-extrabold text-[var(--text-primary)]">
             Nossa Equipe
@@ -650,6 +652,8 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
         <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-6">
           @for (member of teamMembers; track member.id; let i = $index) {
             <div
+              lmdReveal
+              [lmdRevealIndex]="i"
               class="h-full lg:col-span-2"
               [attr.data-team-card]="member.id"
               [class.lg:col-start-2]="i === 3"
@@ -688,6 +692,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
       <!-- Bloco 9: Fechamento (pontes de navegação) -->
       <section
+        lmdReveal
         aria-labelledby="sobre-fechamento-titulo"
         class="space-y-8 rounded-[var(--card-radius)] bg-[var(--bg-sculpt)] p-6 text-[var(--text-on-sculpt)] sm:p-10"
       >
