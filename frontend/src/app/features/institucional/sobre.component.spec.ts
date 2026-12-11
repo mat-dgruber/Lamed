@@ -218,13 +218,13 @@ describe('SobreComponent', () => {
     const toggle = el.querySelector<HTMLButtonElement>('[aria-controls="sobre-story-full"]');
     const story = el.querySelector<HTMLElement>('#sobre-story-full');
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(story?.hidden).toBe(true);
+    expect(story?.hasAttribute('inert')).toBe(true);
 
     toggle!.click();
     fixture.detectChanges();
 
     expect(toggle?.getAttribute('aria-expanded')).toBe('true');
-    expect(story?.hidden).toBe(false);
+    expect(story?.hasAttribute('inert')).toBe(false);
     expect(story?.textContent).toContain('Cresci em um lar');
     expect(story?.textContent).toContain('Outro Marco em Nossa Jornada');
   });

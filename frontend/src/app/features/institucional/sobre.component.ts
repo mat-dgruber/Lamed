@@ -560,25 +560,32 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
             {{ historyOpen() ? 'Ocultar história completa' : 'Ler história completa' }}
           </button>
 
-          <article
+          <div
             id="sobre-story-full"
-            [hidden]="!historyOpen()"
-            class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 sm:p-10"
+            class="lmd-disclosure"
+            [class.is-open]="historyOpen()"
+            [attr.inert]="historyOpen() ? null : ''"
           >
-            <h3 class="border-b border-[var(--border-subtle)] pb-4 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
-              Nossa História
-            </h3>
-            <div class="lmd-story-columns pt-6">
-              @for (block of storyBlocks; track $index) {
-                @if (block.heading) {
-                  <h4 class="text-lg font-extrabold text-[var(--text-primary)]">{{ block.heading }}</h4>
-                }
-                @for (paragraph of block.paragraphs; track $index) {
-                  <p class="text-sm leading-relaxed text-[var(--text-body)] sm:text-base">{{ paragraph }}</p>
-                }
-              }
+            <div class="min-h-0 overflow-hidden">
+              <article
+                class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 sm:p-10"
+              >
+                <h3 class="border-b border-[var(--border-subtle)] pb-4 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+                  Nossa História
+                </h3>
+                <div class="lmd-story-columns pt-6">
+                  @for (block of storyBlocks; track $index) {
+                    @if (block.heading) {
+                      <h4 class="text-lg font-extrabold text-[var(--text-primary)]">{{ block.heading }}</h4>
+                    }
+                    @for (paragraph of block.paragraphs; track $index) {
+                      <p class="text-sm leading-relaxed text-[var(--text-body)] sm:text-base">{{ paragraph }}</p>
+                    }
+                  }
+                </div>
+              </article>
             </div>
-          </article>
+          </div>
         </div>
       </section>
 
