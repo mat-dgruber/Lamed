@@ -18,6 +18,7 @@ import {
   BundleService,
 } from '../../core/services/bundle.service';
 import {
+  ApoieCardComponent,
   BreadcrumbItem,
   BreadcrumbsComponent,
   ModalComponent,
@@ -35,8 +36,8 @@ import {
   formatBundleDate,
   getResourceTypeLabel,
   resolveBundleThumbnail,
+  resolveAudioSource,
   resolveResourcePreview,
-  splitTextWithLinks,
 } from './bundle-ui.utils';
 
 const SITE_ORIGIN = 'https://lamed148.com.br';
@@ -57,6 +58,7 @@ interface ArticleParagraph {
     ModalComponent,
     ShareBarComponent,
     StateViewComponent,
+    ApoieCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -75,7 +77,7 @@ interface ArticleParagraph {
         @if (bundle(); as current) {
           <article class="space-y-8">
             <header
-              class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8"
+              class="space-y-4 rounded-[44px_14px_46px_16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8"
             >
               @if (formatMeta(current); as meta) {
                 <p data-bundle-meta class="tabular-nums text-sm text-[var(--text-body)]">
@@ -83,34 +85,12 @@ interface ArticleParagraph {
                 </p>
               }
 
-              <h1 class="text-balance font-extrabold tracking-tight text-[var(--text-primary)]">
+              <h1
+                style="view-transition-name: lmd-item-title"
+                class="text-balance font-extrabold tracking-tight text-[var(--text-primary)]"
+              >
                 {{ current.title }}
               </h1>
-
-              <p
-                data-bundle-description
-                class="reading-measure text-base leading-relaxed text-[var(--text-body)] sm:text-lg"
-              >
-                @for (segment of descriptionSegments(); track $index) {
-                  @if (segment.type === 'link') {
-                    <a
-                      [href]="segment.href"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="break-all font-bold text-[var(--brand-accent)] underline underline-offset-4"
-                      >{{ segment.label }} ↗</a
-                    >
-                  } @else {
-                    {{ segment.text }}
-                  }
-                }
-              </p>
-
-              @if (current.author) {
-                <p class="text-sm font-bold text-[var(--text-muted)]">
-                  Por {{ current.author }}
-                </p>
-              }
 
               <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
                 @if (current.zip_url) {
@@ -128,7 +108,8 @@ interface ArticleParagraph {
                   <p data-zip-fallback class="text-sm text-[var(--text-body)]">
                     Pacote .ZIP indisponível para este kit.
                     <a
-                      href="#recursos-individuais"
+                      [routerLink]="[]"
+                      fragment="recursos-individuais"
                       class="inline-flex min-h-[44px] items-center font-bold text-[var(--brand-accent)] underline underline-offset-4"
                       >ver downloads individuais ↓</a
                     >
@@ -144,16 +125,20 @@ interface ArticleParagraph {
               </div>
             </header>
 
-            @if (current.video_id) {
-              <section aria-labelledby="bundle-video-heading" class="space-y-3">
-                <h2 id="bundle-video-heading" class="text-xl font-extrabold text-[var(--text-primary)]">
-                  Videoaula do Kit
-                </h2>
-                <lmd-video-facade [videoId]="current.video_id" [title]="current.title" />
-              </section>
-            }
+            <div class="grid gap-6 lg:items-start lg:grid-cols-[1.6fr_1fr]">
+              @if (current.video_id) {
+                <section
+                  aria-labelledby="bundle-video-heading"
+                  class="space-y-3"
+                  [class.lg:col-span-2]="audioResources().length === 0"
+                >
+                  <h2 id="bundle-video-heading" class="text-xl font-extrabold text-[var(--text-primary)]">
+                    Videoaula do Kit
+                  </h2>
+                  <lmd-video-facade [videoId]="current.video_id" [title]="current.title" />
+                </section>
+              }
 
-            <div id="recursos-individuais" class="space-y-8">
               @if (audioResources().length > 0) {
                 <section aria-labelledby="bundle-audio-heading" class="space-y-4">
                   <h2
@@ -165,7 +150,7 @@ interface ArticleParagraph {
                   <div class="grid gap-4">
                     @for (audio of audioResources(); track audio.url) {
                       <div
-                        class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+                        class="space-y-3 rounded-[44px_14px_46px_16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
                       >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                           <div class="flex items-center gap-2.5">
@@ -180,7 +165,7 @@ interface ArticleParagraph {
                           </div>
 
                           <a
-                            [href]="audio.url"
+                            [href]="resolveAudioSource(audio.url)"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
@@ -192,7 +177,7 @@ interface ArticleParagraph {
                         <audio
                           controls
                           preload="none"
-                          [src]="audio.url"
+                          [src]="resolveAudioSource(audio.url)"
                           [attr.aria-label]="'Ouvir áudio: ' + audio.title"
                           class="w-full"
                         >
@@ -203,7 +188,9 @@ interface ArticleParagraph {
                   </div>
                 </section>
               }
+            </div>
 
+            <div id="recursos-individuais" class="space-y-8">
               @if (galleryResources().length > 0) {
                 <section aria-labelledby="bundle-gallery-heading" class="space-y-4">
                   <h2
@@ -213,11 +200,11 @@ interface ArticleParagraph {
                     Infográficos &amp; Mapas Mentais
                   </h2>
 
-                  <div class="grid gap-5 sm:grid-cols-2">
-                    @for (item of galleryResources(); track item.url) {
+                  <div class="grid items-start gap-5 sm:grid-cols-2">
+                    @for (item of galleryResources(); track item.url; let idx = $index) {
                       <figure
                         data-gallery-item
-                        class="flex flex-col justify-between overflow-hidden rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                        [class]="galleryFigureClass(idx)"
                       >
                         <button
                           type="button"
@@ -230,7 +217,8 @@ interface ArticleParagraph {
                             [alt]="item.title"
                             loading="lazy"
                             decoding="async"
-                            class="aspect-[16/10] w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                            class="w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                            [class]="galleryImageClass(idx)"
                           />
                           <span
                             class="absolute bottom-3 right-3 rounded-full bg-[var(--bg-sculpt)] px-3 py-1 text-xs font-bold text-[var(--text-on-sculpt)]"
@@ -284,9 +272,37 @@ interface ArticleParagraph {
                         <div class="flex min-w-0 items-center gap-3">
                           <span
                             aria-hidden="true"
-                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface-warm)] text-xs font-extrabold uppercase text-[var(--brand-accent)]"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
                           >
-                            {{ getTypeLabel(doc.type) }}
+                            @switch (doc.type) {
+                              @case ('slides') {
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <rect x="3" y="4" width="18" height="12" rx="2" />
+                                  <path d="M12 16v4" />
+                                  <path d="M8 20h8" />
+                                </svg>
+                              }
+                              @case ('video') {
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <rect x="2" y="6" width="14" height="12" rx="2" />
+                                  <path d="m22 8-6 4 6 4z" />
+                                </svg>
+                              }
+                              @case ('guia') {
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
+                                  <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+                                </svg>
+                              }
+                              @default {
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                                  <polyline points="14 3 14 9 20 9" />
+                                  <line x1="8" y1="13" x2="16" y2="13" />
+                                  <line x1="8" y1="17" x2="13" y2="17" />
+                                </svg>
+                              }
+                            }
                           </span>
                           <div class="min-w-0">
                             <p class="font-bold text-[var(--text-primary)]">{{ doc.title }}</p>
@@ -303,6 +319,47 @@ interface ArticleParagraph {
                           class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-5 text-sm font-bold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)]"
                         >
                           Abrir / Baixar
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+
+              @if (current.related_video_urls && current.related_video_urls.length > 0) {
+                <section aria-labelledby="bundle-related-videos-heading" class="space-y-4">
+                  <h2
+                    id="bundle-related-videos-heading"
+                    class="text-xl font-extrabold text-[var(--text-primary)]"
+                  >
+                    Vídeos Complementares
+                  </h2>
+
+                  <ul
+                    data-related-videos
+                    class="divide-y divide-[var(--border-subtle)] rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                  >
+                    @for (videoUrl of current.related_video_urls; track videoUrl; let idx = $index) {
+                      <li class="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
+                        <div class="flex min-w-0 items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface-warm)] text-xs font-extrabold text-[var(--brand-accent)]"
+                          >
+                            {{ idx + 1 }}
+                          </span>
+                          <p class="font-bold text-[var(--text-primary)]">
+                            Vídeo complementar {{ idx + 1 }}
+                          </p>
+                        </div>
+
+                        <a
+                          [href]="videoUrl"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                        >
+                          Assistir ↗
                         </a>
                       </li>
                     }
@@ -368,30 +425,9 @@ interface ArticleParagraph {
               </section>
             }
 
-            @if (current.related_video_urls && current.related_video_urls.length > 0) {
-              <section aria-labelledby="bundle-related-videos-heading" class="space-y-3">
-                <h2
-                  id="bundle-related-videos-heading"
-                  class="text-lg font-extrabold text-[var(--text-primary)]"
-                >
-                  Vídeos Complementares
-                </h2>
-                <ul class="flex flex-wrap gap-3">
-                  @for (videoUrl of current.related_video_urls; track videoUrl; let idx = $index) {
-                    <li>
-                      <a
-                        [href]="videoUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
-                      >
-                        Assistir vídeo complementar {{ idx + 1 }} ↗
-                      </a>
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
+            <div class="overflow-hidden rounded-[14px_44px_14px_44px]">
+              <lmd-apoie-card compact />
+            </div>
           </article>
         }
       </lmd-state-view>
@@ -503,11 +539,6 @@ export class BundleDetailComponent implements OnInit {
       }));
   });
 
-
-  readonly descriptionSegments = computed(() =>
-    splitTextWithLinks(this.bundle()?.description ?? ''),
-  );
-
   ngOnInit(): void {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -544,6 +575,20 @@ export class BundleDetailComponent implements OnInit {
   resolveGalleryImage(resource: BundleResource): string {
     return resolveResourcePreview(resource);
   }
+
+  galleryFigureClass(idx: number): string {
+    const base =
+      'flex flex-col justify-between overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]';
+    return idx % 2 === 1
+      ? `${base} rounded-[40px_18px_18px_40px]`
+      : `${base} rounded-[var(--card-radius)]`;
+  }
+
+  galleryImageClass(idx: number): string {
+    return idx % 2 === 1 ? 'aspect-[4/5]' : 'aspect-[16/10]';
+  }
+
+  resolveAudioSource = resolveAudioSource;
 
   formatMeta(bundle: BundleDetail): string {
     const parts = [

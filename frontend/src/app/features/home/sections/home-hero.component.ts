@@ -81,6 +81,7 @@ import {
               <a
                 routerLink="/"
                 aria-label="Lamed — Página inicial"
+                style="view-transition-name: lmd-logo"
                 class="inline-flex h-[48px] items-center gap-2 rounded-tl-[20px] bg-[var(--chassis-card)] pl-4 pr-3 font-extrabold tracking-tight text-[var(--chassis-ink)] sm:h-[54px] sm:gap-2.5 sm:rounded-tl-[22px] sm:pl-7 sm:pr-6"
               >
                 <img
@@ -109,6 +110,7 @@ import {
             <!-- Navegação principal em alta visibilidade sobre o chassi vinho -->
             <nav
               aria-label="Navegação principal"
+              style="view-transition-name: lmd-nav"
               class="hidden items-center gap-1 pb-2 lg:flex xl:gap-2"
             >
               @for (link of navLinks; track link.path) {
@@ -124,7 +126,7 @@ import {
             </nav>
 
             <!-- Ações direita: Ícone único de Tema + Pill Apoie (sm+) + Menu Mobile -->
-            <div class="flex items-center gap-2 pb-1.5 sm:pb-2">
+            <div class="flex items-center gap-2 pb-1.5 sm:pb-2" style="view-transition-name: lmd-actions">
               <lmd-theme-switcher [iconOnly]="true" />
 
               <a

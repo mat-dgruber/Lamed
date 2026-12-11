@@ -529,6 +529,7 @@ const DEFAULT_BOOKS = [
             <article class="lmd-article-card group h-full">
               <a
                 [routerLink]="['/article', article.slug || article.id]"
+                (click)="morphingId.set(article.slug || article.id)"
                 [attr.aria-label]="'Ler artigo: ' + article.title"
                 class="lmd-article-card-action"
               >
@@ -553,9 +554,13 @@ const DEFAULT_BOOKS = [
                   <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
                     {{ pillarLabel(article.pillar) }}
                   </p>
-                  <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                  <h3
+                    class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]"
+                    [style.view-transition-name]="morphingId() === (article.slug || article.id) ? 'lmd-item-title' : null"
+                  >
                     <a
                       [routerLink]="['/article', article.slug || article.id]"
+                      (click)="morphingId.set(article.slug || article.id)"
                       class="transition-colors group-hover:text-[var(--brand-accent)]"
                     >
                       {{ article.title }}
@@ -565,6 +570,7 @@ const DEFAULT_BOOKS = [
 
                 <a
                   [routerLink]="['/article', article.slug || article.id]"
+                  (click)="morphingId.set(article.slug || article.id)"
                   class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                 >
                   <img
@@ -671,6 +677,7 @@ export class ArticleListComponent implements OnInit {
   readonly pageIndex = signal<number>(0);
 
   readonly loading = signal<boolean>(true);
+  readonly morphingId = signal<string | null>(null);
   readonly errorCode = signal<number | string | null>(null);
   readonly errorDetail = signal<string>('');
 

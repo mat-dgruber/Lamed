@@ -126,6 +126,7 @@ interface VLibrasWindow extends Window {
       @if (!isHomeRoute()) {
       <div class="lmd-navbar-shell px-3 sm:px-6">
         <header
+          style="view-transition-name: lmd-navbar"
           [attr.data-scrolled]="isScrolled() ? 'true' : null"
           [class]="
             isScrolled()
@@ -136,6 +137,7 @@ interface VLibrasWindow extends Window {
           <a
             routerLink="/"
             aria-label="Lamed — Página inicial"
+            style="view-transition-name: lmd-logo"
             class="inline-flex min-h-[44px] items-center gap-2.5 font-extrabold tracking-tight text-[var(--lamed-parchment-50)]"
           >
             <img
@@ -152,7 +154,11 @@ interface VLibrasWindow extends Window {
             <span [class]="isScrolled() ? 'text-base transition-all duration-200' : 'text-lg transition-all duration-200'">Lamed</span>
           </a>
 
-          <nav aria-label="Navegação principal" class="hidden items-center gap-1 lg:flex">
+          <nav
+            aria-label="Navegação principal"
+            style="view-transition-name: lmd-nav"
+            class="hidden items-center gap-1 lg:flex"
+          >
             @for (link of navLinks; track link.path) {
               <a
                 [routerLink]="link.path"
@@ -164,7 +170,7 @@ interface VLibrasWindow extends Window {
             }
           </nav>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2" style="view-transition-name: lmd-actions">
             <lmd-theme-switcher [iconOnly]="true" />
 
             <a

@@ -409,6 +409,7 @@ const PAGE_LIMIT = 12;
               <article class="lmd-bundle-card group h-full" data-bundle-card>
                 <a
                   [routerLink]="['/bundle', bundle.id]"
+                  (click)="morphingId.set(bundle.id)"
                   [attr.aria-label]="'Abrir kit: ' + bundle.title"
                   class="lmd-bundle-card-action"
                 >
@@ -433,9 +434,13 @@ const PAGE_LIMIT = 12;
                     <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
                       {{ formatEyebrow(bundle) }}
                     </p>
-                    <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                    <h3
+                      class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]"
+                      [style.view-transition-name]="morphingId() === bundle.id ? 'lmd-item-title' : null"
+                    >
                       <a
                         [routerLink]="['/bundle', bundle.id]"
+                        (click)="morphingId.set(bundle.id)"
                         class="transition-colors group-hover:text-[var(--brand-accent)]"
                       >
                         {{ bundle.title }}
@@ -446,6 +451,7 @@ const PAGE_LIMIT = 12;
                   @if (bundle.thumbnail_url | googleDriveImage; as cardThumb) {
                     <a
                       [routerLink]="['/bundle', bundle.id]"
+                      (click)="morphingId.set(bundle.id)"
                       class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                     >
                       <img
@@ -529,6 +535,7 @@ export class BundleListComponent implements OnInit {
   readonly selectedResourceType = signal<string>('');
 
   readonly viewState = signal<ViewState>('loading');
+  readonly morphingId = signal<string | null>(null);
   readonly errorMessage = signal<string>('');
 
   readonly hasActiveFilters = computed(

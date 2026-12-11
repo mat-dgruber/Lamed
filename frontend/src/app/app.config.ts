@@ -5,9 +5,11 @@ import {
   provideRouter,
   withComponentInputBinding,
   withInMemoryScrolling,
+  withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
 import { csrfInterceptor } from './core/interceptors/csrf.interceptor';
+import { onViewTransitionCreated } from './core/layout/view-transitions';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -19,6 +21,7 @@ export const appConfig: ApplicationConfig = {
         anchorScrolling: 'enabled',
         scrollPositionRestoration: 'enabled',
       }),
+      withViewTransitions({ skipInitialTransition: true, onViewTransitionCreated }),
     ),
     provideHttpClient(withFetch(), withInterceptors([csrfInterceptor])),
     provideClientHydration(withEventReplay()),

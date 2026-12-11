@@ -22,25 +22,27 @@ import {
   ArticleService,
   ArticleSummary,
 } from '../../core/services/article.service';
-import { BibleService } from '../../core/services/bible.service';
 import { BundleService, BundleSummary } from '../../core/services/bundle.service';
 import { VideoItem, VideoService } from '../../core/services/video.service';
 import { extractGoogleDriveFileId, GoogleDriveImagePipe } from '../../shared/pipes/google-drive-image.pipe';
 import {
-  BibleDrawerComponent,
-  BiblePassageData,
+  ApoieCardComponent,
   BreadcrumbItem,
   BreadcrumbsComponent,
-  NotchedCardComponent,
+  ModalComponent,
   PillButtonComponent,
   ShareBarComponent,
   StateViewComponent,
   ViewState,
 } from '../../shared/ui';
-import { BibleReference } from '../../shared/utils/bible-reference.utils';
 import {
+  ArticleTocItem,
   calculateReadingTimeMinutes,
+  extractArticleToc,
   formatArticleDate,
+  getAuthorAvatar,
+  getAuthorInitials,
+  getAuthorProfile,
   getPillarLabel,
 } from './article-content.utils';
 import { ArticleRichTextComponent } from './article-rich-text.component';
@@ -60,22 +62,50 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
     RouterLink,
     GoogleDriveImagePipe,
     BreadcrumbsComponent,
+    ModalComponent,
     PillButtonComponent,
-    NotchedCardComponent,
     ShareBarComponent,
-    BibleDrawerComponent,
     StateViewComponent,
     ArticleRichTextComponent,
+    ApoieCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    .lmd-related-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border-subtle);
+      border-radius: 1rem;
+      background: var(--bg-surface);
+      padding: 1.25rem;
+      transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (hover: hover) {
+      .lmd-related-card:hover {
+        border-color: var(--brand-action);
+        transform: translateY(-2px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-related-card {
+        transition-duration: 0.01ms;
+      }
+
+      .lmd-related-card:hover {
+        transform: none;
+      }
+    }
+
     .lmd-reading-progress-track {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 4px;
-      z-index: var(--z-sticky, 100);
+      height: 3px;
+      z-index: 120;
       background-color: transparent;
       pointer-events: none;
     }
@@ -89,16 +119,30 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
       transition: transform 80ms linear;
     }
 
+    .lmd-article-shell {
+      transition:
+        background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     .lmd-article-shell[data-reading-mode='true'] {
       background-color: var(--bg-surface);
-      border-radius: var(--card-radius, 1.5rem);
+      border: 1px solid var(--border-subtle);
+      border-radius: 1rem;
       padding: 1.5rem;
-      box-shadow: var(--shadow-elevated);
     }
 
     @media (min-width: 768px) {
       .lmd-article-shell[data-reading-mode='true'] {
         padding: 2.5rem 3rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-reading-progress-bar,
+      .lmd-article-shell {
+        transition: none;
       }
     }
 
@@ -122,7 +166,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
     </div>
 
     <div
-      class="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8"
+      class="w-full space-y-6"
       [attr.data-reading-mode]="readingMode() ? 'true' : 'false'"
     >
       @if (!readingMode()) {
@@ -132,7 +176,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
       @if (errorKind() === 'not-found') {
         <section
           aria-labelledby="article-404-heading"
-          class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center shadow-[var(--shadow-card)]"
+          class="mx-auto max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center"
         >
           <p class="tabular-nums text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
             Erro 404
@@ -160,9 +204,16 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
           (retry)="retryLoad()"
         >
           @if (article(); as art) {
+            <div
+              [class]="
+                !readingMode() && tocItems().length >= 2
+                  ? 'w-full grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_18.5rem] xl:gap-12'
+                  : 'mx-auto max-w-4xl'
+              "
+            >
             <article
               #articleBody
-              class="lmd-article-shell mx-auto max-w-4xl space-y-8"
+              class="lmd-article-shell w-full space-y-8"
               [attr.data-reading-mode]="readingMode() ? 'true' : 'false'"
             >
               <header class="space-y-4">
@@ -191,7 +242,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                   <div
                     role="group"
                     aria-label="Controles de leitura"
-                    class="flex flex-wrap items-center gap-2"
+                    class="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
                   >
                     <button
                       type="button"
@@ -199,13 +250,13 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       aria-label="Diminuir tamanho da fonte"
                       [disabled]="!canDecreaseFont()"
                       (click)="decreaseFont()"
-                      class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
+                      class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full px-2.5 text-sm font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       A-
                     </button>
 
                     <span
-                      class="tabular-nums min-w-[3.25rem] text-center text-xs font-bold text-[var(--text-muted)]"
+                      class="tabular-nums min-w-[3rem] text-center text-xs font-bold text-[var(--text-muted)]"
                       aria-live="polite"
                     >
                       {{ fontScalePercent() }}%
@@ -217,7 +268,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       aria-label="Aumentar tamanho da fonte"
                       [disabled]="!canIncreaseFont()"
                       (click)="increaseFont()"
-                      class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
+                      class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full px-2.5 text-sm font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       A+
                     </button>
@@ -227,41 +278,73 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                       data-reading-mode-toggle
                       [attr.aria-pressed]="readingMode()"
                       (click)="toggleReadingMode()"
-                      class="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors"
+                      class="inline-flex min-h-[40px] items-center gap-2 rounded-full px-3.5 text-xs font-extrabold transition-colors sm:text-sm"
                       [class.bg-[var(--brand-action)]]="readingMode()"
                       [class.text-[var(--text-on-action)]]="readingMode()"
-                      [class.border-[var(--brand-action)]]="readingMode()"
-                      [class.bg-[var(--bg-surface)]]="!readingMode()"
+                      [class.bg-[var(--bg-surface-warm)]]="!readingMode()"
                       [class.text-[var(--text-primary)]]="!readingMode()"
-                      [class.border-[var(--border-strong)]]="!readingMode()"
                     >
                       {{ readingMode() ? 'Sair do Modo Leitura' : 'Modo Leitura' }}
                     </button>
+
+                    @if (!readingMode()) {
+                      <button
+                        type="button"
+                        aria-label="Ir para opções de compartilhamento"
+                        (click)="scrollToShare()"
+                        class="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                        </svg>
+                        <span class="hidden sm:inline">Compartilhar</span>
+                      </button>
+                    }
                   </div>
                 </div>
 
-                <h1 class="font-extrabold tracking-tight text-[var(--text-primary)]">
+                <h1
+                  style="view-transition-name: lmd-item-title"
+                  class="font-serif text-[clamp(2rem,3.4vw,3rem)] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--text-primary)] [text-wrap:balance]"
+                >
                   {{ art.title }}
                 </h1>
 
                 @if (art.subtitle) {
-                  <p class="reading-measure text-lg leading-relaxed text-[var(--text-muted)] sm:text-xl">
+                  <p class="reading-measure text-lg leading-relaxed text-[var(--text-muted)] [text-wrap:pretty] sm:text-xl">
                     {{ art.subtitle }}
                   </p>
                 }
 
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-[var(--border-subtle)] py-3 text-sm text-[var(--text-muted)]">
-                  <a
-                    [routerLink]="['/artigos']"
-                    [queryParams]="{ author: art.author }"
-                    class="font-bold text-[var(--text-primary)] hover:underline"
+                  <button
+                    type="button"
+                    data-author-profile-open
+                    (click)="authorProfileOpen.set(true)"
+                    class="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] py-1 pl-1 pr-3 font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
                   >
-                    {{ art.author }}
-                  </a>
+                    @if (authorAvatar(art.author); as avatarUrl) {
+                      <img
+                        [src]="avatarUrl"
+                        [alt]="''"
+                        width="32"
+                        height="32"
+                        class="h-8 w-8 rounded-full object-cover"
+                      />
+                    } @else {
+                      <span
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-xs font-extrabold text-[#fffaf2]"
+                      >
+                        {{ authorInitials(art.author) }}
+                      </span>
+                    }
+                    <span>{{ art.author }}</span>
+                    <span class="text-[var(--brand-accent)]">Sobre quem escreveu</span>
+                  </button>
 
                   @if (formatDate(art.published_at); as publishedLabel) {
-                    <span aria-hidden="true">·</span>
-                    <time [attr.datetime]="art.published_at" class="tabular-nums">
+                    <time [attr.datetime]="art.published_at" class="tabular-nums font-medium">
                       {{ publishedLabel }}
                     </time>
                   }
@@ -271,38 +354,18 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                     {{ readingTime(art) }} min de leitura
                   </span>
                 </div>
-
-                @if ((art.books?.length ?? 0) > 0 || art.tags.length > 0) {
-                  <div class="flex flex-wrap items-center gap-2">
-                    @for (book of art.books ?? []; track book) {
-                      <a
-                        [routerLink]="['/artigos']"
-                        [queryParams]="{ book: book }"
-                        class="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-bold text-[var(--text-primary)] hover:underline"
-                      >
-                        {{ book }}
-                      </a>
-                    }
-                    @for (tag of art.tags; track tag) {
-                      <span
-                        class="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--text-muted)]"
-                      >
-                        #{{ tag }}
-                      </span>
-                    }
-                  </div>
-                }
               </header>
 
               @if (art.cover_image && !readingMode()) {
-                <figure class="overflow-hidden rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]">
+                <figure class="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]">
                   <img
                     data-cover-image
                     [src]="art.cover_image | googleDriveImage"
                     [alt]="art.title"
                     fetchpriority="high"
                     decoding="async"
-                    class="aspect-video w-full object-cover"
+                    (error)="onCoverError($event)"
+                    class="aspect-[16/9] w-full object-cover"
                   />
                 </figure>
               }
@@ -310,14 +373,14 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
               @if ((art.highlights?.length ?? 0) > 0) {
                 <aside
                   aria-label="Destaques do estudo"
-                  class="reading-measure rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5"
+                  class="reading-measure rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5"
                 >
-                  <h2 class="text-base font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                  <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
                     Destaques do estudo
                   </h2>
-                  <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[var(--text-primary)]">
+                  <ul class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 pl-5 text-sm leading-relaxed text-[var(--text-primary)] sm:grid-cols-2">
                     @for (item of art.highlights ?? []; track $index) {
-                      <li>{{ item }}</li>
+                      <li class="list-disc">{{ item }}</li>
                     }
                   </ul>
                 </aside>
@@ -326,14 +389,34 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
               <lmd-article-rich-text
                 [content]="art.content"
                 [fontSizeRem]="fontSizeRem()"
-                (bibleReferenceClick)="openBibleReference($event)"
               />
+
+              @if (((art.books?.length ?? 0) > 0 || art.tags.length > 0) && !readingMode()) {
+                <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-5">
+                  @for (book of art.books ?? []; track book) {
+                    <a
+                      [routerLink]="['/artigos']"
+                      [queryParams]="{ book: book }"
+                      class="inline-flex min-h-[36px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-bold text-[var(--text-primary)] hover:underline"
+                    >
+                      {{ book }}
+                    </a>
+                  }
+                  @for (tag of art.tags; track tag) {
+                    <span
+                      class="inline-flex items-center rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)]"
+                    >
+                      #{{ tag }}
+                    </span>
+                  }
+                </div>
+              }
 
               @if (art.lesson_key && !readingMode()) {
                 <section
                   data-lesson-cross-link
                   aria-label="Materiais da lição vinculada"
-                  class="rounded-[var(--card-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-6 shadow-[var(--shadow-card)]"
+                  class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6"
                 >
                   <p class="tabular-nums text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
                     Lição {{ art.lesson_key }} · Estudo Integrado
@@ -367,19 +450,73 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
               }
 
               <section
-                aria-label="Compartilhar este artigo"
-                class="space-y-3 border-t border-[var(--border-subtle)] pt-6"
+                id="article-share-section"
+                aria-labelledby="article-share-heading"
+                class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5 sm:p-6"
               >
-                <h2 class="text-base font-extrabold text-[var(--text-primary)]">
-                  Compartilhe este estudo
-                </h2>
-                <lmd-share-bar
-                  [title]="art.title"
-                  [url]="canonicalArticleUrl()"
-                  [text]="art.summary"
-                />
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div class="max-w-md space-y-1">
+                    <h2 id="article-share-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+                      Compartilhe este estudo
+                    </h2>
+                    <p class="text-sm leading-relaxed text-[var(--text-muted)]">
+                      Envie a reflexão para alguém que também gostaria de estudar este tema.
+                    </p>
+                  </div>
+                  <lmd-share-bar
+                    [title]="art.title"
+                    [url]="canonicalArticleUrl()"
+                    [text]="art.summary"
+                  />
+                </div>
               </section>
+
+              <lmd-apoie-card compact />
             </article>
+
+            @if (!readingMode() && tocItems().length >= 2) {
+              <aside
+                aria-label="Sumário e progresso do estudo"
+                class="hidden xl:sticky xl:top-24 xl:block xl:space-y-4 xl:rounded-2xl xl:border xl:border-[var(--border-subtle)] xl:bg-[var(--bg-surface)] xl:p-5"
+              >
+                <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 text-xs">
+                  <span class="font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                    Neste estudo
+                  </span>
+                  <span class="tabular-nums font-bold text-[var(--text-muted)]">
+                    {{ progressPercent() }}% · {{ remainingMinutes() }} min
+                  </span>
+                </div>
+
+                <nav aria-label="Tópicos do artigo" class="space-y-1">
+                  @for (item of tocItems(); track item.id) {
+                    <a
+                      [routerLink]="currentArticlePath()"
+                      [fragment]="item.id"
+                      [queryParamsHandling]="'preserve'"
+                      [class]="
+                        item.level === 3
+                          ? 'block rounded-lg py-1.5 pl-4 pr-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)]'
+                          : 'block rounded-lg px-2 py-1.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--brand-accent)]'
+                      "
+                    >
+                      {{ item.text }}
+                    </a>
+                  }
+                </nav>
+
+                <div class="border-t border-[var(--border-subtle)] pt-3">
+                  <button
+                    type="button"
+                    (click)="scrollToShare()"
+                    class="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-[var(--brand-action)] px-4 text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)]"
+                  >
+                    Compartilhar estudo →
+                  </button>
+                </div>
+              </aside>
+            }
+            </div>
 
             @if (relatedArticles().length > 0 && !readingMode()) {
               <section
@@ -392,18 +529,59 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                 </h2>
                 <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                   @for (rel of relatedArticles(); track rel.id) {
-                    <lmd-notched-card
-                      variant="surface"
-                      [eyebrow]="pillarLabel(rel.pillar)"
-                      [title]="rel.title"
-                      [actionRouterLink]="['/article', rel.slug || rel.id]"
-                      [actionLabel]="'Ler artigo relacionado: ' + rel.title"
-                    >
-                      <p class="line-clamp-3 text-[var(--text-body)]">{{ rel.summary }}</p>
-                      <div card-footer class="tabular-nums text-xs text-[var(--text-muted)]">
-                        {{ rel.author }} · {{ readingTime(rel) }} min de leitura
+                    <article class="lmd-related-card group h-full">
+                      <div class="space-y-3">
+                        <div class="pr-2">
+                          <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                            {{ pillarLabel(rel.pillar) }}
+                          </p>
+                          <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                            <a
+                              [routerLink]="['/article', rel.slug || rel.id]"
+                              class="transition-colors group-hover:text-[var(--brand-accent)]"
+                            >
+                              {{ rel.title }}
+                            </a>
+                          </h3>
+                        </div>
+                        <a
+                          [routerLink]="['/article', rel.slug || rel.id]"
+                          class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
+                          [attr.aria-label]="'Ler artigo relacionado: ' + rel.title"
+                        >
+                          <img
+                            [src]="(rel.cover_image | googleDriveImage) || '/assets/brand/Fundo_Lamed-total.png'"
+                            [alt]="'Capa do artigo: ' + rel.title"
+                            loading="lazy"
+                            decoding="async"
+                            (error)="onCoverError($event)"
+                            class="h-full w-full object-cover"
+                          />
+                        </a>
+                        <p class="line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
+                          {{ rel.summary }}
+                        </p>
                       </div>
-                    </lmd-notched-card>
+                      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]">
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] py-0.5 pl-0.5 pr-2.5 font-bold text-[var(--text-primary)]">
+                          @if (authorAvatar(rel.author); as avatarUrl) {
+                            <img [src]="avatarUrl" [alt]="''" width="20" height="20" loading="lazy" class="h-5 w-5 rounded-full object-cover" />
+                          } @else {
+                            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-[9px] font-extrabold text-[#fffaf2]">
+                              {{ authorInitials(rel.author) }}
+                            </span>
+                          }
+                          <span>{{ rel.author }}</span>
+                        </span>
+                        <div class="tabular-nums flex items-center gap-2">
+                          <span>{{ readingTime(rel) }} min</span>
+                          @if (formatDate(rel.published_at); as formattedDate) {
+                            <span aria-hidden="true">·</span>
+                            <time [attr.datetime]="rel.published_at">{{ formattedDate }}</time>
+                          }
+                        </div>
+                      </div>
+                    </article>
                   }
                 </div>
               </section>
@@ -413,20 +591,60 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
       }
     </div>
 
-    <lmd-bible-drawer
-      [(open)]="bibleDrawerOpen"
-      [reference]="selectedReferenceLabel()"
-      [passage]="biblePassage()"
-      [loading]="bibleLoading()"
-      [error]="bibleError()"
-      (retry)="retryBiblePassage()"
-    />
+    @if (article(); as art) {
+      <lmd-modal
+        [(open)]="authorProfileOpen"
+        [title]="authorProfile(art.author).name"
+        [description]="authorProfile(art.author).role"
+        size="md"
+      >
+        <div data-author-profile class="space-y-4">
+          <div class="flex items-center gap-4">
+            @if (authorProfile(art.author).photoUrl; as photoUrl) {
+              <img
+                [src]="photoUrl"
+                [alt]="''"
+                width="72"
+                height="72"
+                class="h-[72px] w-[72px] rounded-full object-cover"
+              />
+            } @else {
+              <span class="inline-flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-lg font-extrabold text-[#fffaf2]">
+                {{ authorInitials(art.author) }}
+              </span>
+            }
+            <div>
+              <p class="text-lg font-extrabold text-[var(--text-primary)]">
+                {{ authorProfile(art.author).name }}
+              </p>
+              <p class="text-sm text-[var(--text-muted)]">{{ authorProfile(art.author).role }}</p>
+            </div>
+          </div>
+          <p class="leading-relaxed text-[var(--text-body)]">{{ authorProfile(art.author).bio }}</p>
+          @if (authorProfile(art.author).verseExcerpt; as verse) {
+            <blockquote class="rounded-xl border-l-4 border-[var(--brand-action)] bg-[var(--bg-surface-warm)] p-4 text-sm italic leading-relaxed text-[var(--text-primary)]">
+              “{{ verse }}”
+              @if (authorProfile(art.author).verseRef; as reference) {
+                <cite class="mt-2 block not-italic font-bold">{{ reference }}</cite>
+              }
+            </blockquote>
+          }
+          <a
+            [routerLink]="['/artigos']"
+            [queryParams]="{ author: art.author }"
+            (click)="authorProfileOpen.set(false)"
+            class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+          >
+            Ver artigos de {{ authorProfile(art.author).name }}
+          </a>
+        </div>
+      </lmd-modal>
+    }
   `,
 })
 export class ArticleDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly articleService = inject(ArticleService);
-  private readonly bibleService = inject(BibleService);
   private readonly bundleService = inject(BundleService);
   private readonly videoService = inject(VideoService);
   private readonly seoService = inject(SeoService);
@@ -449,17 +667,46 @@ export class ArticleDetailComponent implements OnInit {
 
   readonly readingMode = signal<boolean>(false);
   readonly fontSizeRem = signal<number>(DEFAULT_FONT_REM);
+  readonly authorAvatar = getAuthorAvatar;
+  readonly authorInitials = getAuthorInitials;
+  readonly authorProfile = getAuthorProfile;
+  readonly authorProfileOpen = signal(false);
+
+  onCoverError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith('/assets/brand/Fundo_Lamed-total.png')) {
+      img.src = '/assets/brand/Fundo_Lamed-total.png';
+    }
+  }
   readonly readProgress = signal<number>(0);
 
-  readonly bibleDrawerOpen = signal<boolean>(false);
-  readonly selectedReference = signal<BibleReference | null>(null);
-  readonly biblePassage = signal<BiblePassageData | null>(null);
-  readonly bibleLoading = signal<boolean>(false);
-  readonly bibleError = signal<string | null>(null);
+  readonly tocItems = computed<readonly ArticleTocItem[]>(() => {
+    const content = this.article()?.content;
+    return content ? extractArticleToc(content) : [];
+  });
+
+  readonly remainingMinutes = computed<number>(() => {
+    const art = this.article();
+    if (!art) {
+      return 1;
+    }
+    const total = this.readingTime(art);
+    const remaining = Math.ceil(total * (1 - this.readProgress()));
+    return Math.max(0, remaining);
+  });
+
+  scrollToShare(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    this.document.getElementById('article-share-section')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }
 
   private currentArticleId = '';
   private articleLoadSub: Subscription | null = null;
-  private bibleLoadSub: Subscription | null = null;
 
   readonly viewState = computed<ViewState>(() => {
     if (this.loading() && !this.article()) {
@@ -498,8 +745,6 @@ export class ArticleDetailComponent implements OnInit {
   );
   readonly progressPercent = computed(() => Math.round(this.readProgress() * 100));
 
-  readonly selectedReferenceLabel = computed(() => this.selectedReference()?.raw ?? '');
-
   readonly bundleRouterLink = computed<unknown[]>(() => {
     const bundle = this.resolvedBundle();
     return bundle ? ['/bundle', bundle.id] : ['/materiais-extras'];
@@ -518,7 +763,6 @@ export class ArticleDetailComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.articleLoadSub?.unsubscribe();
-      this.bibleLoadSub?.unsubscribe();
     });
   }
 
@@ -570,76 +814,6 @@ export class ArticleDetailComponent implements OnInit {
     if (this.currentArticleId) {
       this.loadArticle(this.currentArticleId);
     }
-  }
-
-  openBibleReference(ref: BibleReference): void {
-    this.selectedReference.set(ref);
-    this.bibleDrawerOpen.set(true);
-    this.fetchBiblePassage(ref);
-  }
-
-  retryBiblePassage(): void {
-    const current = this.selectedReference();
-    if (current) {
-      this.fetchBiblePassage(current);
-    }
-  }
-
-  private fetchBiblePassage(ref: BibleReference): void {
-    this.bibleLoadSub?.unsubscribe();
-    this.bibleLoading.set(true);
-    this.bibleError.set(null);
-    this.biblePassage.set(null);
-
-    if (ref.verseEnd === null) {
-      this.bibleLoadSub = this.bibleService
-        .getVerse(ref.book, ref.chapter, ref.verseStart)
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize(() => this.bibleLoading.set(false)),
-        )
-        .subscribe({
-          next: (res) => {
-            this.biblePassage.set({
-              reference: ref.raw,
-              version: res.version,
-              verses: [{ number: res.verse, text: res.text }],
-            });
-          },
-          error: () => {
-            this.bibleError.set(
-              'Não foi possível carregar este versículo. Verifique a conexão e tente novamente.',
-            );
-          },
-        });
-      return;
-    }
-
-    const endVerse = ref.verseEnd;
-    this.bibleLoadSub = this.bibleService
-      .getChapter(ref.book, ref.chapter)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.bibleLoading.set(false)),
-      )
-      .subscribe({
-        next: (res) => {
-          const filtered = res.verses.filter(
-            (v) => v.verse >= ref.verseStart && v.verse <= endVerse,
-          );
-          const versesToDisplay = filtered.length > 0 ? filtered : res.verses;
-          this.biblePassage.set({
-            reference: ref.raw,
-            version: res.version,
-            verses: versesToDisplay.map((v) => ({ number: v.verse, text: v.text })),
-          });
-        },
-        error: () => {
-          this.bibleError.set(
-            'Não foi possível carregar esta passagem bíblica. Tente novamente em instantes.',
-          );
-        },
-      });
   }
 
   private loadArticle(idOrSlug: string): void {
