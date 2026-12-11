@@ -207,7 +207,7 @@ describe('BundleDetailComponent', () => {
     const fallback = el.querySelector('[data-zip-fallback]') as HTMLElement;
     expect(fallback).not.toBeNull();
     expect(fallback.textContent).toContain('downloads individuais');
-    expect(fallback.querySelector('a[href="#recursos-individuais"]')).not.toBeNull();
+    expect(fallback.querySelector('a[href$="#recursos-individuais"]')).not.toBeNull();
     expect(fallback.className).not.toContain('bg-[var(--bg-surface-warm)]');
     expect(fallback.className).not.toContain('border-[var(--border-strong)]');
     expect(el.textContent).toContain('Apostila PDF Legada');
@@ -351,26 +351,6 @@ describe('BundleDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-bundle-meta]')).toBeNull();
   });
 
-  it('renders URLs in the description as external links labelled with their domain', () => {
-    const { fixture } = setup({
-      bundle$: of({
-        ...MOCK_BUNDLE_FULL,
-        description: 'Veja o estudo em https://lamed148.com.br/estudo.',
-      }),
-    });
-    const description = fixture.nativeElement.querySelector(
-      '[data-bundle-description]',
-    ) as HTMLElement;
-    const link = description.querySelector(
-      'a[href="https://lamed148.com.br/estudo"]',
-    ) as HTMLAnchorElement;
-    expect(link).not.toBeNull();
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toContain('noopener');
-    expect(link.textContent).toContain('lamed148.com.br');
-    expect(description.textContent).toContain('Veja o estudo em');
-  });
-
   it('places the ZIP button first and the compact share bar after it in the actions row', () => {
     const { fixture } = setup();
     const el: HTMLElement = fixture.nativeElement;
@@ -383,5 +363,45 @@ describe('BundleDetailComponent', () => {
 
     const copy = share.querySelector('button[data-share="copy"]') as HTMLButtonElement;
     expect(copy.getAttribute('aria-label')).toBe('Copiar link');
+  });
+
+  it('places related videos inside the resources section and before the apoie card', () => {
+    // Arrange
+    const { fixture } = setup();
+    const el: HTMLElement = fixture.nativeElement;
+
+    // Act
+    const list = el.querySelector('[data-related-videos]') as HTMLElement;
+
+    // Assert
+    expect(list).not.toBeNull();
+    expect(list.querySelectorAll('li')).toHaveLength(1);
+    expect(list.querySelector('a[href="https://www.youtube.com/watch?v=abc123XYZ00"]')).not.toBeNull();
+    expect(list.closest('#recursos-individuais')).not.toBeNull();
+
+    const apoie = el.querySelector('lmd-apoie-card') as HTMLElement;
+    expect(list.compareDocumentPosition(apoie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders http(s) URLs in the kit text as safe external links and keeps other schemes as text', () => {
+    const bundleWithLinks: BundleDetail = {
+      ...MOCK_BUNDLE_FULL,
+      article_content:
+        'Leia https://lamed148.com.br/a. Não clique javascript:alert(1) em Jo 3:16.',
+    };
+    const { fixture } = setup({ bundle$: of(bundleWithLinks) });
+
+    const links: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('.reading-measure a'),
+    );
+
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('https://lamed148.com.br/a');
+    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
+    expect(links[0].getAttribute('target')).toBe('_blank');
+    expect(fixture.nativeElement.querySelector('.reading-measure').textContent).toContain(
+      'javascript:alert(1)',
+    );
+    expect(fixture.nativeElement.querySelector('[data-bible-ref]')).not.toBeNull();
   });
 });

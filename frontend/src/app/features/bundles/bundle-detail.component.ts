@@ -38,13 +38,18 @@ import {
   resolveBundleThumbnail,
   resolveAudioSource,
   resolveResourcePreview,
+  splitTextWithLinks,
 } from './bundle-ui.utils';
 
 const SITE_ORIGIN = 'https://lamed148.com.br';
 const GALLERY_TYPES = new Set(['infografico', 'mapa_mental']);
 
+type ParagraphSegment =
+  | BibleTextSegment
+  | { readonly type: 'link'; readonly href: string; readonly label: string };
+
 interface ArticleParagraph {
-  readonly segments: readonly BibleTextSegment[];
+  readonly segments: readonly ParagraphSegment[];
 }
 
 @Component({
@@ -407,7 +412,16 @@ interface ArticleParagraph {
                     @for (paragraph of articleParagraphs(); track $index) {
                       <p>
                         @for (seg of paragraph.segments; track $index) {
-                          @if (seg.type === 'reference' && seg.reference) {
+                          @if (seg.type === 'link') {
+                            <a
+                              [href]="seg.href"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="font-semibold text-[var(--brand-accent)] underline underline-offset-2"
+                              >{{ seg.label }}<span aria-hidden="true"> ↗</span
+                              ><span class="sr-only"> (abre em nova aba)</span></a
+                            >
+                          } @else if (seg.type === 'reference' && seg.reference) {
                             <span
                               [attr.data-bible-ref]="seg.text"
                               class="inline rounded px-1 font-bold text-[var(--brand-accent)]"
@@ -535,7 +549,9 @@ export class BundleDetailComponent implements OnInit {
       .map((paragraph) => paragraph.trim())
       .filter((paragraph) => paragraph.length > 0)
       .map((paragraph) => ({
-        segments: splitTextWithBibleReferences(paragraph),
+        segments: splitTextWithBibleReferences(paragraph).flatMap<ParagraphSegment>((seg) =>
+          seg.type === 'text' ? splitTextWithLinks(seg.text) : [seg],
+        ),
       }));
   });
 
