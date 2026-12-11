@@ -81,7 +81,6 @@ import {
               <a
                 routerLink="/"
                 aria-label="Lamed — Página inicial"
-                style="view-transition-name: lmd-logo"
                 class="inline-flex h-[48px] items-center gap-2 rounded-tl-[20px] bg-[var(--chassis-card)] pl-4 pr-3 font-extrabold tracking-tight text-[var(--chassis-ink)] sm:h-[54px] sm:gap-2.5 sm:rounded-tl-[22px] sm:pl-7 sm:pr-6"
               >
                 <img
@@ -89,6 +88,7 @@ import {
                   alt="Logo Lamed"
                   width="32"
                   height="32"
+                  style="view-transition-name: lmd-logo"
                   class="h-7 w-7 rounded-full bg-[var(--lamed-parchment-50)] object-cover sm:h-8 sm:w-8"
                 />
                 <span class="text-lg font-extrabold tracking-tight sm:text-xl">Lamed</span>
@@ -125,8 +125,8 @@ import {
             </nav>
 
             <!-- Ações direita: Ícone único de Tema + Pill Apoie (sm+) + Menu Mobile -->
-            <div class="flex items-center gap-2 pb-1.5 sm:pb-2" style="view-transition-name: lmd-actions">
-              <lmd-theme-switcher [iconOnly]="true" />
+            <div class="flex items-center gap-2 pb-1.5 sm:pb-2">
+              <lmd-theme-switcher [iconOnly]="true" style="view-transition-name: lmd-theme-btn" />
 
               <a
                 routerLink="/apoie"

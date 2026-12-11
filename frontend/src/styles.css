@@ -171,10 +171,18 @@
 }
 
 ::view-transition-group(lmd-logo),
-::view-transition-group(lmd-actions),
+::view-transition-group(lmd-theme-btn),
 ::view-transition-group(lmd-item-title) {
   animation-duration: 360ms;
   animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(lmd-logo),
+::view-transition-new(lmd-logo),
+::view-transition-old(lmd-theme-btn),
+::view-transition-new(lmd-theme-btn) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @keyframes lmd-vt-recede {
@@ -219,7 +227,7 @@ html[data-vt='leave-home']::view-transition-new(root) {
   animation: lmd-vt-rise 360ms var(--ease-out) both;
 }
 html[data-vt='leave-home']::view-transition-new(lmd-navbar) {
-  animation: lmd-vt-fade-in 260ms var(--ease-out) 60ms both;
+  animation: lmd-vt-fade-in 320ms var(--ease-out) both;
 }
 
 html[data-vt='enter-home']::view-transition-old(root) {
@@ -229,7 +237,7 @@ html[data-vt='enter-home']::view-transition-new(root) {
   animation: lmd-vt-grow-in 360ms var(--ease-out) both;
 }
 html[data-vt='enter-home']::view-transition-old(lmd-navbar) {
-  animation: lmd-vt-fade-out 180ms var(--ease-out) both;
+  animation: lmd-vt-fade-out 220ms var(--ease-out) both;
 }
 
 @keyframes lmd-vt-theme-reveal {

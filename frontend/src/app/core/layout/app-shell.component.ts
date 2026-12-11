@@ -137,7 +137,6 @@ interface VLibrasWindow extends Window {
           <a
             routerLink="/"
             aria-label="Lamed — Página inicial"
-            style="view-transition-name: lmd-logo"
             class="inline-flex min-h-[44px] items-center gap-2.5 font-extrabold tracking-tight text-[var(--lamed-parchment-50)]"
           >
             <img
@@ -145,6 +144,7 @@ interface VLibrasWindow extends Window {
               alt="Logo Lamed"
               width="32"
               height="32"
+              style="view-transition-name: lmd-logo"
               [class]="
                 isScrolled()
                   ? 'lmd-navbar-logo-img h-7 w-7 rounded-full bg-[var(--lamed-parchment-50)] object-cover'
@@ -169,8 +169,8 @@ interface VLibrasWindow extends Window {
             }
           </nav>
 
-          <div class="flex items-center gap-2" style="view-transition-name: lmd-actions">
-            <lmd-theme-switcher [iconOnly]="true" />
+          <div class="flex items-center gap-2">
+            <lmd-theme-switcher [iconOnly]="true" style="view-transition-name: lmd-theme-btn" />
 
             <a
               routerLink="/apoie"
