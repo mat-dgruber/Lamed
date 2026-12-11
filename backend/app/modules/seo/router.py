@@ -21,7 +21,6 @@ _STATIC_PATHS = [
     ("/artigos", "daily", "0.9"),
     ("/materiais-extras", "weekly", "0.9"),
     ("/videos", "weekly", "0.8"),
-    ("/guia-de-estudos", "weekly", "0.8"),
     ("/abracos", "weekly", "0.8"),
     ("/sobre", "monthly", "0.7"),
     ("/apoie", "monthly", "0.6"),
@@ -38,7 +37,6 @@ _LLMS_TXT = """# Lamed - Estudos Bíblicos, Teologia e Lição da Escola Sabatin
 - [Artigos Teológicos](https://lamed148.com.br/artigos): Exegese e aplicação prática.
 - [Materiais Extras](https://lamed148.com.br/materiais-extras): Kits semanais (PDF, slides, áudio).
 - [Vídeos e Shorts](https://lamed148.com.br/videos): Aulas semanais e Shorts de @Lamed148.
-- [Guia de Estudos](https://lamed148.com.br/guia-de-estudos): Leitor bíblico e trilhas temáticas.
 - [Abraços e Ranking Teen](https://lamed148.com.br/abracos): Mapa (27 UFs), mundo e Bases Teen.
 - [Sobre o Lamed](https://lamed148.com.br/sobre): História, manifesto Lamed e equipe editorial.
 - [Apoie](https://lamed148.com.br/apoie): Transparência (55% social / 45% operação) via YouTube.
@@ -59,7 +57,6 @@ _LLMS_FULL_TXT = """# Lamed - Base de Conhecimento Teológico (llms-full.txt)
 - `/artigos` e `/article/:id` — Artigos teológicos (4 pilares editoriais)
 - `/materiais-extras` e `/bundle/:id` — Kits semanais com download `.zip` e recursos didáticos
 - `/videos` — Aulas completas e Shorts organizados por trimestre (27 playlists desde 2020)
-- `/guia-de-estudos` — Leitor bíblico (domínio público BLIVRE) e trilhas de estudo
 - `/abracos` — Mapa interativo das 27 UFs, abraços pelo mundo e ranking de Bases Teen
 - `/sobre`, `/apoie`, `/contato`, `/siga-nos`, `/termos-de-uso`, `/politica-de-privacidade`
 """

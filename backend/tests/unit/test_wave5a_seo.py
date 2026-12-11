@@ -35,7 +35,7 @@ def test_sitemap_and_rss_are_valid_xml_with_proper_escaping() -> None:
     root_sm = ET.fromstring(sitemap.text)  # noqa: S314
     locs = [el.text for el in root_sm.iter() if el.tag.endswith("loc")]
     assert "https://lamed148.com.br/abracos" in locs
-    assert "https://lamed148.com.br/guia-de-estudos" in locs
+    assert "https://lamed148.com.br/guia-de-estudos" not in locs
     assert "https://lamed148.com.br/article/a1" in locs
     assert "https://lamed148.com.br/bundle/b1" in locs
 
@@ -52,9 +52,9 @@ def test_llms_txt_and_llms_full_txt_include_v2_routes() -> None:
     r1 = client.get("/llms.txt")
     assert r1.status_code == 200
     assert "https://lamed148.com.br/abracos" in r1.text
-    assert "https://lamed148.com.br/guia-de-estudos" in r1.text
+    assert "https://lamed148.com.br/guia-de-estudos" not in r1.text
 
     r2 = client.get("/llms-full.txt")
     assert r2.status_code == 200
     assert "/abracos" in r2.text
-    assert "/guia-de-estudos" in r2.text
+    assert "/guia-de-estudos" not in r2.text
