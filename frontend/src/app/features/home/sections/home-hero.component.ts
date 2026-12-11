@@ -110,7 +110,6 @@ import {
             <!-- Navegação principal em alta visibilidade sobre o chassi vinho -->
             <nav
               aria-label="Navegação principal"
-              style="view-transition-name: lmd-nav"
               class="hidden items-center gap-1 pb-2 lg:flex xl:gap-2"
             >
               @for (link of navLinks; track link.path) {

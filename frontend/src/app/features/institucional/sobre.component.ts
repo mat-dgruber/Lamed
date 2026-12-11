@@ -469,7 +469,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
             <div class="grid gap-4 md:grid-cols-3">
               @for (pillar of manifestoPillars; track pillar.title) {
-                <article class="rounded-2xl border border-[color-mix(in_srgb,var(--text-on-sculpt)_18%,transparent)] bg-white/10 p-4">
+                <article lmdReveal [lmdRevealIndex]="$index" class="rounded-2xl border border-[color-mix(in_srgb,var(--text-on-sculpt)_18%,transparent)] bg-white/10 p-4">
                   <p class="text-xs font-bold text-[var(--lamed-amber-500)]">
                     {{ pillar.hebrew }} · {{ pillar.transliteration }}
                   </p>
@@ -500,7 +500,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
         <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           @for (root of letterRoots; track root.transliteration) {
-            <div class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+            <div lmdReveal [lmdRevealIndex]="$index" class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
               <dt class="flex flex-col gap-1">
                 <span class="text-3xl leading-none text-[var(--brand-accent)]" dir="rtl" lang="he">{{ root.hebrew }}</span>
                 <span class="text-base font-bold text-[var(--text-primary)]">{{ root.transliteration }}</span>
@@ -512,7 +512,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 
         <div class="grid gap-8 md:grid-cols-2">
           @for (symbol of letterSymbols; track symbol.title) {
-            <article class="flex gap-4">
+            <article lmdReveal [lmdRevealIndex]="$index" class="flex gap-4">
               <svg
                 aria-hidden="true"
                 width="40"
@@ -596,7 +596,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
         </h2>
         <div class="grid gap-8 md:grid-cols-3">
           @for (item of focusItems; track item.title) {
-            <div class="space-y-3 border-t-2 border-[var(--brand-accent)] pt-4">
+            <div lmdReveal [lmdRevealIndex]="$index" class="space-y-3 border-t-2 border-[var(--brand-accent)] pt-4">
               <h3 class="text-lg font-extrabold text-[var(--text-primary)]">{{ item.title }}</h3>
               <p class="text-sm leading-relaxed text-[var(--text-body)]">{{ item.body }}</p>
             </div>

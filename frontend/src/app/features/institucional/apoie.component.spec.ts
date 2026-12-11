@@ -78,4 +78,72 @@ describe('ApoieComponent', () => {
     ) as Array<Record<string, unknown>>;
     expect(jsonLd.map((item) => item['@type'])).toEqual(['WebPage', 'Organization']);
   });
+
+  it('breaks the 55% social/missionary share into four destinations that sum to 55', async () => {
+    const { el } = await setup();
+
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-breakdown-item]'));
+    expect(items).toHaveLength(4);
+
+    const total = items.reduce((sum, item) => sum + Number(item.dataset['percent']), 0);
+    expect(total).toBe(55);
+    expect(items.map((item) => item.dataset['percent'])).toEqual(['20', '20', '10', '5']);
+  });
+
+  it('shows the 55% breakdown as a visible accessible table with a total row', async () => {
+    const { el } = await setup();
+
+    const table = el.querySelector<HTMLTableElement>('table[data-breakdown-table]');
+    expect(table).not.toBeNull();
+    expect(table?.querySelector('caption')?.textContent).toContain('55%');
+    expect(table?.querySelectorAll('tbody tr')).toHaveLength(4);
+    expect(table?.textContent).toContain('Missão Global');
+    expect(table?.textContent).toContain('Oferta (IASD)');
+  });
+
+  it('keeps a single eyebrow in the page, avoiding repeated uppercase kickers', async () => {
+    const { el } = await setup();
+
+    const eyebrows = el.querySelectorAll('[data-eyebrow]');
+    expect(eyebrows).toHaveLength(1);
+    expect(eyebrows[0]?.textContent).toContain('Prestação de contas');
+  });
+
+  it('uses design tokens instead of hardcoded hex colors in page markup', async () => {
+    const { el } = await setup();
+
+    const pageNodes = Array.from(el.querySelectorAll<HTMLElement>('[class], [stroke]')).filter(
+      (node) => !node.closest('lmd-kpi-abracos'),
+    );
+    const hexInClass = pageNodes.some((node) => /#[0-9a-fA-F]{3,8}/.test(node.getAttribute('class') ?? ''));
+    const hexInStroke = pageNodes.some((node) => /^#/.test(node.getAttribute('stroke') ?? ''));
+
+    expect(hexInClass).toBe(false);
+    expect(hexInStroke).toBe(false);
+  });
+
+  it('exposes the anti-scam notice as a note landmark', async () => {
+    const { el } = await setup();
+
+    expect(el.querySelector('[data-anti-scam-notice][role="note"]')).not.toBeNull();
+  });
+
+  it('updates donut center label and breakdown row highlight on interactive selection', async () => {
+    const { fixture, el } = await setup();
+
+    const operacaoToggle = el.querySelector<HTMLButtonElement>('[data-chart-toggle="operacao"]')!;
+    operacaoToggle.click();
+    fixture.detectChanges();
+
+    expect(operacaoToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('[data-chart-center-value]')?.textContent?.trim()).toBe('45%');
+    expect(el.querySelector('[data-chart-center-label]')?.textContent?.trim()).toBe('Operação');
+
+    const missaoItem = el.querySelector<HTMLElement>('[data-breakdown-id="missao"]')!;
+    missaoItem.click();
+    fixture.detectChanges();
+
+    const missaoRow = el.querySelector<HTMLElement>('[data-breakdown-row="missao"]')!;
+    expect(missaoRow.classList.contains('bg-[var(--bg-surface-warm)]')).toBe(true);
+  });
 });

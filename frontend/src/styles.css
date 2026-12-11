@@ -166,28 +166,27 @@
 /* Route view transitions */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: var(--dur-base);
+  animation-duration: 360ms;
   animation-timing-function: var(--ease-out);
 }
 
 ::view-transition-group(lmd-logo),
-::view-transition-group(lmd-nav),
 ::view-transition-group(lmd-actions),
 ::view-transition-group(lmd-item-title) {
-  animation-duration: var(--dur-slow);
-  animation-timing-function: var(--ease-spring);
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease-out);
 }
 
 @keyframes lmd-vt-recede {
   to {
     opacity: 0;
-    transform: scale(0.98);
+    transform: translateY(-6px);
   }
 }
 @keyframes lmd-vt-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
   }
 }
 @keyframes lmd-vt-fade-in {
@@ -203,34 +202,34 @@
 @keyframes lmd-vt-lift-out {
   to {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(8px);
   }
 }
 @keyframes lmd-vt-grow-in {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: translateY(-6px);
   }
 }
 
 html[data-vt='leave-home']::view-transition-old(root) {
-  animation: lmd-vt-recede var(--dur-slow) var(--ease-out) both;
+  animation: lmd-vt-recede 360ms var(--ease-out) both;
 }
 html[data-vt='leave-home']::view-transition-new(root) {
-  animation: lmd-vt-rise var(--dur-slow) var(--ease-out) both;
+  animation: lmd-vt-rise 360ms var(--ease-out) both;
 }
 html[data-vt='leave-home']::view-transition-new(lmd-navbar) {
-  animation: lmd-vt-fade-in var(--dur-base) var(--ease-out) var(--dur-fast) both;
+  animation: lmd-vt-fade-in 260ms var(--ease-out) 60ms both;
 }
 
 html[data-vt='enter-home']::view-transition-old(root) {
-  animation: lmd-vt-lift-out var(--dur-slow) var(--ease-out) both;
+  animation: lmd-vt-lift-out 360ms var(--ease-out) both;
 }
 html[data-vt='enter-home']::view-transition-new(root) {
-  animation: lmd-vt-grow-in var(--dur-slow) var(--ease-out) both;
+  animation: lmd-vt-grow-in 360ms var(--ease-out) both;
 }
 html[data-vt='enter-home']::view-transition-old(lmd-navbar) {
-  animation: lmd-vt-fade-out var(--dur-fast) var(--ease-out) both;
+  animation: lmd-vt-fade-out 180ms var(--ease-out) both;
 }
 
 @keyframes lmd-vt-theme-reveal {

@@ -11,7 +11,19 @@ function pathOf(snapshot: ActivatedRouteSnapshot): string {
   return '/' + segments.join('/');
 }
 
+function silence(promise: Promise<unknown> | undefined): void {
+  promise?.catch(() => undefined);
+}
+
 export function onViewTransitionCreated({ transition, from, to }: ViewTransitionInfo): void {
+  const vt = transition as ViewTransition & {
+    ready?: Promise<void>;
+    updateCallbackDone?: Promise<void>;
+  };
+  silence(vt.finished);
+  silence(vt.ready);
+  silence(vt.updateCallbackDone);
+
   const fromPath = pathOf(from);
   const toPath = pathOf(to);
   const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -21,5 +33,5 @@ export function onViewTransitionCreated({ transition, from, to }: ViewTransition
   }
   const root = document.documentElement;
   root.dataset['vt'] = fromPath === '/' ? 'leave-home' : toPath === '/' ? 'enter-home' : 'page';
-  transition.finished.finally(() => delete root.dataset['vt']);
+  silence(transition.finished.finally(() => delete root.dataset['vt']));
 }

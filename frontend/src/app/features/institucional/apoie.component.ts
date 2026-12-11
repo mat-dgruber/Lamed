@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
 import { SeoService } from '../../core/seo/seo.service';
 import {
@@ -6,9 +6,58 @@ import {
   KpiAbracosComponent,
   NotchedCardComponent,
   PillButtonComponent,
+  RevealDirective,
   SculptHeroComponent,
   ShareBarComponent,
 } from '../../shared/ui';
+
+type ChartSlice = 'social' | 'operacao';
+
+interface BreakdownDestination {
+  readonly id: string;
+  readonly label: string;
+  readonly percent: number;
+  readonly barWidth: string;
+  readonly barClass: string;
+  readonly description: string;
+}
+
+const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
+  {
+    id: 'missao',
+    label: 'Missão Global',
+    percent: 20,
+    barWidth: '36.36%',
+    barClass: 'bg-[var(--lamed-amber-500)]',
+    description:
+      'Apoio a missionários dedicados que levam a mensagem bíblica a diversas regiões do mundo.',
+  },
+  {
+    id: 'adra',
+    label: 'Projetos Sociais (ADRA)',
+    percent: 20,
+    barWidth: '36.36%',
+    barClass: 'bg-[var(--lamed-amber-600)]',
+    description:
+      'Assistência comunitária e humanitária a famílias em situação de vulnerabilidade.',
+  },
+  {
+    id: 'dizimo',
+    label: 'Dízimo',
+    percent: 10,
+    barWidth: '18.18%',
+    barClass: 'bg-[var(--lamed-wine-700)]',
+    description: 'Contribuição bíblica que suporta a estrutura ministerial e pastoral mais ampla.',
+  },
+  {
+    id: 'oferta',
+    label: 'Oferta (IASD)',
+    percent: 5,
+    barWidth: '9.09%',
+    barClass: 'bg-[var(--lamed-wine-800)]',
+    description: 'Subsidia frentes de atuação e projetos da Igreja Adventista do Sétimo Dia.',
+  },
+];
 
 @Component({
   selector: 'lmd-apoie',
@@ -18,11 +67,74 @@ import {
     SculptHeroComponent,
     NotchedCardComponent,
     PillButtonComponent,
+    RevealDirective,
     ShareBarComponent,
     KpiAbracosComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-motion': 'lively' },
+  styles: `
+    .lmd-donut-arc {
+      transition:
+        stroke-width var(--dur-fast) var(--ease-out),
+        opacity var(--dur-fast) var(--ease-out);
+      cursor: pointer;
+    }
+
+    .lmd-donut-arc--social {
+      animation: lmd-donut-social 700ms var(--ease-out) backwards;
+    }
+
+    .lmd-donut-arc--operacao {
+      animation: lmd-donut-operacao 700ms var(--ease-out) 120ms backwards;
+    }
+
+    .lmd-bar-fill {
+      transform-origin: left center;
+      transition: filter var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    [data-breakdown-item]:not(.lmd-reveal) .lmd-bar-fill,
+    [data-breakdown-item].is-in .lmd-bar-fill {
+      animation: lmd-bar-fill 600ms var(--ease-out) backwards;
+    }
+
+    @keyframes lmd-donut-social {
+      from {
+        stroke-dashoffset: 138.23;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    @keyframes lmd-donut-operacao {
+      from {
+        stroke-dashoffset: 113.1;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    @keyframes lmd-bar-fill {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-donut-arc--social,
+      .lmd-donut-arc--operacao,
+      [data-breakdown-item]:not(.lmd-reveal) .lmd-bar-fill,
+      [data-breakdown-item].is-in .lmd-bar-fill {
+        animation: none;
+      }
+    }
+  `,
   template: `
     <div class="space-y-12">
       <!-- Dobra 1 — Transparência: protagonista da página -->
@@ -47,7 +159,15 @@ import {
             </p>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+              <div
+                class="rounded-[var(--card-radius)] border bg-[var(--bg-surface-warm)] p-5 transition-all duration-[var(--dur-fast)]"
+                [class.border-[var(--brand-accent)]]="activeSlice() === 'social'"
+                [class.ring-2]="activeSlice() === 'social'"
+                [class.ring-[var(--brand-accent)]]="activeSlice() === 'social'"
+                [class.border-[var(--border-subtle)]]="activeSlice() !== 'social'"
+                (mouseenter)="hoveredSlice.set('social')"
+                (mouseleave)="hoveredSlice.set(null)"
+              >
                 <p class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">
                   <lmd-count-up [value]="55" suffix="%" />
                 </p>
@@ -57,7 +177,15 @@ import {
                 </p>
               </div>
 
-              <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+              <div
+                class="rounded-[var(--card-radius)] border bg-[var(--bg-surface-warm)] p-5 transition-all duration-[var(--dur-fast)]"
+                [class.border-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.ring-2]="activeSlice() === 'operacao'"
+                [class.ring-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.border-[var(--border-subtle)]]="activeSlice() !== 'operacao'"
+                (mouseenter)="hoveredSlice.set('operacao')"
+                (mouseleave)="hoveredSlice.set(null)"
+              >
                 <p class="tabular-nums text-4xl font-extrabold text-[var(--text-primary)]">
                   <lmd-count-up [value]="45" suffix="%" />
                 </p>
@@ -82,34 +210,94 @@ import {
                 viewBox="0 0 120 120"
               >
                 <circle
+                  data-chart-slice="operacao"
                   cx="60"
                   cy="60"
                   r="40"
                   fill="none"
-                  class="[stroke:var(--lamed-amber-500)]"
-                  stroke-width="18"
+                  class="lmd-donut-arc lmd-donut-arc--operacao [stroke:var(--lamed-amber-500)]"
+                  [class.opacity-40]="activeSlice() === 'social'"
+                  [attr.stroke-width]="activeSlice() === 'operacao' ? 21 : 18"
+                  stroke-dasharray="113.1 251.33"
+                  transform="rotate(108 60 60)"
+                  (mouseenter)="hoveredSlice.set('operacao')"
+                  (mouseleave)="hoveredSlice.set(null)"
+                  (click)="toggleSlice('operacao')"
                 />
                 <circle
+                  data-chart-slice="social"
                   cx="60"
                   cy="60"
                   r="40"
                   fill="none"
-                  class="[stroke:var(--lamed-wine-700)]"
-                  stroke-width="18"
-                  stroke-dasharray="138.23 113.1"
+                  class="lmd-donut-arc lmd-donut-arc--social [stroke:var(--lamed-wine-700)]"
+                  [class.opacity-40]="activeSlice() === 'operacao'"
+                  [attr.stroke-width]="activeSlice() === 'social' ? 21 : 18"
+                  stroke-dasharray="138.23 251.33"
                   transform="rotate(-90 60 60)"
+                  (mouseenter)="hoveredSlice.set('social')"
+                  (mouseleave)="hoveredSlice.set(null)"
+                  (click)="toggleSlice('social')"
                 />
                 <text
+                  data-chart-center-value
                   x="60"
-                  y="58"
+                  y="57"
                   text-anchor="middle"
                   font-size="18"
                   font-weight="800"
-                  class="fill-[var(--text-primary)]"
+                  class="tabular-nums fill-[var(--text-primary)]"
                 >
-                  55%
+                  {{ centerPercent() }}
+                </text>
+                <text
+                  data-chart-center-label
+                  x="60"
+                  y="72"
+                  text-anchor="middle"
+                  font-size="8.5"
+                  font-weight="700"
+                  class="fill-[var(--text-muted)]"
+                >
+                  {{ centerLabel() }}
                 </text>
               </svg>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                data-chart-toggle="social"
+                [attr.aria-pressed]="selectedSlice() === 'social'"
+                (click)="toggleSlice('social')"
+                (mouseenter)="hoveredSlice.set('social')"
+                (mouseleave)="hoveredSlice.set(null)"
+                class="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold transition-colors"
+                [class.border-[var(--brand-accent)]]="activeSlice() === 'social'"
+                [class.bg-[var(--bg-surface-warm)]]="activeSlice() === 'social'"
+                [class.text-[var(--text-primary)]]="activeSlice() === 'social'"
+                [class.border-[var(--border-subtle)]]="activeSlice() !== 'social'"
+                [class.text-[var(--text-muted)]]="activeSlice() !== 'social'"
+              >
+                <span class="h-2.5 w-2.5 rounded-full bg-[var(--lamed-wine-700)]" aria-hidden="true"></span>
+                <span>55% Social</span>
+              </button>
+              <button
+                type="button"
+                data-chart-toggle="operacao"
+                [attr.aria-pressed]="selectedSlice() === 'operacao'"
+                (click)="toggleSlice('operacao')"
+                (mouseenter)="hoveredSlice.set('operacao')"
+                (mouseleave)="hoveredSlice.set(null)"
+                class="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold transition-colors"
+                [class.border-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.bg-[var(--bg-surface-warm)]]="activeSlice() === 'operacao'"
+                [class.text-[var(--text-primary)]]="activeSlice() === 'operacao'"
+                [class.border-[var(--border-subtle)]]="activeSlice() !== 'operacao'"
+                [class.text-[var(--text-muted)]]="activeSlice() !== 'operacao'"
+              >
+                <span class="h-2.5 w-2.5 rounded-full bg-[var(--lamed-amber-500)]" aria-hidden="true"></span>
+                <span>45% Operação</span>
+              </button>
             </div>
             <figcaption class="text-center text-xs text-[var(--text-muted)]">
               100% transparente: 55% para projetos sociais e missionários, 45% para operação.
@@ -123,55 +311,43 @@ import {
             <h2 id="apoie-breakdown-title" class="text-xl font-extrabold text-[var(--text-primary)]">
               Para onde vai o 55%
             </h2>
-            <ul class="space-y-5">
-              <li data-breakdown-item data-percent="20" class="space-y-2">
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-bold text-[var(--text-primary)]">Missão Global</span>
-                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">20%</span>
-                </div>
-                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
-                  <div class="h-3 w-[36.36%] rounded-full bg-[var(--lamed-amber-500)]"></div>
-                </div>
-                <p class="text-sm text-[var(--text-body)]">
-                  Apoio a missionários dedicados que levam a mensagem bíblica a diversas regiões do mundo.
-                </p>
-              </li>
-              <li data-breakdown-item data-percent="20" class="space-y-2">
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-bold text-[var(--text-primary)]">Projetos Sociais (ADRA)</span>
-                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">20%</span>
-                </div>
-                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
-                  <div class="h-3 w-[36.36%] rounded-full bg-[var(--lamed-amber-600)]"></div>
-                </div>
-                <p class="text-sm text-[var(--text-body)]">
-                  Assistência comunitária e humanitária a famílias em situação de vulnerabilidade.
-                </p>
-              </li>
-              <li data-breakdown-item data-percent="10" class="space-y-2">
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-bold text-[var(--text-primary)]">Dízimo</span>
-                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">10%</span>
-                </div>
-                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
-                  <div class="h-3 w-[18.18%] rounded-full bg-[var(--lamed-wine-700)]"></div>
-                </div>
-                <p class="text-sm text-[var(--text-body)]">
-                  Contribuição bíblica que suporta a estrutura ministerial e pastoral mais ampla.
-                </p>
-              </li>
-              <li data-breakdown-item data-percent="5" class="space-y-2">
-                <div class="flex items-baseline justify-between gap-3">
-                  <span class="text-sm font-bold text-[var(--text-primary)]">Oferta (IASD)</span>
-                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">5%</span>
-                </div>
-                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
-                  <div class="h-3 w-[9.09%] rounded-full bg-[var(--lamed-wine-800)]"></div>
-                </div>
-                <p class="text-sm text-[var(--text-body)]">
-                  Subsidia frentes de atuação e projetos da Igreja Adventista do Sétimo Dia.
-                </p>
-              </li>
+            <ul class="space-y-3">
+              @for (item of breakdownDestinations; track item.id) {
+                <li
+                  lmdReveal
+                  [lmdRevealIndex]="$index"
+                  data-breakdown-item
+                  [attr.data-breakdown-id]="item.id"
+                  [attr.data-percent]="item.percent"
+                  role="button"
+                  tabindex="0"
+                  [attr.aria-pressed]="selectedBreakdown() === item.id"
+                  class="cursor-pointer space-y-2 rounded-xl border border-transparent p-2.5 transition-colors duration-[var(--dur-fast)]"
+                  [class.bg-[var(--bg-surface-warm)]]="activeBreakdown() === item.id"
+                  [class.border-[var(--border-subtle)]]="activeBreakdown() === item.id"
+                  (mouseenter)="hoveredBreakdown.set(item.id)"
+                  (mouseleave)="hoveredBreakdown.set(null)"
+                  (click)="toggleBreakdown(item.id)"
+                  (keydown.enter)="toggleBreakdown(item.id)"
+                  (keydown.space)="$event.preventDefault(); toggleBreakdown(item.id)"
+                >
+                  <div class="flex items-baseline justify-between gap-3">
+                    <span class="text-sm font-bold text-[var(--text-primary)]">{{ item.label }}</span>
+                    <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">
+                      {{ item.percent }}%
+                    </span>
+                  </div>
+                  <div class="h-3 overflow-hidden rounded-full bg-[var(--bg-surface-warm)]">
+                    <div
+                      class="lmd-bar-fill h-3 rounded-full"
+                      [class]="item.barClass"
+                      [style.width]="item.barWidth"
+                      [class.scale-y-110]="activeBreakdown() === item.id"
+                    ></div>
+                  </div>
+                  <p class="text-sm text-[var(--text-body)]">{{ item.description }}</p>
+                </li>
+              }
             </ul>
           </div>
 
@@ -190,22 +366,20 @@ import {
                 </tr>
               </thead>
               <tbody class="divide-y divide-[var(--border-subtle)]">
-                <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Missão Global</th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">20%</td>
-                </tr>
-                <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Projetos Sociais (ADRA)</th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">20%</td>
-                </tr>
-                <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Dízimo</th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">10%</td>
-                </tr>
-                <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Oferta (IASD)</th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">5%</td>
-                </tr>
+                @for (item of breakdownDestinations; track item.id) {
+                  <tr
+                    [attr.data-breakdown-row]="item.id"
+                    class="transition-colors duration-[var(--dur-fast)]"
+                    [class.bg-[var(--bg-surface-warm)]]="activeBreakdown() === item.id"
+                    (mouseenter)="hoveredBreakdown.set(item.id)"
+                    (mouseleave)="hoveredBreakdown.set(null)"
+                  >
+                    <th scope="row" class="px-2 py-2.5 font-bold text-[var(--text-primary)]">{{ item.label }}</th>
+                    <td class="tabular-nums px-2 py-2.5 text-right font-extrabold text-[var(--text-primary)]">
+                      {{ item.percent }}%
+                    </td>
+                  </tr>
+                }
               </tbody>
               <tfoot>
                 <tr class="border-t border-[var(--border-strong)]">
@@ -379,6 +553,28 @@ import {
 export class ApoieComponent implements OnInit {
   private readonly seo = inject(SeoService);
   readonly socialLinks = LAMED_SOCIAL_LINKS;
+  readonly breakdownDestinations = BREAKDOWN_DESTINATIONS;
+
+  readonly hoveredSlice = signal<ChartSlice | null>(null);
+  readonly selectedSlice = signal<ChartSlice | null>(null);
+  readonly activeSlice = computed(() => this.hoveredSlice() ?? this.selectedSlice());
+
+  readonly hoveredBreakdown = signal<string | null>(null);
+  readonly selectedBreakdown = signal<string | null>(null);
+  readonly activeBreakdown = computed(() => this.hoveredBreakdown() ?? this.selectedBreakdown());
+
+  readonly centerPercent = computed(() => (this.activeSlice() === 'operacao' ? '45%' : '55%'));
+  readonly centerLabel = computed(() =>
+    this.activeSlice() === 'operacao' ? 'Operação' : 'Social',
+  );
+
+  toggleSlice(slice: ChartSlice): void {
+    this.selectedSlice.update((cur) => (cur === slice ? null : slice));
+  }
+
+  toggleBreakdown(id: string): void {
+    this.selectedBreakdown.update((cur) => (cur === id ? null : id));
+  }
 
   ngOnInit(): void {
     this.seo.update({

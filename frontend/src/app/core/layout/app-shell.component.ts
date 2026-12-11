@@ -156,7 +156,6 @@ interface VLibrasWindow extends Window {
 
           <nav
             aria-label="Navegação principal"
-            style="view-transition-name: lmd-nav"
             class="hidden items-center gap-1 lg:flex"
           >
             @for (link of navLinks; track link.path) {

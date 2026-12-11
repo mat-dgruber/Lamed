@@ -67,4 +67,18 @@ describe('onViewTransitionCreated', () => {
     // Assert
     expect(skipTransition).toHaveBeenCalled();
   });
+
+  it('silences AbortError rejections when skipTransition rejects finished', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const rejected = Promise.reject(new DOMException('Transition was skipped', 'AbortError'));
+    const value = {
+      transition: { skipTransition: vi.fn(), finished: rejected },
+      from: { url: [{ path: 'artigos' }] },
+      to: { url: [{ path: 'artigos' }] },
+    } as unknown as ViewTransitionInfo;
+
+    onViewTransitionCreated(value);
+    await Promise.resolve();
+    expect(document.documentElement.dataset['vt']).toBeUndefined();
+  });
 });
