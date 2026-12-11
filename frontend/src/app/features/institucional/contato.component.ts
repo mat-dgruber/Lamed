@@ -1,13 +1,17 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   OnInit,
   PLATFORM_ID,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -184,6 +188,8 @@ const FIELD_METADATA: ReadonlyArray<{
 
           @if (submitState() === 'success') {
             <div
+              #feedback
+              tabindex="-1"
               data-contato-success
               role="status"
               class="lmd-enter mt-6 space-y-3 rounded-2xl border border-[var(--status-success)] bg-[var(--bg-surface-warm)] p-5"
@@ -209,6 +215,8 @@ const FIELD_METADATA: ReadonlyArray<{
 
           @if (submitState() === 'error') {
             <div
+              #feedback
+              tabindex="-1"
               data-contato-error
               role="alert"
               class="lmd-enter mt-6 space-y-3 rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface-warm)] p-5"
@@ -380,6 +388,8 @@ export class ContatoComponent implements OnInit {
   readonly lastSubmittedSubject = signal<string>('');
   readonly shakeCounter = signal<number>(0);
   readonly messageLength = signal<number>(0);
+  private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
+  private readonly injector = inject(Injector);
 
   readonly contactForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -442,6 +452,7 @@ export class ContatoComponent implements OnInit {
         next: () => {
           this.lastSubmittedSubject.set(subject);
           this.submitState.set('success');
+          this.focusFeedback();
           this.contactForm.reset({
             name: '',
             email: '',
@@ -453,9 +464,14 @@ export class ContatoComponent implements OnInit {
         },
         error: () => {
           this.submitState.set('error');
+          this.focusFeedback();
           this.toast.danger('Falha ao enviar a mensagem. Tente novamente em instantes.');
         },
       });
+  }
+
+  private focusFeedback(): void {
+    afterNextRender(() => this.feedback()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private focusFirstInvalidField(): void {

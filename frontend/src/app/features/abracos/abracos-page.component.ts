@@ -6,11 +6,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   Injector,
   OnInit,
   PLATFORM_ID,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -522,6 +524,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
 
           @if (requestSuccessId()) {
             <div
+              #feedback
               role="status"
               tabindex="-1"
               id="hug-request-success"
@@ -546,6 +549,8 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
           } @else {
             @if (requestError()) {
               <div
+                #feedback
+                tabindex="-1"
                 role="alert"
                 data-testid="hug-request-error"
                 class="lmd-enter rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--text-primary)]"
@@ -789,6 +794,7 @@ export class AbracosPageComponent implements OnInit {
 
   readonly submitAttempted = signal<boolean>(false);
   readonly shakeActive = signal<boolean>(false);
+  private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   readonly submitting = signal<boolean>(false);
   readonly requestDrawerOpen = signal(false);
   readonly requestSuccessId = signal<string | null>(null);
@@ -1118,6 +1124,7 @@ export class AbracosPageComponent implements OnInit {
           return;
         }
         this.requestSuccessId.set(res.id);
+        this.focusFeedback();
         this.submitAttempted.set(false);
         this.hugForm.reset({
           base_name: '',
@@ -1198,7 +1205,12 @@ export class AbracosPageComponent implements OnInit {
       }
     }
     this.requestError.set(message);
+    this.focusFeedback();
     this.toastService.danger(message);
+  }
+
+  private focusFeedback(): void {
+    afterNextRender(() => this.feedback()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private triggerGuidedRecovery(): void {

@@ -119,6 +119,7 @@ describe('ContatoComponent', () => {
 
     expect(successSpy).toHaveBeenCalled();
     expect(el.querySelector('[data-contato-success]')?.textContent).toContain('sigilo');
+    expect(document.activeElement).toBe(el.querySelector('[data-contato-success]'));
 
     // Verify error handling
     comp.resetStatus();
