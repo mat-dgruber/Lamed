@@ -383,4 +383,23 @@ describe('BundleListComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-bundle-card]').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('1 kits disponíveis');
   });
+
+  it('keeps the bundles grid visible with lmd-refreshing while reloading', () => {
+    const { fixture, bundleServiceMock } = setup();
+    const pending$ = new Subject<BundleListResponse>();
+    bundleServiceMock.list.mockReturnValueOnce(pending$.asObservable() as never);
+
+    (fixture.nativeElement.querySelector('button[data-resource-type="slides"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const grid = fixture.nativeElement.querySelector('[data-bundles-grid]') as HTMLElement;
+    expect(grid).not.toBeNull();
+    expect(grid.classList.contains('lmd-refreshing')).toBe(true);
+    expect(grid.getAttribute('aria-busy')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-skeleton]').length).toBe(0);
+
+    pending$.next({ items: [MOCK_ITEMS[0]], next_cursor: null, total: 1 });
+    pending$.complete();
+    fixture.detectChanges();
+  });
 });

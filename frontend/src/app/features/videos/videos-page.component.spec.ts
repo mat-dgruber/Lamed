@@ -104,7 +104,8 @@ describe('VideosPageComponent', () => {
     const grid = el.querySelector('[data-testid="videos-grid-aulas"]') as HTMLElement;
     expect(grid).not.toBeNull();
     expect(grid.className).toContain('lg:grid-cols-3');
-    expect(el.querySelectorAll('lmd-notched-card')).toHaveLength(2);
+    expect(grid.querySelectorAll('.lmd-video-card')).toHaveLength(1);
+    expect(el.querySelectorAll('[data-testid="videos-featured"]')).toHaveLength(1);
     expect(el.querySelector('.aspect-video')).not.toBeNull();
 
     // Quarter select populated with available_quarters
@@ -298,9 +299,9 @@ describe('VideosPageComponent', () => {
     });
     fixture.detectChanges();
 
-    // Open modal via notched-card action button
+    // Open modal via the video card action button
     const playTrigger = fixture.nativeElement.querySelector(
-      'lmd-notched-card .lmd-notch-action',
+      '.lmd-video-card-action',
     ) as HTMLButtonElement;
     playTrigger.click();
     fixture.detectChanges();
@@ -354,7 +355,7 @@ describe('VideosPageComponent', () => {
 
     // Opening second video (lesson_key: null) omits bundle button
     const triggers = fixture.nativeElement.querySelectorAll(
-      'lmd-notched-card .lmd-notch-action',
+      '.lmd-video-card-action',
     ) as NodeListOf<HTMLButtonElement>;
     triggers[1]?.click();
     fixture.detectChanges();
@@ -378,7 +379,7 @@ describe('VideosPageComponent', () => {
     fixture.detectChanges();
 
     const playTrigger = fixture.nativeElement.querySelector(
-      'lmd-notched-card .lmd-notch-action',
+      '.lmd-video-card-action',
     ) as HTMLButtonElement;
     playTrigger.click();
     fixture.detectChanges();
@@ -423,7 +424,11 @@ describe('VideosPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('lmd-notched-card')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('[data-testid="videos-featured"]')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="videos-grid-aulas"] .lmd-video-card'),
+    ).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('[data-testid="videos-featured"]')).toHaveLength(1);
 
     httpMock.verify();
   });
@@ -465,14 +470,14 @@ describe('VideosPageComponent', () => {
     });
     fixture.detectChanges();
 
-    const thumb = fixture.nativeElement.querySelector('lmd-notched-card img') as HTMLImageElement;
+    const thumb = fixture.nativeElement.querySelector('.lmd-video-card img') as HTMLImageElement;
     expect(thumb.src).toContain('maxresdefault.jpg');
     thumb.dispatchEvent(new Event('error'));
     fixture.detectChanges();
     expect(thumb.src).toContain('sddefault.jpg');
 
     const playBtn = fixture.nativeElement.querySelector(
-      'lmd-notched-card button[aria-label^="Reproduzir:"]',
+      '.lmd-video-card button[aria-label^="Reproduzir:"]',
     ) as HTMLButtonElement;
     playBtn.click();
     fixture.detectChanges();
@@ -482,6 +487,238 @@ describe('VideosPageComponent', () => {
       dialog.querySelector('a[href="https://www.youtube.com/shorts/vidShort111"]'),
     ).not.toBeNull();
 
+    httpMock.verify();
+  });
+
+  it('highlights the most recent aula as featured only on the first unfiltered page', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: 'vidLong2222',
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const featured = el.querySelector('[data-testid="videos-featured"]');
+    expect(featured).not.toBeNull();
+    expect(featured?.textContent).toContain('Lição 10 — O Tempo de Deus');
+
+    const toolbar = el.querySelector('[data-testid="videos-toolbar"]') as HTMLElement;
+    expect(toolbar.previousElementSibling).toBe(featured?.parentElement);
+
+    const grid = el.querySelector('[data-testid="videos-grid-aulas"]') as HTMLElement;
+    expect(grid.querySelectorAll('.lmd-video-card')).toHaveLength(1);
+    expect(grid.textContent).not.toContain('Lição 10 — O Tempo de Deus');
+
+    httpMock.verify();
+  });
+
+  it('drops the featured block when a quarter filter is active', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const quarterTrigger = fixture.nativeElement.querySelector(
+      '#videos-quarter-select',
+    ) as HTMLButtonElement;
+    quarterTrigger.click();
+    fixture.detectChanges();
+    const q4Opt = Array.from(
+      quarterTrigger.closest('lmd-select')!.querySelectorAll('[role="option"]'),
+    ).find((o) => o.textContent?.includes('2026-Q4')) as HTMLButtonElement;
+    q4Opt.click();
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="videos-featured"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-testid="videos-grid-aulas"] .lmd-video-card'),
+    ).toHaveLength(2);
+
+    httpMock.verify();
+  });
+
+  it('renders an editorial header (h1 + text metrics) without the red sculpt hero or side card', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4', '2026-Q3'],
+      total: 48,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const h1 = el.querySelector('h1');
+    expect(h1?.textContent).toContain('Vídeos & Shorts');
+    expect(el.querySelector('lmd-sculpt-hero')).toBeNull();
+    expect(el.querySelector('aside[aria-label="Resumo do acervo audiovisual"]')).toBeNull();
+    expect(el.textContent).toContain('48 vídeo(s)');
+    expect(el.textContent).toContain('2 trimestre(s)');
+
+    httpMock.verify();
+  });
+
+  it('offers subscribe, Instagram and TikTok links in the header and the apoie card after the catalog', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const cta = el.querySelector('[data-testid="videos-social-cta"]') as HTMLElement;
+    const hrefs = Array.from(cta.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      'https://www.youtube.com/@Lamed148?sub_confirmation=1',
+      'https://www.instagram.com/lamed148/',
+      'https://www.tiktok.com/@lamed148',
+    ]);
+    expect(cta.textContent).toContain('Inscrever-se no canal');
+    expect(el.textContent).not.toContain('Clube de Membros');
+
+    const apoie = el.querySelector('lmd-apoie-card') as HTMLElement;
+    expect(apoie).not.toBeNull();
+    expect(
+      el.querySelector('[data-testid="videos-toolbar"]')!.compareDocumentPosition(apoie) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    httpMock.verify();
+  });
+
+  it('keeps the search and quarter filter in a sticky toolbar', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const toolbar = fixture.nativeElement.querySelector(
+      '[data-testid="videos-toolbar"]',
+    ) as HTMLElement;
+    expect(toolbar).not.toBeNull();
+    expect(toolbar.className).toContain('sticky');
+    expect(toolbar.querySelector('lmd-search-bar')).not.toBeNull();
+    expect(toolbar.querySelector('#videos-quarter-select')).not.toBeNull();
+    expect(toolbar.previousElementSibling?.querySelector('[data-testid="videos-featured"]')).not.toBeNull();
+    expect(toolbar.querySelector('lmd-tabs')).toBeNull();
+
+    httpMock.verify();
+  });
+
+  it('renders featured aula as an article card with editorial eyebrow and arrow action', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const featured = el.querySelector('[data-testid="videos-featured"]') as HTMLElement;
+    expect(featured.classList).toContain('lmd-video-card');
+    expect(featured.classList).toContain('lmd-featured');
+    expect(featured.textContent).toContain('Aula · 2026-Q4');
+    expect(featured.querySelector('.lmd-video-card-action')).not.toBeNull();
+    expect(el.querySelectorAll('.lmd-video-card')).toHaveLength(2);
+    expect(el.querySelectorAll('.lmd-video-card-action')).toHaveLength(2);
+    expect(el.querySelector('lmd-notched-card')).toBeNull();
+
+    httpMock.verify();
+  });
+
+  it('shows Shorts in a 2-col sm grid with the "Short" eyebrow and uniform 9:16 cards', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#tab-shorts') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: SHORT_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 1,
+    });
+    fixture.detectChanges();
+
+    const grid = fixture.nativeElement.querySelector(
+      '[data-testid="videos-grid-shorts"]',
+    ) as HTMLElement;
+    expect(grid.className).toContain('sm:grid-cols-2');
+    expect(grid.className).toContain('lg:grid-cols-4');
+    expect(grid.textContent).toContain('Short · 2026-Q4');
+    expect(fixture.nativeElement.querySelector('[data-testid="videos-featured"]')).toBeNull();
+
+    const thumb = grid.querySelector('.aspect-\\[9\\/16\\]') as HTMLElement;
+    expect(thumb).not.toBeNull();
+    expect(thumb.className).not.toContain('max-w-');
+
+    httpMock.verify();
+  });
+
+  it('keeps the videos grid visible with lmd-refreshing while reloading', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#tab-shorts') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const grid = fixture.nativeElement.querySelector('[data-videos-grid]') as HTMLElement;
+    expect(grid).not.toBeNull();
+    expect(grid.classList.contains('lmd-refreshing')).toBe(true);
+    expect(grid.getAttribute('aria-busy')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('[data-skeleton]').length).toBe(0);
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: SHORT_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 1,
+    });
+    fixture.detectChanges();
     httpMock.verify();
   });
 });

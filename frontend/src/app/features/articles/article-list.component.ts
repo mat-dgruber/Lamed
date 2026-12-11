@@ -524,6 +524,8 @@ const DEFAULT_BOOKS = [
         <div
           class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
           data-articles-grid
+          [class.lmd-refreshing]="loading() && articles().length > 0"
+          [attr.aria-busy]="loading() ? 'true' : null"
         >
           @for (article of gridArticles(); track article.id) {
             <article class="lmd-article-card group h-full">

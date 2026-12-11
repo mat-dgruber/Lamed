@@ -24,15 +24,14 @@ import {
   VideoService,
 } from '../../core/services/video.service';
 import {
+  ApoieCardComponent,
   BreadcrumbItem,
   BreadcrumbsComponent,
   LmdSelectComponent,
   type LmdSelectOption,
   ModalComponent,
-  NotchedCardComponent,
   PaginationComponent,
   PillButtonComponent,
-  SculptHeroComponent,
   SearchBarComponent,
   StateViewComponent,
   TabPanelComponent,
@@ -51,17 +50,15 @@ const YOUTUBE_ID_PATTERN = /^[a-zA-Z0-9_-]{6,20}$/;
 const PAGE_SIZE = 12;
 const SITE_ORIGIN = 'https://lamed148.com.br';
 const YOUTUBE_CHANNEL_HANDLE = '@Lamed148';
-const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
 
 @Component({
   selector: 'lmd-videos-page',
   standalone: true,
   imports: [
     NgTemplateOutlet,
+    ApoieCardComponent,
     BreadcrumbsComponent,
     LmdSelectComponent,
-    SculptHeroComponent,
-    NotchedCardComponent,
     TabsComponent,
     TabPanelComponent,
     SearchBarComponent,
@@ -72,139 +69,238 @@ const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
     PaginationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host { --videos-sticky-top: var(--app-header-height, 4.25rem); }
+
+      .lmd-video-card {
+        --check: 2.75rem;
+        --gap: 0.45rem;
+        --r: calc(var(--check) / 2 + var(--gap));
+        --c: calc(var(--r) * 1.41421356);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 100%;
+        border: 1px solid var(--border-subtle);
+        border-radius: 1rem;
+        background-color: var(--bg-surface);
+        padding: 1.25rem;
+        transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .lmd-video-card-action {
+        position: absolute;
+        top: 0.75rem;
+        right: 0.75rem;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border: 1px solid var(--border-subtle);
+        border-radius: 9999px;
+        background-color: var(--bg-surface-warm);
+        color: var(--brand-accent);
+      }
+
+      .lmd-video-card-action:focus-visible {
+        outline: 2px solid var(--brand-accent);
+        outline-offset: 2px;
+      }
+
+      @supports (border-shape: polygon(0 0, 100% 0, 100% 100%)) {
+        .lmd-video-card {
+          border: 1.5px solid var(--border-strong);
+          border-shape: polygon(round var(--r), 0 0, calc(100% - var(--c)) 0, calc(100% - var(--c) * 2) var(--c), calc(100% - var(--c)) calc(var(--c) * 2), 100% var(--c), 100% 100%, 0 100%);
+        }
+
+        .lmd-video-card-action {
+          top: 0;
+          right: 0;
+          transform: translate(calc(50% - var(--c)), calc(var(--c) - 50%));
+          background-color: var(--brand-action);
+          border-color: var(--brand-action);
+          color: var(--text-on-action);
+        }
+      }
+
+      @media (hover: hover) {
+        .lmd-video-card:hover { border-color: var(--brand-action); transform: translateY(-2px); }
+        .lmd-video-card:hover .lmd-video-card-action { background-color: var(--brand-action); border-color: var(--brand-action); color: var(--text-on-action); }
+      }
+
+      .lmd-video-card button:focus-visible {
+        outline: 2px solid var(--brand-accent);
+        outline-offset: 2px;
+      }
+
+      .lmd-video-card-overlay { transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+      .lmd-featured .lmd-video-card-body { display: grid; gap: 1.5rem; align-items: center; }
+
+      @media (min-width: 768px) {
+        .lmd-featured .lmd-video-card-body { grid-template-columns: 1fr 1fr; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .lmd-video-card,
+        .lmd-video-card-action,
+        .lmd-video-card-overlay {
+          transition-duration: 0.01ms;
+        }
+
+        .lmd-video-card:hover { transform: none; }
+      }
+    `,
+  ],
   template: `
     <div class="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
       <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/videos" />
 
-      <lmd-sculpt-hero
-        title="Vídeos & Shorts — @Lamed148"
-        subtitle="Aulas bíblicas completas e pílulas diárias do canal oficial @Lamed148, organizadas por trimestre e integradas aos kits de slides e PDFs."
-        variant="sculpt"
-      >
-        <span
-          sculpt-badge
-          class="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[var(--text-on-sculpt)]"
+      <header class="mx-auto max-w-2xl space-y-4 text-center">
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+          Canal oficial · {{ channelHandle }}
+        </p>
+        <h1
+          class="font-serif text-4xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)] [text-wrap:balance] sm:text-5xl"
         >
-          Canal Oficial · {{ channelHandle }}
-        </span>
-
-        <div class="flex flex-wrap items-center gap-4 pt-1 text-sm text-[var(--text-on-sculpt)]/90">
-          <span class="tabular-nums font-bold">
-            {{ totalVideos() }} vídeo(s) nesta categoria
-          </span>
+          Vídeos &amp; Shorts
+        </h1>
+        <p class="mx-auto max-w-[56ch] text-base leading-relaxed text-[var(--text-body)] [text-wrap:pretty] sm:text-lg">
+          Aulas bíblicas completas e pílulas diárias do canal oficial {{ channelHandle }}, organizadas por trimestre e integradas aos kits de slides e PDFs.
+        </p>
+        <p class="tabular-nums text-sm font-bold text-[var(--text-muted)]">
+          {{ totalVideos() }} vídeo(s)
           @if (availableQuarters().length > 0) {
-            <span aria-hidden="true">·</span>
-            <span class="tabular-nums font-bold">
-              {{ availableQuarters().length }} trimestre(s) / playlist(s)
-            </span>
+            · {{ availableQuarters().length }} trimestre(s)
           }
-        </div>
-
-        <div sculpt-actions class="flex flex-wrap items-center gap-3">
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-3" data-testid="videos-social-cta">
           <lmd-pill-button
             variant="amber"
-            size="md"
+            size="lg"
             [href]="youtubeSubscribeUrl"
             target="_blank"
+            [ariaLabel]="'Inscrever-se no canal ' + channelHandle + ' no YouTube (abre em nova aba)'"
           >
-            Inscrever-se no {{ channelHandle }}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6z" />
+            </svg>
+            Inscrever-se no canal
           </lmd-pill-button>
 
-          <lmd-pill-button
-            variant="wine"
-            size="md"
-            [href]="socialLinks.youtubeJoin"
-            target="_blank"
-          >
-            Clube de Membros
-          </lmd-pill-button>
+          <span class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-bold text-[var(--text-muted)]">Siga também:</span>
+            <lmd-pill-button
+              variant="ghost"
+              size="sm"
+              [href]="socialLinks.instagram"
+              target="_blank"
+              ariaLabel="Instagram @lamed148 (abre em nova aba)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+              </svg>
+              Instagram
+            </lmd-pill-button>
+            <lmd-pill-button
+              variant="ghost"
+              size="sm"
+              [href]="socialLinks.tiktok"
+              target="_blank"
+              ariaLabel="TikTok @lamed148 (abre em nova aba)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+              </svg>
+              TikTok
+            </lmd-pill-button>
+          </span>
         </div>
-
-        <aside
-          sculpt-media
-          aria-label="Resumo do acervo audiovisual"
-          class="rounded-[var(--card-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 text-[var(--text-body)] shadow-[var(--shadow-card)]"
-        >
-          <p class="text-xs font-bold uppercase tracking-wider text-[var(--brand-accent)]">
-            Acervo YouTube
-          </p>
-          <p class="mt-1 text-lg font-extrabold text-[var(--text-primary)]">
-            Aulas, Playlists &amp; Shorts
-          </p>
-          <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
-            <div>
-              <dt class="text-[var(--text-muted)]">Canal</dt>
-              <dd class="mt-0.5 font-bold text-[var(--text-primary)]">{{ channelHandle }}</dd>
-            </div>
-            <div>
-              <dt class="text-[var(--text-muted)]">Playlists</dt>
-              <dd class="tabular-nums mt-0.5 font-bold text-[var(--text-primary)]">
-                {{ availableQuarters().length || '—' }}
-              </dd>
-            </div>
-          </dl>
-          <p class="mt-3 text-xs text-[var(--text-muted)]">
-            ID do canal: <span class="font-mono">{{ channelId }}</span>
-          </p>
-        </aside>
-      </lmd-sculpt-hero>
+      </header>
 
       <section aria-label="Filtros e galeria de vídeos" class="space-y-6">
-        <div
-          class="grid gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] md:grid-cols-[minmax(0,1fr)_16rem]"
-        >
-          <lmd-search-bar
-            label="Buscar vídeos por título ou lição"
-            placeholder="Buscar aula, tema ou código da lição..."
-            [value]="searchTerm()"
-            (searchChange)="onSearchChange($event)"
-            (submitted)="onSearchChange($event)"
-          />
+        @if (featuredVideo(); as featured) {
+          <section aria-labelledby="videos-featured-heading" class="space-y-4">
+            <div class="flex items-center justify-between gap-4">
+              <h2
+                id="videos-featured-heading"
+                class="font-serif text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl"
+              >
+                Vídeo da semana em destaque
+              </h2>
+              <span
+                class="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]"
+              >
+                Novidade
+              </span>
+            </div>
+            <ng-container *ngTemplateOutlet="videoCard; context: { $implicit: featured, featured: true }" />
+          </section>
+        }
 
-          <div class="flex flex-col justify-center gap-1">
-            <label
-              for="videos-quarter-select"
-              class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+        <div
+          data-testid="videos-toolbar"
+          class="sticky top-[var(--videos-sticky-top,4.25rem)] z-[var(--z-sticky,100)] py-3"
+        >
+          <div class="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <lmd-tabs
+              [activeTab]="activeTab()"
+              ariaLabel="Categorias de vídeos do @Lamed148"
+              (tabChange)="onTabChange($event)"
             >
-              Trimestre / Playlist
-            </label>
-            <lmd-select
-              controlId="videos-quarter-select"
-              label="Trimestre / Playlist"
-              placeholder="Todos os trimestres"
-              [options]="quarterSelectOptions()"
-              [value]="selectedQuarter()"
-              (valueChange)="onQuarterChange($event)"
+              <lmd-tab-panel
+                id="aulas"
+                label="Aulas Completas"
+                [badge]="activeTab() === 'aulas' ? totalVideos() : undefined"
+              >
+              </lmd-tab-panel>
+
+              <lmd-tab-panel
+                id="shorts"
+                label="Shorts"
+                [badge]="activeTab() === 'shorts' ? totalVideos() : undefined"
+              >
+              </lmd-tab-panel>
+            </lmd-tabs>
+
+            <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem] md:items-end">
+              <lmd-search-bar
+              label="Buscar vídeos por título ou lição"
+              placeholder="Buscar aula, tema ou código da lição..."
+              [value]="searchTerm()"
+              (searchChange)="onSearchChange($event)"
+              (submitted)="onSearchChange($event)"
             />
+
+            <div class="flex flex-col justify-center gap-1">
+              <label
+                for="videos-quarter-select"
+                class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+              >
+                Trimestre / Playlist
+              </label>
+              <lmd-select
+                controlId="videos-quarter-select"
+                label="Trimestre / Playlist"
+                placeholder="Todos os trimestres"
+                [options]="quarterSelectOptions()"
+                [value]="selectedQuarter()"
+                (valueChange)="onQuarterChange($event)"
+              />
+            </div>
+            </div>
           </div>
         </div>
 
-        <lmd-tabs
-          [activeTab]="activeTab()"
-          ariaLabel="Categorias de vídeos do @Lamed148"
-          (tabChange)="onTabChange($event)"
-        >
-          <lmd-tab-panel
-            id="aulas"
-            label="Aulas Completas"
-            [badge]="activeTab() === 'aulas' ? totalVideos() : undefined"
-          >
-            @if (activeTab() === 'aulas') {
-              <ng-container *ngTemplateOutlet="videoCatalogContent" />
-            }
-          </lmd-tab-panel>
-
-          <lmd-tab-panel
-            id="shorts"
-            label="Shorts / Pílulas"
-            [badge]="activeTab() === 'shorts' ? totalVideos() : undefined"
-          >
-            @if (activeTab() === 'shorts') {
-              <ng-container *ngTemplateOutlet="videoCatalogContent" />
-            }
-          </lmd-tab-panel>
-        </lmd-tabs>
+        <ng-container *ngTemplateOutlet="videoCatalogContent" />
       </section>
+
+      <lmd-apoie-card data-testid="videos-apoie" />
 
       <ng-template #videoCatalogContent>
         <lmd-state-view
@@ -221,77 +317,14 @@ const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
           (retry)="reload()"
         >
           <div
+            data-videos-grid
             [attr.data-testid]="activeTab() === 'shorts' ? 'videos-grid-shorts' : 'videos-grid-aulas'"
             [class]="gridClasses()"
+            [class.lmd-refreshing]="isLoading() && videos().length > 0"
+            [attr.aria-busy]="isLoading() ? 'true' : null"
           >
-            @for (video of videos(); track video.id) {
-              <lmd-notched-card
-                [title]="video.title"
-                [eyebrow]="videoEyebrow(video)"
-                variant="surface"
-                [actionLabel]="'Assistir vídeo: ' + video.title"
-                (actionClick)="openVideoModal(video)"
-              >
-                <div class="space-y-3">
-                  <button
-                    type="button"
-                    (click)="openVideoModal(video)"
-                    [attr.aria-label]="'Reproduzir: ' + video.title"
-                    [class]="
-                      video.is_short
-                        ? 'group relative mx-auto block aspect-[9/16] w-full max-w-[14rem] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sculpt)]'
-                        : 'group relative block aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sculpt)]'
-                    "
-                  >
-                    <img
-                      [src]="thumbnailUrl(video.id)"
-                      [alt]="'Miniatura do vídeo: ' + video.title"
-                      loading="lazy"
-                      decoding="async"
-                      (error)="onThumbnailError(video.id)"
-                      class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      class="absolute inset-0 flex items-center justify-center bg-[var(--surface-overlay)]/30 transition-colors group-hover:bg-[var(--surface-overlay)]/45"
-                    >
-                      <span
-                        class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-action)] text-[var(--text-on-action)] shadow-[var(--shadow-elevated)]"
-                      >
-                        <svg
-                          width="22"
-                          height="22"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          aria-hidden="true"
-                          focusable="false"
-                        >
-                          <path d="M8 5v14l11-7z" />
-                        </svg>
-                      </span>
-                    </span>
-                  </button>
-
-                  @if (video.playlist_title) {
-                    <p class="text-xs font-medium text-[var(--text-muted)]">
-                      {{ video.playlist_title }}
-                    </p>
-                  }
-                </div>
-
-                <div card-footer class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="tabular-nums text-[var(--text-muted)]">
-                    {{ formatPublishedDate(video.published_at) }}
-                  </span>
-                  @if (video.lesson_key) {
-                    <span
-                      class="rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--text-primary)]"
-                    >
-                      Slides &amp; PDFs
-                    </span>
-                  }
-                </div>
-              </lmd-notched-card>
+            @for (video of gridVideos(); track video.id) {
+              <ng-container *ngTemplateOutlet="videoCard; context: { $implicit: video, featured: false }" />
             }
           </div>
 
@@ -307,6 +340,83 @@ const YOUTUBE_CHANNEL_ID = 'UC2PYvVmcJBLt9ymvBpnXO9A';
             />
           }
         </lmd-state-view>
+      </ng-template>
+
+      <ng-template #videoCard let-video let-featured="featured">
+        <article
+          class="lmd-video-card group h-full"
+          [class.lmd-featured]="featured"
+          [attr.data-testid]="featured ? 'videos-featured' : null"
+        >
+          <button
+            type="button"
+            class="lmd-video-card-action"
+            [attr.aria-label]="'Assistir vídeo: ' + video.title"
+            (click)="openVideoModal(video)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="7" y1="17" x2="17" y2="7" />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+          </button>
+
+          <div class="lmd-video-card-body space-y-3">
+            <div class="pr-14">
+              <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                {{ videoEyebrow(video) }}
+              </p>
+              <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                {{ video.title }}
+              </h3>
+            </div>
+
+            <div class="space-y-3">
+              <button
+                type="button"
+                (click)="openVideoModal(video)"
+                [attr.aria-label]="'Reproduzir: ' + video.title"
+                [class]="
+                  video.is_short
+                    ? 'group relative block aspect-[9/16] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sculpt)]'
+                    : 'group relative block aspect-video w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sculpt)]'
+                "
+              >
+                <img
+                  [src]="thumbnailUrl(video.id)"
+                  [alt]="'Miniatura do vídeo: ' + video.title"
+                  loading="lazy"
+                  decoding="async"
+                  (error)="onThumbnailError(video.id)"
+                  class="h-full w-full object-cover"
+                />
+              <span
+                  aria-hidden="true"
+                  class="lmd-video-card-overlay absolute inset-0 flex items-center justify-center bg-[var(--surface-overlay)]/30 transition-colors group-hover:bg-[var(--surface-overlay)]/45"
+                >
+                  <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-action)] text-[var(--text-on-action)] shadow-[var(--shadow-elevated)]">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </span>
+                </span>
+              </button>
+              @if (video.playlist_title) {
+                <p class="text-xs font-medium text-[var(--text-muted)]">{{ video.playlist_title }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-sm">
+            <span class="tabular-nums text-[var(--text-muted)]">
+              {{ formatPublishedDate(video.published_at) }}
+            </span>
+            @if (video.lesson_key) {
+              <span class="rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--text-primary)]">
+                Slides &amp; PDFs
+              </span>
+            }
+          </div>
+        </article>
       </ng-template>
 
       <lmd-modal
@@ -372,7 +482,6 @@ export class VideosPageComponent implements OnInit {
 
   readonly socialLinks = LAMED_SOCIAL_LINKS;
   readonly channelHandle = YOUTUBE_CHANNEL_HANDLE;
-  readonly channelId = YOUTUBE_CHANNEL_ID;
   readonly youtubeSubscribeUrl = `${LAMED_SOCIAL_LINKS.youtube}?sub_confirmation=1`;
 
   readonly breadcrumbs: BreadcrumbItem[] = [
@@ -409,6 +518,18 @@ export class VideosPageComponent implements OnInit {
     () => this.selectedQuarter().length > 0 || this.searchTerm().trim().length > 0,
   );
 
+  readonly isFirstUnfilteredAulasPage = computed(
+    () => this.activeTab() === 'aulas' && this.pageIndex() === 0 && !this.hasActiveFilters(),
+  );
+
+  readonly featuredVideo = computed<VideoItem | null>(() =>
+    this.isFirstUnfilteredAulasPage() ? (this.videos()[0] ?? null) : null,
+  );
+
+  readonly gridVideos = computed<readonly VideoItem[]>(() =>
+    this.featuredVideo() ? this.videos().slice(1) : this.videos(),
+  );
+
   readonly pageInfoLabel = computed(
     () => `Página ${this.pageIndex() + 1} · ${this.totalVideos()} vídeo(s)`,
   );
@@ -420,7 +541,7 @@ export class VideosPageComponent implements OnInit {
   );
 
   readonly viewState = computed<ViewState>(() => {
-    if (this.isLoading()) {
+    if (this.isLoading() && this.videos().length === 0) {
       return 'loading';
     }
     if (this.errorCode() !== null || this.errorDetail().length > 0) {

@@ -248,3 +248,9 @@ html[data-vt='theme']::view-transition-old(root) {
 html[data-vt='theme']::view-transition-new(root) {
   animation: lmd-vt-theme-reveal var(--dur-slow) var(--ease-out);
 }
+
+.lmd-refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}

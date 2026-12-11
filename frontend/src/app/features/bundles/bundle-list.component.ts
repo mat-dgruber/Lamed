@@ -404,7 +404,12 @@ const PAGE_LIMIT = 12;
           (emptyAction)="clearFilters()"
           (retry)="loadBundles()"
         >
-          <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3" data-bundles-grid>
+          <div
+            class="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+            data-bundles-grid
+            [class.lmd-refreshing]="loading() && bundles().length > 0"
+            [attr.aria-busy]="loading() ? 'true' : null"
+          >
             @for (bundle of gridBundles(); track bundle.id) {
               <article class="lmd-bundle-card group h-full" data-bundle-card>
                 <a
@@ -534,6 +539,7 @@ export class BundleListComponent implements OnInit {
   readonly selectedQuarterKey = signal<string>('');
   readonly selectedResourceType = signal<string>('');
 
+  readonly loading = signal<boolean>(true);
   readonly viewState = signal<ViewState>('loading');
   readonly morphingId = signal<string | null>(null);
   readonly errorMessage = signal<string>('');
@@ -645,7 +651,10 @@ export class BundleListComponent implements OnInit {
 
   loadBundles(): void {
     this.listSubscription?.unsubscribe();
-    this.viewState.set('loading');
+    this.loading.set(true);
+    if (this.bundles().length === 0) {
+      this.viewState.set('loading');
+    }
     this.errorMessage.set('');
 
     const params = this.buildListParams();
@@ -658,10 +667,12 @@ export class BundleListComponent implements OnInit {
           this.bundles.set(items);
           this.nextCursor.set(response.next_cursor ?? null);
           this.totalCount.set(typeof response.total === 'number' ? response.total : null);
+          this.loading.set(false);
           this.viewState.set(items.length === 0 ? 'empty' : 'success');
           this.updateSeo(items);
         },
         error: () => {
+          this.loading.set(false);
           this.errorMessage.set(
             'Não foi possível carregar os kits da Escola Sabatina no momento.',
           );
