@@ -26,3 +26,4 @@ export * from './kpi-abracos/kpi-abracos.component';
 export * from './bible-drawer/bible-drawer.component';
 export * from './select/select.component';
 export * from './reveal.directive';
+export * from './count-up.component';

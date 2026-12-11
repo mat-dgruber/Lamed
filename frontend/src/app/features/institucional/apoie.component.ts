@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/cor
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
 import { SeoService } from '../../core/seo/seo.service';
 import {
+  CountUpComponent,
   KpiAbracosComponent,
   NotchedCardComponent,
   PillButtonComponent,
@@ -13,6 +14,7 @@ import {
   selector: 'lmd-apoie',
   standalone: true,
   imports: [
+    CountUpComponent,
     SculptHeroComponent,
     NotchedCardComponent,
     PillButtonComponent,
@@ -46,7 +48,9 @@ import {
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
-                <p class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">55%</p>
+                <p class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">
+                  <lmd-count-up [value]="55" suffix="%" />
+                </p>
                 <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">Social e Missionário</p>
                 <p class="mt-1 text-sm text-[var(--text-body)]">
                   Ações sociais, doações missionárias e apoio a projetos comunitários.
@@ -54,7 +58,9 @@ import {
               </div>
 
               <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
-                <p class="tabular-nums text-4xl font-extrabold text-[var(--text-primary)]">45%</p>
+                <p class="tabular-nums text-4xl font-extrabold text-[var(--text-primary)]">
+                  <lmd-count-up [value]="45" suffix="%" />
+                </p>
                 <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">Operação e Produção</p>
                 <p class="mt-1 text-sm text-[var(--text-body)]">
                   Infraestrutura web, equipamentos, edição audiovisual e novos materiais.

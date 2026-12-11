@@ -129,69 +129,65 @@ describe('HomeComponent & HOME_ROUTES', () => {
     expect(await HOME_ROUTES[0]?.loadComponent?.()).toBe(HomeComponent);
   });
 
-  it('renders Bento Hub sections, KPIs, SculptHero, 3 NotchedCards, 3 VideoFacades, Abracos KPIs and Apoie + 5 Team avatars', async () => {
+  it('renders all 6 sections: unified header with icon theme switcher, slogan hero + weekly cover, 3 portals, weekly kit, magazine articles, wine videos, abracos KPIs and apoie + 5 team avatars', async () => {
     const getSummary = vi.fn().mockReturnValue(of(makeSummaryFixture()));
     const { fixture } = await setup({ getSummary });
-
     const el = fixture.nativeElement as HTMLElement;
 
-    // Topo Bento: single H1 + CTA + 2 dark KPI tiles
+    // Unified header with nav, iconOnly theme switcher, and Apoie pill
+    expect(el.querySelector('header nav[aria-label="Navegação principal"]')).not.toBeNull();
+    expect(el.querySelector('header lmd-theme-switcher button')).not.toBeNull();
+    expect(el.querySelector('header a[href="/apoie"]')).not.toBeNull();
+
+    // Single H1 with official Lamed slogan + Weekly cover card
     const h1s = el.querySelectorAll('h1');
     expect(h1s.length).toBe(1);
-    expect(el.textContent).toContain('Explorar Lição Atual');
+    expect(h1s[0]?.textContent).toContain('Onde você estuda a Bíblia de um jeito diferenciado');
+    expect(el.textContent).toContain('Lição em Destaque da Semana');
+    expect(el.querySelector('lmd-home-hero img[fetchpriority="high"]')).not.toBeNull();
 
-    const kpiLinks = el.querySelectorAll('a[href="/materiais-extras"], a[href="/videos"]');
-    expect(kpiLinks.length).toBeGreaterThanOrEqual(2);
-    expect(el.textContent).toContain('Bundles & Recursos');
-    expect(el.textContent).toContain('44');
-    expect(el.textContent).toContain('Vídeos @Lamed148');
+    // 3 Portals in Peça 2 (Artigos, Vídeos, Abraços) with counts
+    expect(el.textContent).toContain('62');
     expect(el.textContent).toContain('386');
+    expect(el.textContent).toContain('1.420');
 
-    // SculptHero: bundle ativo + resource types + Abrir Kit da Semana + Baixar Tudo (.ZIP)
-    const hero = el.querySelector('lmd-sculpt-hero');
-    expect(hero).not.toBeNull();
-    expect(hero?.textContent).toContain('A Graça que Transforma o Coração');
-    expect(hero?.textContent).toContain('PDF');
-    expect(hero?.textContent).toContain('Slides');
-    expect(hero?.textContent).toContain('Abrir Kit da Semana');
-    const zipLink = hero?.querySelector(
-      'a[href="https://storage.googleapis.com/lamed-bundles/2026-q4-w10.zip"]',
-    );
-    expect(zipLink).not.toBeNull();
-    expect(zipLink?.textContent).toContain('Baixar Tudo (.ZIP)');
+    // Weekly kit section with resources, zip link, and interactive VideoFacade
+    const kit = el.querySelector('lmd-home-weekly-kit') as HTMLElement;
+    expect(kit.textContent).toContain('A Graça que Transforma o Coração');
+    expect(kit.textContent).toContain('Lição 10 · 4º Trim 2026');
+    expect(kit.textContent).toContain('PDF');
+    expect(kit.textContent).toContain('Slides');
+    expect(
+      kit.querySelector('a[href="https://storage.googleapis.com/lamed-bundles/2026-q4-w10.zip"]'),
+    ).not.toBeNull();
+    expect(kit.querySelector('lmd-video-facade')).not.toBeNull();
 
-    // Vitrine de Artigos: 3 NotchedCards linking to /article/:id
-    const cards = el.querySelectorAll('lmd-notched-card');
-    expect(cards.length).toBe(3);
+    // Articles linking to /article/:slugOrId
     expect(el.querySelector('a[href="/article/entendendo-roman-8"]')).not.toBeNull();
     expect(el.querySelector('a[href="/article/art-2"]')).not.toBeNull();
     expect(el.querySelector('a[href="/article/palavra-lamed-hebraico"]')).not.toBeNull();
 
-    // Vídeos em destaque: 3 VideoFacades (plus 1 inside sculpt-hero = 4 total)
-    const videoSection = el.querySelector('[data-home-videos]');
-    expect(videoSection?.querySelectorAll('lmd-video-facade').length).toBe(3);
-    expect(videoSection?.textContent).toContain('Lição 10 — Vida no Espírito');
+    // Videos band with 3 VideoFacades
+    const videoSection = el.querySelector('[data-home-videos]') as HTMLElement;
+    expect(videoSection.querySelectorAll('lmd-video-facade').length).toBe(2);
+    expect(videoSection.querySelectorAll('[data-home-shorts] a[href^="https://www.youtube.com/shorts/"]').length).toBe(1);
+    expect(videoSection.textContent).toContain('Lição 10 — Vida no Espírito');
 
-    // KPI Abracos
-    const abracos = el.querySelector('lmd-kpi-abracos');
-    expect(abracos).not.toBeNull();
-    expect(abracos?.textContent).toContain('1420');
-    expect(abracos?.textContent).toContain('22 / 27');
+    // Mapa de Abraços KPIs
+    expect(el.textContent).toContain('22 / 27');
+    expect(el.textContent).toContain('89');
     expect(el.querySelector('a[href="/abracos"]')).not.toBeNull();
 
-    // Banner Apoie + 5 Team Avatars + 55%/45% + Zero PIX
-    const apoieBanner = el.querySelector('[data-home-apoie]');
-    expect(apoieBanner).not.toBeNull();
-    expect(apoieBanner?.textContent).toContain('55%');
-    expect(apoieBanner?.textContent).toContain('45%');
-    expect(apoieBanner?.textContent?.toLowerCase()).toContain('pix');
-    const avatars = apoieBanner?.querySelectorAll('img[src^="/assets/team/"]');
-    expect(avatars?.length).toBe(5);
-    expect(apoieBanner?.querySelector('a[href="/apoie"]')).not.toBeNull();
-    expect(apoieBanner?.querySelector('a[href="/abracos"]')).not.toBeNull();
+    // Apoie + 5 Team avatars + transparency
+    const apoie = el.querySelector('[data-home-apoie]') as HTMLElement;
+    expect(apoie.textContent).toContain('55%');
+    expect(apoie.textContent).toContain('45%');
+    expect(apoie.querySelectorAll('img[src^="/assets/team/"]').length).toBe(5);
+    expect(apoie.querySelector('a[href="/apoie"]')).not.toBeNull();
+    expect(apoie.querySelector('a[href="/sobre"]')).not.toBeNull();
   });
 
-  it('handles partial fallback gracefully when bundle, articles, videos or zip_url are missing', async () => {
+  it('handles partial fallback gracefully when bundle, articles and videos are missing', async () => {
     const partial = makeSummaryFixture({
       latest_bundle: null,
       latest_articles: [],
@@ -199,33 +195,87 @@ describe('HomeComponent & HOME_ROUTES', () => {
     });
     const getSummary = vi.fn().mockReturnValue(of(partial));
     const { fixture } = await setup({ getSummary });
-
     const el = fixture.nativeElement as HTMLElement;
+
     expect(el.querySelector('h1')).not.toBeNull();
-    expect(el.querySelector('lmd-sculpt-hero')?.textContent).toContain('Ver todos os bundles');
+    expect(el.querySelector('lmd-home-weekly-kit')?.textContent).toContain('Ver todos os bundles');
     expect(el.textContent).not.toContain('Baixar Tudo (.ZIP)');
-    expect(el.querySelectorAll('lmd-notched-card').length).toBe(0);
     expect(el.querySelector('[data-home-articles-empty]')).not.toBeNull();
     expect(el.querySelector('[data-home-videos-empty]')).not.toBeNull();
-    expect(el.querySelector('lmd-kpi-abracos')).not.toBeNull();
   });
 
-  it('hides zip download button when bundle has no zip_url', async () => {
+  it('hides zip link and renders thumbnail_url when bundle has no video_id or zip_url', async () => {
     const base = makeSummaryFixture();
     const withoutZip = makeSummaryFixture({
       latest_bundle: base.latest_bundle
-        ? { ...base.latest_bundle, zip_url: null, video_id: null, thumbnail_url: 'https://lamed148.com.br/thumb.webp' }
+        ? {
+            ...base.latest_bundle,
+            zip_url: null,
+            video_id: null,
+            thumbnail_url: 'https://lamed148.com.br/thumb.webp',
+          }
         : null,
     });
     const getSummary = vi.fn().mockReturnValue(of(withoutZip));
     const { fixture } = await setup({ getSummary });
+    const el = fixture.nativeElement as HTMLElement;
 
-    const hero = fixture.nativeElement.querySelector('lmd-sculpt-hero') as HTMLElement;
-    expect(hero.textContent).not.toContain('Baixar Tudo (.ZIP)');
-    expect(hero.querySelector('img[src="https://lamed148.com.br/thumb.webp"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('Baixar Tudo (.ZIP)');
+    expect(
+      el.querySelector('lmd-home-weekly-kit img[src="https://lamed148.com.br/thumb.webp"]'),
+    ).not.toBeNull();
+    expect(
+      el.querySelector('lmd-home-hero img[src="https://lamed148.com.br/thumb.webp"]'),
+    ).not.toBeNull();
   });
 
-  it('handles edge fallbacks for lesson_key badge, missing media, unknown resource type, missing abracos_kpis and invalid date', async () => {
+  it('usa no card Vídeos do hero o primeiro vídeo diferente da capa da lição', async () => {
+    const sameAsBundle = makeSummaryFixture({
+      latest_videos: [
+        {
+          id: 'vid123456',
+          video_id: 'dQw4w9WgXcQ',
+          title: 'Lição 10 — Vida no Espírito',
+          is_short: false,
+          is_active: true,
+          published_at: '2026-12-05T09:00:00Z',
+        },
+        {
+          id: 'vid789012',
+          video_id: 'vid789012',
+          title: 'Panorama de Romanos em 8 minutos',
+          is_short: false,
+          is_active: true,
+          published_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    });
+    const getSummary = vi.fn().mockReturnValue(of(sameAsBundle));
+    const { fixture } = await setup({ getSummary });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const videosPortalImg = el.querySelector('lmd-home-hero a[href="/videos"] img');
+    expect(videosPortalImg?.getAttribute('src')).toBe('https://i.ytimg.com/vi/vid789012/hqdefault.jpg');
+  });
+
+  it('aplica cantos assimétricos nas miniaturas, mapa decorativo e espaçamento de faixas (v4)', async () => {
+    const getSummary = vi.fn().mockReturnValue(of(makeSummaryFixture()));
+    const { fixture } = await setup({ getSummary });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-home-videos] .lmd-video-thumb-featured')).not.toBeNull();
+    expect(el.querySelectorAll('[data-home-videos] .lmd-video-thumb-side').length).toBe(1);
+
+    const abracosMap = el.querySelector('lmd-home-community-apoie section[aria-labelledby="home-abracos-title"] > svg');
+    expect(abracosMap?.getAttribute('aria-hidden')).toBe('true');
+    expect(abracosMap?.classList.contains('opacity-30')).toBe(true);
+
+    const sections = el.querySelector('lmd-state-view .space-y-16');
+    expect(sections?.classList.contains('lg:space-y-24')).toBe(true);
+    expect(sections?.classList.contains('sm:space-y-20')).toBe(false);
+  });
+
+  it('handles edge fallbacks for lesson_key badge, unknown resource type, missing abracos_kpis and invalid date', async () => {
     const base = makeSummaryFixture();
     const edgeSummary = {
       ...base,
@@ -267,20 +317,17 @@ describe('HomeComponent & HOME_ROUTES', () => {
     expect(el.textContent).toContain('EBOOK');
     expect(el.textContent).toContain('Equipe Lamed');
     expect(el.textContent).toContain('data-invalida');
-    expect(el.querySelector('lmd-notched-card')?.textContent).toContain('Artigo');
-    expect(el.querySelector('lmd-kpi-abracos')).toBeNull();
     expect(el.textContent).toContain('Indicadores em atualização');
   });
 
-  it('shows loading skeleton while pending and discreet error banner with retry on failure', async () => {
+  it('shows loading skeleton while pending and error banner with retry on failure', async () => {
     const pending$ = new Subject<HomeSummary>();
     const getSummary = vi.fn().mockReturnValueOnce(pending$.asObservable());
     const { fixture } = await setup({ getSummary });
-
     const el = fixture.nativeElement as HTMLElement;
+
     expect(el.querySelector('lmd-state-view lmd-skeleton')).not.toBeNull();
 
-    // Now fail and test retry
     const failGet = vi
       .fn()
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
@@ -299,7 +346,7 @@ describe('HomeComponent & HOME_ROUTES', () => {
     errFixture.detectChanges();
 
     expect(failGet).toHaveBeenCalledTimes(2);
-    expect(errEl.querySelectorAll('lmd-notched-card').length).toBe(3);
+    expect(errEl.querySelector('a[href="/article/entendendo-roman-8"]')).not.toBeNull();
   });
 
   it('configures SEO meta tags and JSON-LD Organization (@Lamed148) + WebSite (SearchAction)', async () => {

@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { TeenBasesKpis } from '../../../core/services/teen-bases.service';
-import { RevealDirective } from '../../../shared/ui';
+import { CountUpComponent, RevealDirective } from '../../../shared/ui';
 import { BRAZIL_MAP_VIEWBOX, BRAZIL_STATES } from '../../abracos/abracos.constants';
 import { TEAM_AVATARS } from '../home-formatters.utils';
 
 @Component({
   selector: 'lmd-home-community-apoie',
   standalone: true,
-  imports: [RouterLink, RevealDirective],
+  imports: [RouterLink, CountUpComponent, RevealDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .lmd-apoie-container {
@@ -68,25 +68,25 @@ import { TEAM_AVATARS } from '../home-formatters.utils';
             <div class="sm:px-6 sm:first:pl-0">
               <dt class="text-xs font-bold text-[var(--text-muted)]">Abraços enviados</dt>
               <dd class="tabular-nums mt-1 font-serif text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-                {{ kpis.total_hugs }}
+                <lmd-count-up [value]="kpis.total_hugs" />
               </dd>
             </div>
             <div class="sm:px-6">
               <dt class="text-xs font-bold text-[var(--text-muted)]">Bases Teen</dt>
               <dd class="tabular-nums mt-1 font-serif text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-                {{ kpis.total_bases }}
+                <lmd-count-up [value]="kpis.total_bases" />
               </dd>
             </div>
             <div class="sm:px-6">
               <dt class="text-xs font-bold text-[var(--text-muted)]">Estados (UF)</dt>
               <dd class="tabular-nums mt-1 font-serif text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-                {{ kpis.ufs_reached }} / 27
+                <lmd-count-up [value]="kpis.ufs_reached" suffix=" / 27" />
               </dd>
             </div>
             <div class="sm:px-6">
               <dt class="text-xs font-bold text-[var(--text-muted)]">Países</dt>
               <dd class="tabular-nums mt-1 font-serif text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-                {{ kpis.countries_reached }}
+                <lmd-count-up [value]="kpis.countries_reached" />
               </dd>
             </div>
           </dl>

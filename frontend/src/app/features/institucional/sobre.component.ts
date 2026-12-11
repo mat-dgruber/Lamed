@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
 import { SeoService } from '../../core/seo/seo.service';
 import { HomeService, type HomeSummary } from '../../core/services/home.service';
-import { ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective } from '../../shared/ui';
+import { CountUpComponent, ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective } from '../../shared/ui';
 import { SobreTimelineComponent, type TimelineMilestone } from './sobre-timeline.component';
 
 export interface TeamMember {
@@ -258,7 +258,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
 @Component({
   selector: 'lmd-sobre',
   standalone: true,
-  imports: [ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective, SobreTimelineComponent],
+  imports: [CountUpComponent, ModalComponent, NotchedCardComponent, PillButtonComponent, RevealDirective, SobreTimelineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-motion': 'lively' },
   styles: `
@@ -402,7 +402,7 @@ const STORY_BLOCKS: readonly StoryBlock[] = [
               <div data-stat class="lmd-stat-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
                 <dt class="text-xs font-bold text-[var(--text-muted)]">{{ stat.label }}</dt>
                 <dd class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">
-                  {{ stat.value }}
+                  <lmd-count-up [value]="stat.value" [suffix]="stat.suffix" />
                 </dd>
               </div>
             }
@@ -806,10 +806,10 @@ export class SobreComponent implements OnInit {
   readonly statItems = computed(() => {
     const s = this.summary();
     return [
-      { label: 'Vídeos @Lamed148', value: s?.stats?.total_videos ?? '386+' },
-      { label: 'Kits Semanais', value: s?.stats?.total_bundles ?? '44+' },
-      { label: 'Artigos Exegéticos', value: s?.stats?.total_articles ?? '28+' },
-      { label: 'Abraços Teen', value: s?.abracos_kpis?.total_hugs ?? '1.400+' },
+      { label: 'Vídeos @Lamed148', value: s?.stats?.total_videos ?? 386, suffix: s?.stats?.total_videos != null ? '' : '+' },
+      { label: 'Kits Semanais', value: s?.stats?.total_bundles ?? 44, suffix: s?.stats?.total_bundles != null ? '' : '+' },
+      { label: 'Artigos Exegéticos', value: s?.stats?.total_articles ?? 28, suffix: s?.stats?.total_articles != null ? '' : '+' },
+      { label: 'Abraços Teen', value: s?.abracos_kpis?.total_hugs ?? 1400, suffix: s?.abracos_kpis?.total_hugs != null ? '' : '+' },
     ].filter((item) => item.value !== 0);
   });
 

@@ -2,12 +2,14 @@ import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HomeService, HomeSummary } from '../../core/services/home.service';
 import { SobreComponent } from './sobre.component';
 
-function makeSummaryFixture(): HomeSummary {
+function makeSummaryFixture(overrides: Partial<HomeSummary> = {}): HomeSummary {
   return {
     latest_bundle: null,
     latest_articles: [],
@@ -26,6 +28,7 @@ function makeSummaryFixture(): HomeSummary {
       uf_counts: { SP: 300 },
       international_counts: { PT: 12 },
     },
+    ...overrides,
   };
 }
 
@@ -59,7 +62,7 @@ describe('SobreComponent', () => {
     expect(el.textContent).toContain('62');
     expect(el.textContent).toContain('44');
     expect(el.textContent).toContain('386');
-    expect(el.textContent).toContain('1420');
+    expect(el.textContent).toContain('1.420');
 
     // Bloco 2: Faixa Manifesto Lamed (ל)
     const manifesto = el.querySelector('[data-sobre-manifesto]');
@@ -144,5 +147,99 @@ describe('SobreComponent', () => {
     const types = payload.map((item) => item['@type']);
     expect(types).toContain('AboutPage');
     expect(types.filter((t) => t === 'Person')).toHaveLength(5);
+  });
+
+  it('oculta a estatística quando o valor é exatamente 0', async () => {
+    const { el } = await setup({
+      getSummary: vi.fn(() =>
+        of(makeSummaryFixture({ abracos_kpis: { ...makeSummaryFixture().abracos_kpis, total_hugs: 0 } })),
+      ),
+    });
+
+    const labels = Array.from(el.querySelectorAll('[data-stat] dt')).map((dt) => dt.textContent?.trim());
+    expect(labels).not.toContain('Abraços Teen');
+    expect(labels).toContain('Vídeos @Lamed148');
+  });
+
+  it('usa o fallback quando o valor está ausente (null), sem ocultar', async () => {
+    const { el } = await setup({
+      getSummary: vi.fn(() =>
+        of(makeSummaryFixture({ abracos_kpis: null as unknown as HomeSummary['abracos_kpis'] })),
+      ),
+    });
+
+    const labels = Array.from(el.querySelectorAll('[data-stat] dt')).map((dt) => dt.textContent?.trim());
+    expect(labels).toContain('Abraços Teen');
+    expect(el.textContent).toContain('1.400+');
+  });
+
+  it('abre o modal do integrante ao clicar no card da equipe', async () => {
+    const { fixture, el } = await setup();
+
+    el.querySelector<HTMLButtonElement>('[data-team-card="matheus-diniz"] .lmd-notch-action')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedMember()?.name).toBe('Matheus Diniz');
+  });
+
+  it('abre o modal ao clicar em qualquer área do card da equipe, não só no botão', async () => {
+    const { fixture, el } = await setup();
+
+    el.querySelector<HTMLElement>('[data-team-card="matheus-diniz"] p.line-clamp-3')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedMember()?.name).toBe('Matheus Diniz');
+  });
+
+  it('contém os blocos de produção: história, Foco/Missão/Meta e símbolos da letra', async () => {
+    const { el } = await setup();
+    const text = el.textContent as string;
+
+    expect(text).toContain('Origem');
+    expect(text).toContain('Nossa Missão');
+    expect(text).toContain('Nossa Meta');
+    expect(text).toContain('Nosso Foco');
+    expect(text).toContain('Aguilhão/Cajado de Pastor');
+  });
+
+  it('não usa cor hex fixa no template', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/app/features/institucional/sobre.component.ts'),
+      'utf8',
+    );
+    const template = source.slice(source.indexOf('template:'));
+
+    expect(template.match(/#[0-9a-fA-F]{3,6}\b/g) ?? []).toEqual([]);
+  });
+
+  it('expande a história completa pelo botão e mantém a relação aria-controls', async () => {
+    const { fixture, el } = await setup();
+
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-controls="sobre-story-full"]');
+    const story = el.querySelector<HTMLElement>('#sobre-story-full');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(story?.hidden).toBe(true);
+
+    toggle!.click();
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(story?.hidden).toBe(false);
+    expect(story?.textContent).toContain('Cresci em um lar');
+    expect(story?.textContent).toContain('Outro Marco em Nossa Jornada');
+  });
+
+  it('renderiza a linha do tempo com 6 marcos e marca Hoje como etapa atual', async () => {
+    const { el } = await setup();
+
+    expect(el.querySelectorAll('[data-sobre-timeline] ol > li')).toHaveLength(6);
+    expect(el.querySelector('[aria-current="step"]')?.textContent).toContain('Ecossistema Lamed (@Lamed148)');
+    expect(el.textContent).toContain('2.700 inscritos');
+  });
+
+  it('mantém um único eyebrow (hero) na página', async () => {
+    const { el } = await setup();
+
+    expect(el.querySelectorAll('[data-eyebrow]')).toHaveLength(1);
   });
 });
