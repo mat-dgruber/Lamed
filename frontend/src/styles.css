@@ -232,3 +232,19 @@ html[data-vt='enter-home']::view-transition-new(root) {
 html[data-vt='enter-home']::view-transition-old(lmd-navbar) {
   animation: lmd-vt-fade-out var(--dur-fast) var(--ease-out) both;
 }
+
+@keyframes lmd-vt-theme-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x) var(--vt-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x) var(--vt-y));
+  }
+}
+
+html[data-vt='theme']::view-transition-old(root) {
+  animation: none;
+}
+html[data-vt='theme']::view-transition-new(root) {
+  animation: lmd-vt-theme-reveal var(--dur-slow) var(--ease-out);
+}

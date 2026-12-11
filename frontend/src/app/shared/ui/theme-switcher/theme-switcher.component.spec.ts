@@ -73,3 +73,50 @@ describe('ThemeSwitcherComponent', () => {
     expect(darkFixture.componentInstance.theme()).toBe('dark');
   });
 });
+
+describe('ThemeSwitcherComponent view transition', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+    delete document.documentElement.dataset['vt'];
+    // @ts-expect-error cleanup of test stub
+    delete document.startViewTransition;
+  });
+
+  function setup() {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const start = vi.fn((cb: () => void) => {
+      cb();
+      return { finished: Promise.resolve() };
+    });
+    Object.assign(document, { startViewTransition: start });
+    const fixture = TestBed.createComponent(ThemeSwitcherComponent);
+    fixture.detectChanges();
+    return { component: fixture.componentInstance, start };
+  }
+
+  it('uses a view transition when switching to dark', () => {
+    // Arrange
+    const { component, start } = setup();
+
+    // Act
+    component.selectTheme('dark', { x: 10, y: 20 });
+
+    // Assert
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('switches instantly to high-contrast', () => {
+    // Arrange
+    const { component, start } = setup();
+
+    // Act
+    component.selectTheme('high-contrast');
+
+    // Assert
+    expect(start).not.toHaveBeenCalled();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('high-contrast');
+  });
+});
