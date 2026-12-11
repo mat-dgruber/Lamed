@@ -19,24 +19,37 @@ export type NotchedCardVariant = 'sculpt' | 'surface' | 'warm';
       height: 100%;
     }
 
+    .lmd-notched-wrap--clickable {
+      cursor: pointer;
+    }
+
+    .lmd-notched-wrap--media .lmd-notch-action {
+      top: auto;
+      bottom: 1rem;
+    }
+
     .lmd-notched-card {
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       height: 100%;
-      min-height: 16rem;
-      border-radius: var(--card-radius, 1.5rem);
-      padding: 1.5rem;
+      min-height: 14rem;
+      border-radius: 1rem;
+      --notched-pad: 1.375rem;
+      padding: var(--notched-pad);
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-card);
       overflow: hidden;
-      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .lmd-notched-card[data-variant='sculpt'] {
       background-color: var(--bg-sculpt);
       color: var(--text-on-sculpt);
+      border-color: transparent;
     }
 
     .lmd-notched-card[data-variant='surface'] {
@@ -49,61 +62,57 @@ export type NotchedCardVariant = 'sculpt' | 'surface' | 'warm';
       color: var(--text-body);
     }
 
-    .lmd-notched-card::before {
-      content: '';
-      position: absolute;
-      top: -1px;
-      right: -1px;
-      width: 4rem;
-      height: 4rem;
-      background-color: var(--notch-cutout-bg, var(--bg-canvas));
-      border-bottom-left-radius: 1.75rem;
-      z-index: 2;
-    }
-
     .lmd-notch-action {
       position: absolute;
-      top: 0.375rem;
-      right: 0.375rem;
+      top: 1rem;
+      right: 1rem;
       z-index: 4;
-      width: var(--notched-btn-size, 3rem);
-      height: var(--notched-btn-size, 3rem);
+      width: 2.5rem;
+      height: 2.5rem;
       border-radius: var(--pill-radius);
-      border: 1px solid transparent;
-      background-color: var(--brand-action);
-      color: var(--text-on-action);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface-warm);
+      color: var(--brand-accent);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       text-decoration: none;
       transition:
-        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+        background-color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out),
+        color var(--dur-fast) var(--ease-out);
     }
 
     .lmd-notch-arrow {
-      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+
+    .lmd-notched-media {
+      margin: calc(-1 * var(--notched-pad)) calc(-1 * var(--notched-pad)) 1.25rem;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
     }
 
     @media (hover: hover) {
       .lmd-notched-wrap:hover .lmd-notched-card {
-        transform: translateY(-4px);
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
       }
 
       .lmd-notched-wrap:hover .lmd-notch-action {
-        transform: scale(1.06);
-        background-color: var(--brand-action-hover);
-        color: var(--text-on-sculpt);
+        background-color: var(--brand-action);
+        border-color: var(--brand-action);
+        color: var(--text-on-action);
       }
 
       .lmd-notched-wrap:hover .lmd-notch-arrow {
-        transform: rotate(8deg);
+        transform: translate(1px, -1px);
       }
     }
 
     @container (max-width: 280px) {
       .lmd-notched-card {
-        padding: 1.125rem;
+        --notched-pad: 1.125rem;
         min-height: 13.5rem;
       }
     }
@@ -123,7 +132,13 @@ export type NotchedCardVariant = 'sculpt' | 'surface' | 'warm';
     }
   `,
   template: `
-    <article class="lmd-notched-wrap">
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- teclado usa o botão .lmd-notch-action; o clique no card é atalho de mouse -->
+    <article
+      class="lmd-notched-wrap"
+      [class.lmd-notched-wrap--clickable]="wholeCardAction()"
+      [class.lmd-notched-wrap--media]="hasMedia()"
+      (click)="onCardClick($event)"
+    >
       @if (actionRouterLink()) {
         <a
           [routerLink]="actionRouterLink()"
@@ -197,6 +212,11 @@ export type NotchedCardVariant = 'sculpt' | 'surface' | 'warm';
       }
 
       <div class="lmd-notched-card" [attr.data-variant]="variant()">
+        @if (hasMedia()) {
+          <div class="lmd-notched-media">
+            <ng-content select="[card-media]" />
+          </div>
+        }
         <div class="space-y-3">
           @if (eyebrow()) {
             <p class="pr-14 text-xs font-bold uppercase tracking-wider text-[var(--brand-action)]">
@@ -219,7 +239,7 @@ export type NotchedCardVariant = 'sculpt' | 'surface' | 'warm';
           </div>
         </div>
 
-        <div class="mt-4 pt-3 text-xs opacity-90">
+        <div class="mt-4 pt-3 text-xs opacity-90" [class.pr-14]="hasMedia()">
           <ng-content select="[card-footer]" />
         </div>
       </div>
@@ -233,6 +253,19 @@ export class NotchedCardComponent {
   readonly actionLabel = input<string>('Abrir conteúdo');
   readonly actionHref = input<string | null>(null);
   readonly actionRouterLink = input<string | unknown[] | null>(null);
+  readonly hasMedia = input(false);
+  readonly wholeCardAction = input(false);
 
   readonly actionClick = output<void>();
+
+  onCardClick(event: MouseEvent): void {
+    if (!this.wholeCardAction()) {
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (target.closest('a, button')) {
+      return;
+    }
+    this.actionClick.emit();
+  }
 }

@@ -1,6 +1,16 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, PLATFORM_ID, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, fromEvent, map, startWith } from 'rxjs';
 import {
   BackToTopComponent,
   DrawerComponent,
@@ -40,14 +50,54 @@ interface VLibrasWindow extends Window {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    .lmd-navbar {
+    .lmd-navbar-shell {
       position: sticky;
       top: 0;
       z-index: var(--z-sticky, 100);
-      padding-top: env(safe-area-inset-top, 0px);
-      background-color: var(--glass-bg);
-      border-bottom: 1px solid var(--border-subtle);
-      backdrop-filter: var(--glass-blur);
+      padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+      padding-bottom: 0.25rem;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .lmd-navbar {
+      pointer-events: auto;
+      background-color: var(--lamed-wine-800, #7a020f);
+      color: var(--lamed-parchment-50, #fffaf2);
+      transition:
+        max-width var(--dur-slow) var(--ease-out),
+        padding var(--dur-slow) var(--ease-out),
+        border-radius var(--dur-slow) var(--ease-out),
+        transform var(--dur-slow) var(--ease-out),
+        box-shadow var(--dur-slow) var(--ease-out);
+    }
+
+    .lmd-navbar[data-scrolled='true'] {
+      transform: translateY(2px);
+      box-shadow: 0 12px 28px rgba(44, 30, 16, 0.22);
+    }
+
+    .lmd-navbar-logo-img {
+      transition:
+        width var(--dur-slow) var(--ease-out),
+        height var(--dur-slow) var(--ease-out);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-navbar,
+      .lmd-navbar-logo-img {
+        transition-duration: 0.01ms;
+        transform: none;
+      }
+    }
+
+    :host-context([data-theme='dark']) .lmd-navbar {
+      background-color: #54010a;
+    }
+
+    :host-context([data-theme='high-contrast']) .lmd-navbar {
+      background-color: var(--lamed-near-black);
+      border: 1px solid var(--lamed-hc-yellow);
     }
 
     .lmd-footer-shell {
@@ -73,56 +123,73 @@ interface VLibrasWindow extends Window {
     <lmd-route-announcer />
 
     <div class="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] text-[var(--text-body)]">
-      <header class="lmd-navbar">
-        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+      @if (!isHomeRoute()) {
+      <div class="lmd-navbar-shell px-3 sm:px-6">
+        <header
+          [attr.data-scrolled]="isScrolled() ? 'true' : null"
+          [class]="
+            isScrolled()
+              ? 'lmd-navbar mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full px-4 py-1.5'
+              : 'lmd-navbar mx-auto flex max-w-7xl items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5'
+          "
+        >
           <a
             routerLink="/"
             aria-label="Lamed — Página inicial"
-            class="inline-flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full pr-2 font-extrabold tracking-tight text-[var(--text-primary)]"
+            class="inline-flex min-h-[44px] items-center gap-2.5 font-extrabold tracking-tight text-[var(--lamed-parchment-50)]"
           >
             <img
               src="/assets/brand/lamed-logo.png"
               alt="Logo Lamed"
-              width="36"
-              height="36"
-              class="h-9 w-9 rounded-full bg-[var(--lamed-parchment-50)] object-cover"
+              width="32"
+              height="32"
+              [class]="
+                isScrolled()
+                  ? 'lmd-navbar-logo-img h-7 w-7 rounded-full bg-[var(--lamed-parchment-50)] object-cover'
+                  : 'lmd-navbar-logo-img h-8 w-8 rounded-full bg-[var(--lamed-parchment-50)] object-cover'
+              "
             />
-            <span class="text-lg">Lamed</span>
+            <span [class]="isScrolled() ? 'text-base transition-all duration-200' : 'text-lg transition-all duration-200'">Lamed</span>
           </a>
 
-          <nav
-            aria-label="Navegação principal"
-            class="hidden items-center gap-1 lg:flex"
-          >
+          <nav aria-label="Navegação principal" class="hidden items-center gap-1 lg:flex">
             @for (link of navLinks; track link.path) {
               <a
                 [routerLink]="link.path"
-                routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
-                class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                routerLinkActive="bg-white/15 text-[#fbbf24]"
+                class="inline-flex min-h-[40px] items-center rounded-full px-3 text-sm font-extrabold text-[var(--lamed-parchment-50)] transition-colors hover:bg-white/15 hover:text-[#fbbf24]"
               >
                 {{ link.label }}
               </a>
             }
-
-            <div class="ml-2 flex items-center gap-2">
-              <lmd-theme-switcher [compact]="true" />
-              <lmd-pill-button routerLink="/apoie" variant="amber" size="sm">
-                Apoie
-              </lmd-pill-button>
-            </div>
           </nav>
 
-          <div class="flex items-center gap-2 lg:hidden">
-            <lmd-pill-button routerLink="/apoie" variant="amber" size="sm">
-              Apoie
-            </lmd-pill-button>
+          <div class="flex items-center gap-2">
+            <lmd-theme-switcher [iconOnly]="true" />
+
+            <a
+              routerLink="/apoie"
+              class="group hidden items-center gap-2 rounded-full bg-[var(--bg-surface)] py-1 pl-4 pr-1 text-xs font-extrabold uppercase tracking-wider text-[var(--apoie-pill-text)] transition-opacity hover:opacity-95 sm:inline-flex"
+            >
+              <span>Apoie</span>
+              <span
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-[var(--lamed-parchment-50)]"
+                aria-hidden="true"
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                  <circle cx="3" cy="3" r="1.4" /><circle cx="8" cy="3" r="1.4" /><circle cx="13" cy="3" r="1.4" />
+                  <circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" />
+                  <circle cx="3" cy="13" r="1.4" /><circle cx="8" cy="13" r="1.4" /><circle cx="13" cy="13" r="1.4" />
+                </svg>
+              </span>
+            </a>
 
             <button
               type="button"
               aria-label="Abrir menu de navegação"
               [attr.aria-expanded]="mobileMenuOpen()"
               (click)="mobileMenuOpen.set(true)"
-              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-[var(--lamed-parchment-50)] lg:hidden"
             >
               <svg
                 width="22"
@@ -142,8 +209,9 @@ interface VLibrasWindow extends Window {
               </svg>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
+      }
 
       <lmd-drawer [(open)]="mobileMenuOpen" title="Menu Lamed" mode="auto" position="end">
         <nav aria-label="Menu móvel" class="flex flex-col gap-2">
@@ -184,65 +252,19 @@ interface VLibrasWindow extends Window {
         </nav>
       </lmd-drawer>
 
-      <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main
+        id="main-content"
+        tabindex="-1"
+        [class]="isHomeRoute() ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8'"
+      >
         <ng-content />
       </main>
 
       <div class="lmd-footer-shell">
       <footer class="lmd-footer mx-auto max-w-6xl px-6 py-10 sm:px-8">
-        <div class="grid gap-8 md:grid-cols-3">
-          <div class="space-y-3">
-            <div class="flex items-center gap-2.5">
-              <img
-                src="/assets/brand/lamed-logo.png"
-                alt="Logo Lamed"
-                width="32"
-                height="32"
-                loading="lazy"
-                class="h-8 w-8 rounded-full bg-[var(--lamed-parchment-50)] object-cover"
-              />
-              <span class="text-lg font-extrabold text-[var(--text-on-sculpt)]">Lamed (&#64;Lamed148)</span>
-            </div>
-            <p class="text-sm leading-relaxed opacity-90">
-              Estudos bíblicos profundos, acessíveis e visuais para adolescentes, jovens e
-              professores da Escola Sabatina.
-            </p>
-            <p class="text-sm">
-              Contato:
-              <a
-                [href]="'mailto:' + contactEmail"
-                class="font-bold text-[var(--link-on-dark)] underline underline-offset-4"
-              >
-                {{ contactEmail }}
-              </a>
-            </p>
-          </div>
-
-          <div>
-            <h2 class="mb-3 text-sm font-extrabold uppercase tracking-wider text-[var(--brand-action)]">
-              Institucional
-            </h2>
-            <ul class="space-y-1 text-sm">
-              @for (item of institutionalLinks; track item.path) {
-                <li>
-                  <a
-                    [routerLink]="item.path"
-                    class="inline-flex min-h-[44px] items-center hover:text-[var(--link-on-dark)] hover:underline"
-                  >
-                    {{ item.label }}
-                  </a>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="space-y-4">
-            <div>
-              <h2 class="mb-3 text-sm font-extrabold uppercase tracking-wider text-[var(--brand-action)]">
-                Redes Sociais &amp; Canais
-              </h2>
-              <div class="flex flex-wrap gap-2">
-                @for (social of socialLinks; track social.id) {
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-6">
+          <div data-social-row class="flex flex-wrap gap-2">
+            @for (social of socialLinks; track social.id) {
                   <a
                     [href]="social.url"
                     target="_blank"
@@ -278,32 +300,67 @@ interface VLibrasWindow extends Window {
                     <span>{{ social.label }}</span>
                   </a>
                 }
-                <a
-                  href="/rss.xml"
-                  class="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-[var(--text-on-sculpt)] transition-colors hover:bg-white/20"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                    <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
-                    <circle cx="5" cy="19" r="1" fill="currentColor" />
-                  </svg>
-                  <span>RSS</span>
-                </a>
-              </div>
-            </div>
+          </div>
 
-            <button
-              type="button"
-              data-vlibras-trigger
-              [disabled]="librasLoaded()"
-              (click)="activateLibras()"
-              class="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--lamed-earth-800)] px-4 text-sm font-bold text-[var(--text-on-sculpt)] transition-colors hover:border-[var(--brand-action)] disabled:opacity-70"
-            >
-              {{ librasLoaded() ? 'VLibras Ativado' : 'Ativar Libras' }}
-            </button>
+          <button
+            type="button"
+            data-vlibras-trigger
+            [disabled]="librasLoaded()"
+            (click)="activateLibras()"
+            class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--lamed-earth-800)] px-4 text-sm font-bold text-[var(--text-on-sculpt)] transition-colors hover:border-[var(--brand-action)] disabled:opacity-70 sm:w-auto"
+          >
+            {{ librasLoaded() ? 'VLibras Ativado' : 'Ativar Libras' }}
+          </button>
+        </div>
+
+        <div class="mt-8 grid gap-8 md:grid-cols-2">
+          <div class="space-y-3">
+            <div class="flex items-center gap-2.5">
+              <img
+                src="/assets/brand/lamed-logo.png"
+                alt="Logo Lamed"
+                width="32"
+                height="32"
+                loading="lazy"
+                class="h-8 w-8 rounded-full bg-[var(--lamed-parchment-50)] object-cover"
+              />
+              <span class="text-lg font-extrabold text-[var(--text-on-sculpt)]">Lamed (&#64;Lamed148)</span>
+            </div>
+            <p class="text-sm leading-relaxed opacity-90">
+              Estudos bíblicos profundos, acessíveis e visuais para adolescentes, jovens e
+              professores da Escola Sabatina.
+            </p>
+            <p class="text-sm">
+              Contato:
+              <a
+                [href]="'mailto:' + contactEmail"
+                class="font-bold text-[var(--text-on-sculpt)] underline underline-offset-4"
+              >
+                {{ contactEmail }}
+              </a>
+            </p>
+          </div>
+
+          <div>
+            <h2 class="mb-3 text-sm font-extrabold uppercase tracking-wider text-[var(--text-on-sculpt)]">
+              Institucional
+            </h2>
+            <ul data-institutional-list class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              @for (item of institutionalLinks; track item.path) {
+                <li>
+                  <a
+                    [routerLink]="item.path"
+                    class="inline-flex min-h-[44px] items-center hover:text-[var(--link-on-dark)] hover:underline"
+                  >
+                    {{ item.label }}
+                  </a>
+                </li>
+              }
+            </ul>
           </div>
         </div>
 
-        <div class="mx-auto mt-8 max-w-6xl border-t border-[var(--border-subtle)] pt-5 text-xs opacity-80">
+        <div class="mt-8 border-t border-[var(--border-subtle)] pt-5 text-xs">
           <p>Lamed — Estudos Bíblicos • &#64;Lamed148</p>
         </div>
       </footer>
@@ -314,7 +371,7 @@ interface VLibrasWindow extends Window {
     <lmd-toast-region />
   `,
 })
-export class AppShellComponent {
+export class AppShellComponent implements OnInit {
   readonly navLinks = LAMED_NAV_LINKS;
   readonly institutionalLinks = LAMED_INSTITUTIONAL_LINKS;
   readonly socialLinks = LAMED_SOCIAL_LINKS;
@@ -322,10 +379,48 @@ export class AppShellComponent {
 
   readonly mobileMenuOpen = signal(false);
   readonly librasLoaded = signal(false);
+  readonly isScrolled = signal(false);
 
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+
+  ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const win = this.document.defaultView;
+    if (!win) {
+      return;
+    }
+    this.isScrolled.set(win.scrollY > 24);
+    fromEvent(win, 'scroll', { passive: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const scrolled = win.scrollY > 24;
+        if (this.isScrolled() !== scrolled) {
+          this.isScrolled.set(scrolled);
+        }
+      });
+  }
+
+  readonly isHomeRoute = this.router
+    ? toSignal(
+        this.router.events.pipe(
+          filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+          map((e) => this.checkIsHome(e.urlAfterRedirects)),
+          startWith(this.checkIsHome(this.router.url)),
+        ),
+        { initialValue: this.checkIsHome(this.router.url) },
+      )
+    : signal(false);
+
+  private checkIsHome(url: string): boolean {
+    const path = url.split('?')[0]?.split('#')[0] ?? '/';
+    return path === '' || path === '/';
+  }
 
   activateLibras(): void {
     if (!isPlatformBrowser(this.platformId) || this.librasLoaded()) {

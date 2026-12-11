@@ -53,7 +53,7 @@ let drawerIdSeq = 0;
       box-shadow: var(--shadow-elevated);
       overflow-y: auto;
       padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
-      animation: lmd-drawer-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: lmd-drawer-in var(--dur-base) var(--ease-out);
     }
 
     /* Side mode (Desktop / explicit side) */

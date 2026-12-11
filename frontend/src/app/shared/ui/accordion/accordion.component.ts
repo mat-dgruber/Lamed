@@ -35,7 +35,7 @@ export interface AccordionItem {
                 stroke-linejoin="round"
                 aria-hidden="true"
                 focusable="false"
-                class="shrink-0 transition-transform duration-200"
+                class="shrink-0 transition-transform duration-[var(--dur-base)]"
                 [class.rotate-180]="isExpanded(item.id)"
               >
                 <path d="m6 9 6 6 6-6" />

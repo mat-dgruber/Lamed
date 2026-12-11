@@ -20,57 +20,59 @@ import {
     KpiAbracosComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-motion': 'lively' },
   template: `
     <div class="space-y-12">
-      <!-- 1. Hero de Transparência e Impacto (SVG Nativo 55% / 45% + Tabela Acessível) -->
+      <!-- Dobra 1 — Transparência: protagonista da página -->
       <section
         aria-labelledby="apoie-hero-title"
         class="rounded-[var(--hero-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-elevated)] sm:p-10"
       >
-        <div class="grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)] lg:items-center">
+        <div class="grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center">
           <div class="space-y-5">
-            <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-              Prestação de Contas
+            <p data-eyebrow class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+              Prestação de contas
             </p>
-            <h1 id="apoie-hero-title" class="font-extrabold tracking-tight text-[var(--text-primary)]">
+            <h1
+              id="apoie-hero-title"
+              class="text-balance text-4xl font-extrabold leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl"
+            >
               Transparência e Impacto
             </h1>
-            <p class="reading-measure text-base leading-relaxed text-[var(--text-body)]">
+            <p class="max-w-[65ch] text-pretty text-base leading-relaxed text-[var(--text-body)]">
               Todo o acervo do Lamed permanece 100% gratuito. Quem apoia financeiramente ajuda a
               multiplicar estudos bíblicos e projetos missionários com prestação de contas clara.
             </p>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="rounded-2xl border border-[#940312]/30 bg-[var(--bg-surface-warm)] p-4">
-                <p class="tabular-nums text-3xl font-extrabold text-[var(--brand-accent)]">55%</p>
-                <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">
-                  Social e Missionário
-                </p>
-                <p class="mt-0.5 text-xs text-[var(--text-muted)]">
+              <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+                <p class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">55%</p>
+                <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">Social e Missionário</p>
+                <p class="mt-1 text-sm text-[var(--text-body)]">
                   Ações sociais, doações missionárias e apoio a projetos comunitários.
                 </p>
               </div>
 
-              <div class="rounded-2xl border border-[#f8941b]/40 bg-[var(--bg-surface-warm)] p-4">
-                <p class="tabular-nums text-3xl font-extrabold text-[var(--brand-accent)]">45%</p>
-                <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">
-                  Operação e Produção
-                </p>
-                <p class="mt-0.5 text-xs text-[var(--text-muted)]">
+              <div class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+                <p class="tabular-nums text-4xl font-extrabold text-[var(--text-primary)]">45%</p>
+                <p class="mt-1 text-sm font-bold text-[var(--text-primary)]">Operação e Produção</p>
+                <p class="mt-1 text-sm text-[var(--text-body)]">
                   Infraestrutura web, equipamentos, edição audiovisual e novos materiais.
                 </p>
               </div>
             </div>
           </div>
 
-          <div class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
-            <div class="flex items-center justify-center">
+          <figure
+            class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-6"
+          >
+            <div class="flex justify-center">
               <svg
                 data-transparency-chart
                 role="img"
                 aria-label="Gráfico de distribuição financeira: 55% para projetos sociais e missionários e 45% para operação e produção de conteúdo"
-                width="196"
-                height="196"
+                width="220"
+                height="220"
                 viewBox="0 0 120 120"
               >
                 <circle
@@ -78,7 +80,7 @@ import {
                   cy="60"
                   r="40"
                   fill="none"
-                  stroke="#f8941b"
+                  class="[stroke:var(--lamed-amber-500)]"
                   stroke-width="18"
                 />
                 <circle
@@ -86,69 +88,131 @@ import {
                   cy="60"
                   r="40"
                   fill="none"
-                  stroke="#940312"
+                  class="[stroke:var(--lamed-wine-700)]"
                   stroke-width="18"
                   stroke-dasharray="138.23 113.1"
                   transform="rotate(-90 60 60)"
                 />
                 <text
                   x="60"
-                  y="56"
+                  y="58"
                   text-anchor="middle"
-                  font-size="14"
+                  font-size="18"
                   font-weight="800"
-                  fill="currentColor"
+                  class="fill-[var(--text-primary)]"
                 >
-                  55 / 45
-                </text>
-                <text
-                  x="60"
-                  y="72"
-                  text-anchor="middle"
-                  font-size="8"
-                  font-weight="700"
-                  fill="currentColor"
-                  opacity="0.75"
-                >
-                  100% transparente
+                  55%
                 </text>
               </svg>
             </div>
+            <figcaption class="text-center text-xs text-[var(--text-muted)]">
+              100% transparente: 55% para projetos sociais e missionários, 45% para operação.
+            </figcaption>
+          </figure>
+        </div>
 
-            <table class="w-full border-collapse text-left text-xs">
-              <caption class="sr-only">
-                Detalhamento da destinação dos recursos recebidos pelo Lamed
+        <!-- Detalhamento dos 55% -->
+        <div class="mt-10 grid gap-8 border-t border-[var(--border-subtle)] pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div class="space-y-5">
+            <h2 id="apoie-breakdown-title" class="text-xl font-extrabold text-[var(--text-primary)]">
+              Para onde vai o 55%
+            </h2>
+            <ul class="space-y-5">
+              <li data-breakdown-item data-percent="20" class="space-y-2">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-bold text-[var(--text-primary)]">Missão Global</span>
+                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">20%</span>
+                </div>
+                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
+                  <div class="h-3 w-[36.36%] rounded-full bg-[var(--lamed-amber-500)]"></div>
+                </div>
+                <p class="text-sm text-[var(--text-body)]">
+                  Apoio a missionários dedicados que levam a mensagem bíblica a diversas regiões do mundo.
+                </p>
+              </li>
+              <li data-breakdown-item data-percent="20" class="space-y-2">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-bold text-[var(--text-primary)]">Projetos Sociais (ADRA)</span>
+                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">20%</span>
+                </div>
+                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
+                  <div class="h-3 w-[36.36%] rounded-full bg-[var(--lamed-amber-600)]"></div>
+                </div>
+                <p class="text-sm text-[var(--text-body)]">
+                  Assistência comunitária e humanitária a famílias em situação de vulnerabilidade.
+                </p>
+              </li>
+              <li data-breakdown-item data-percent="10" class="space-y-2">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-bold text-[var(--text-primary)]">Dízimo</span>
+                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">10%</span>
+                </div>
+                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
+                  <div class="h-3 w-[18.18%] rounded-full bg-[var(--lamed-wine-700)]"></div>
+                </div>
+                <p class="text-sm text-[var(--text-body)]">
+                  Contribuição bíblica que suporta a estrutura ministerial e pastoral mais ampla.
+                </p>
+              </li>
+              <li data-breakdown-item data-percent="5" class="space-y-2">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span class="text-sm font-bold text-[var(--text-primary)]">Oferta (IASD)</span>
+                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">5%</span>
+                </div>
+                <div class="h-3 rounded-full bg-[var(--bg-surface-warm)]">
+                  <div class="h-3 w-[9.09%] rounded-full bg-[var(--lamed-wine-800)]"></div>
+                </div>
+                <p class="text-sm text-[var(--text-body)]">
+                  Subsidia frentes de atuação e projetos da Igreja Adventista do Sétimo Dia.
+                </p>
+              </li>
+            </ul>
+          </div>
+
+          <div class="space-y-3">
+            <table
+              data-breakdown-table
+              class="w-full border-collapse text-left text-sm"
+            >
+              <caption class="mb-3 text-left text-sm font-bold text-[var(--text-primary)]">
+                Detalhamento dos 55% destinados a projetos sociais e missionários. Os outros 45% cobrem a operação e a produção do LAMED.
               </caption>
               <thead>
-                <tr class="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                  <th scope="col" class="py-2 font-bold">Destinação</th>
+                <tr class="border-b border-[var(--border-strong)] text-[var(--text-muted)]">
+                  <th scope="col" class="py-2 font-bold">Destino</th>
                   <th scope="col" class="py-2 text-right font-bold">Percentual</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[var(--border-subtle)]">
                 <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">
-                    Projetos sociais e missionários
-                  </th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--brand-accent)]">
-                    55%
-                  </td>
+                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Missão Global</th>
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">20%</td>
                 </tr>
                 <tr>
-                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">
-                    Caixa operacional e produção
-                  </th>
-                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--brand-accent)]">
-                    45%
-                  </td>
+                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Projetos Sociais (ADRA)</th>
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">20%</td>
+                </tr>
+                <tr>
+                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Dízimo</th>
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">10%</td>
+                </tr>
+                <tr>
+                  <th scope="row" class="py-2 font-bold text-[var(--text-primary)]">Oferta (IASD)</th>
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--text-primary)]">5%</td>
                 </tr>
               </tbody>
+              <tfoot>
+                <tr class="border-t border-[var(--border-strong)]">
+                  <th scope="row" class="py-2 font-extrabold text-[var(--text-primary)]">Total</th>
+                  <td class="tabular-nums py-2 text-right font-extrabold text-[var(--brand-accent)]">55%</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 2. Card Escultural Principal — Clube de Membros no YouTube -->
+      <!-- Dobra 2 — Clube de Membros: único CTA principal -->
       <lmd-sculpt-hero
         [headingLevel]="2"
         variant="sculpt"
@@ -157,12 +221,12 @@ import {
       >
         <span
           sculpt-badge
-          class="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[#41301f] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#f8941b]"
+          class="inline-flex items-center rounded-full border border-[var(--border-strong)] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--lamed-amber-500)]"
         >
           100% Ecossistema YouTube
         </span>
 
-        <ul class="space-y-2 text-sm text-[#e8d9c7]">
+        <ul class="space-y-2 text-sm text-[var(--text-on-sculpt)]">
           <li>• Apoio recorrente com cancelamento livre a qualquer momento</li>
           <li>• Selos de fidelidade e figurinhas exclusivas nos comentários e estreias</li>
           <li>• Processado com segurança pelo Google / YouTube</li>
@@ -181,26 +245,21 @@ import {
 
         <div
           sculpt-media
-          class="rounded-[var(--card-radius)] border border-[#fffaf2]/15 bg-[#41301f] p-6 text-[#fffaf2]"
+          class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)]"
         >
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[#f8941b]">
-            Selo de Confiança
-          </p>
-          <p class="mt-2 text-lg font-extrabold">
-            Processado com segurança pelo Google / YouTube
-          </p>
-          <p class="mt-2 text-sm leading-relaxed text-[#e8d9c7]">
+          <p class="text-sm font-bold text-[var(--brand-accent)]">Selo de confiança</p>
+          <p class="mt-2 text-lg font-extrabold">Processado com segurança pelo Google / YouTube</p>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--text-body)]">
             Você contribui usando os meios oficiais da sua conta Google, sem precisar compartilhar
             dados bancários fora da plataforma.
           </p>
         </div>
       </lmd-sculpt-hero>
 
-      <!-- 3. Cards Complementares (Valeu + Apoio Gratuito) -->
+      <!-- Dobra 3 — Gestos gratuitos: mesmo peso visual -->
       <section aria-label="Outras formas oficiais de apoiar" class="grid gap-6 md:grid-cols-2">
         <lmd-notched-card
           variant="surface"
-          eyebrow="Apoio Avulso"
           title='Recurso "Valeu" (Super Thanks)'
           [actionHref]="socialLinks.youtube"
           actionLabel="Abrir canal @Lamed148 no YouTube para usar o recurso Valeu"
@@ -215,17 +274,16 @@ import {
               alt='Localização do botão "Valeu" abaixo dos vídeos do Lamed no YouTube'
               loading="lazy"
               decoding="async"
-              class="w-full rounded-xl border border-[var(--border-subtle)] object-cover"
+              class="h-auto w-full rounded-xl border border-[var(--border-subtle)]"
             />
           </div>
-          <span card-footer class="font-bold text-[var(--brand-accent)]">
-            Disponível em todos os vídeos de &#64;Lamed148 ↗
+          <span card-footer class="font-semibold text-[var(--text-muted)]">
+            Disponível em todos os vídeos de &#64;Lamed148
           </span>
         </lmd-notched-card>
 
         <lmd-notched-card
-          variant="warm"
-          eyebrow="Sem Custo"
+          variant="surface"
           title="Apoio Gratuito — Multiplique o Alcance"
           actionRouterLink="/siga-nos"
           actionLabel="Ver todas as redes sociais do Lamed"
@@ -241,55 +299,71 @@ import {
               <li>✓ Enviar o abraço da sua Base Teen em /abracos</li>
             </ul>
             <lmd-share-bar
+              class="block [&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-2"
               title="Lamed — Estudos Bíblicos Gratuitos"
               [url]="socialLinks.site + '/apoie'"
               text="Conheça o Lamed: estudos bíblicos gratuitos, slides e aulas semanais para adolescentes e jovens."
             />
           </div>
-          <span card-footer class="font-bold text-[var(--brand-accent)]">
+          <span card-footer class="font-semibold text-[var(--text-muted)]">
             Cada compartilhamento leva o estudo a mais uma classe
           </span>
         </lmd-notched-card>
       </section>
 
-      <!-- 4. Aviso Explícito Anti-Golpe (100% YouTube, ZERO PIX) -->
+      <!-- Dobra 4a — Alerta anti-golpe: peso de aviso, borda cheia -->
       <section
         data-anti-scam-notice
         role="note"
-        aria-label="Aviso de segurança anti-golpe"
-        class="rounded-[var(--card-radius)] border-2 border-[var(--brand-accent)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)] sm:p-8"
+        aria-labelledby="apoie-scam-title"
+        class="rounded-[var(--card-radius)] border-2 border-[var(--brand-accent)] bg-[var(--bg-surface-warm)] p-6 sm:p-8"
       >
-        <div class="space-y-3">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Segurança Anti-Golpe
-          </p>
-          <h2 class="text-xl font-extrabold text-[var(--text-primary)]">
-            100% YouTube · ZERO PIX na versão atual
-          </h2>
-          <p class="reading-measure text-sm leading-relaxed text-[var(--text-body)] sm:text-base">
-            Todas as doações financeiras atuais ocorrem <strong>exclusivamente pelo ecossistema do YouTube</strong>
-            (Clube de Membros e Super Thanks “Valeu”). O Lamed <strong>não realiza cobranças nem recebe PIX
-            ou transferências bancárias avulsas</strong>. Desconfie de qualquer chave PIX enviada por
-            terceiros em nosso nome.
-          </p>
-          <p class="text-xs leading-relaxed text-[var(--text-muted)]">
-            Roadmap futuro: doações diretas via PIX só serão habilitadas futuramente mediante
-            intermediador oficial com CNPJ da plataforma ou abertura de Associação Sem Fins Lucrativos
-            (natureza 399-9) com conta PJ dedicada.
-          </p>
+        <div class="flex items-start gap-4">
+          <span
+            aria-hidden="true"
+            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent)] text-[var(--text-on-action)]"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              focusable="false"
+            >
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+              <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+            </svg>
+          </span>
+          <div class="min-w-0 flex-1 space-y-4">
+            <p class="text-sm font-bold text-[var(--brand-accent)]">Atenção à sua segurança</p>
+            <h2 id="apoie-scam-title" class="text-xl font-extrabold text-[var(--text-primary)]">
+              100% YouTube · ZERO PIX na versão atual
+            </h2>
+            <p class="max-w-[65ch] text-pretty text-sm leading-relaxed text-[var(--text-body)] sm:text-base">
+              Todas as doações financeiras atuais ocorrem <strong>exclusivamente pelo ecossistema do YouTube</strong>
+              (Clube de Membros e Super Thanks “Valeu”). O Lamed <strong>não realiza cobranças nem recebe PIX
+              ou transferências bancárias avulsas</strong>. Desconfie de qualquer chave PIX enviada por
+              terceiros em nosso nome.
+            </p>
+            <p class="max-w-[65ch] border-t border-[var(--border-subtle)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
+              Roadmap futuro: doações diretas via PIX só serão habilitadas futuramente mediante
+              intermediador oficial com CNPJ da plataforma ou abertura de Associação Sem Fins Lucrativos
+              (natureza 399-9) com conta PJ dedicada.
+            </p>
+          </div>
         </div>
       </section>
 
-      <!-- 5. Widget de Impacto Real (Prerender-safe via clientOnly) -->
+      <!-- Dobra 4b — Impacto da comunidade (widget com estados próprios) -->
       <section aria-labelledby="apoie-impact-title" class="space-y-4">
-        <div class="space-y-1">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Impacto da Comunidade
-          </p>
-          <h2 id="apoie-impact-title" class="font-extrabold text-[var(--text-primary)]">
-            Alcance Atual das Bases Teen
-          </h2>
-        </div>
+        <h2 id="apoie-impact-title" class="text-2xl font-extrabold text-[var(--text-primary)]">
+          Alcance atual das Bases Teen
+        </h2>
 
         <lmd-kpi-abracos [clientOnly]="true" [autoFetch]="true" />
       </section>

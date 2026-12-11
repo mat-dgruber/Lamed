@@ -78,30 +78,6 @@ const FIELD_METADATA: ReadonlyArray<{
   standalone: true,
   imports: [ReactiveFormsModule, AccordionComponent, LmdSelectComponent, PillButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .lmd-field-shake {
-      animation: lmd-shake 280ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    @keyframes lmd-shake {
-      0%,
-      100% {
-        transform: translateX(0);
-      }
-      25% {
-        transform: translateX(-5px);
-      }
-      75% {
-        transform: translateX(5px);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .lmd-field-shake {
-        animation: none;
-      }
-    }
-  `,
   template: `
     <div class="space-y-10">
       <header class="space-y-3">
@@ -122,7 +98,7 @@ const FIELD_METADATA: ReadonlyArray<{
         <aside class="space-y-6">
           <section
             aria-labelledby="contato-atendimento-title"
-            class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
+            class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6"
           >
             <h2 id="contato-atendimento-title" class="text-lg font-extrabold text-[var(--text-primary)]">
               Atendimento Direto &amp; SLA

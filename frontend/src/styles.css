@@ -17,9 +17,18 @@
     margin: 0;
     background-color: var(--bg-canvas);
     color: var(--text-body);
+    font-family: var(--font-sans);
     font-size: var(--text-body-size);
     line-height: 1.6;
     overflow-x: clip;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  svg text {
+    font-family: var(--font-sans);
   }
 
   h1,
@@ -61,9 +70,26 @@
     scroll-margin-bottom: 2rem;
   }
 
+  /* Faixa sticky de filtros em /abracos (>= lg): o foco não pode ficar atrás dela. */
+  @media (min-width: 1024px) {
+    [data-sticky-offset] a,
+    [data-sticky-offset] button,
+    [data-sticky-offset] input,
+    [data-sticky-offset] select,
+    [data-sticky-offset] textarea,
+    [data-sticky-offset] [tabindex],
+    [data-sticky-offset] [id] {
+      scroll-margin-top: 14rem;
+    }
+  }
+
   *:focus-visible {
     outline: 2px solid var(--border-focus);
     outline-offset: 3px;
+  }
+
+  main#main-content:focus {
+    outline: none;
   }
 }
 
@@ -71,6 +97,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-serif,
+.font-sans {
+  font-family: var(--font-sans);
+}
+
 .reading-measure {
   max-width: 68ch;
+}
+
+@keyframes lmd-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.lmd-field-shake {
+  animation: lmd-shake var(--dur-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lmd-field-shake {
+    animation: none;
+  }
 }

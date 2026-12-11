@@ -58,7 +58,7 @@ let modalIdSeq = 0;
       border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-elevated);
       padding: 1.5rem;
-      animation: lmd-modal-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: lmd-modal-in var(--dur-base) var(--ease-out);
     }
 
     .lmd-modal-panel[data-size='sm'] {

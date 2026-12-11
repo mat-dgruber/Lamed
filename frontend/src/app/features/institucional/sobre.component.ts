@@ -12,6 +12,7 @@ import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
 import { SeoService } from '../../core/seo/seo.service';
 import { HomeService, type HomeSummary } from '../../core/services/home.service';
 import { ModalComponent, NotchedCardComponent, PillButtonComponent } from '../../shared/ui';
+import { SobreTimelineComponent, type TimelineMilestone } from './sobre-timeline.component';
 
 export interface TeamMember {
   readonly id: string;
@@ -32,10 +33,21 @@ interface ManifestoPillar {
   readonly description: string;
 }
 
-interface TimelineMilestone {
-  readonly era: string;
+interface FocusItem {
   readonly title: string;
-  readonly description: string;
+  readonly body: string;
+}
+
+interface LetterSymbol {
+  readonly title: string;
+  readonly body: string;
+  readonly icon: 'rise' | 'heart' | 'arrow' | 'staff';
+}
+
+interface LetterRoot {
+  readonly transliteration: string;
+  readonly hebrew: string;
+  readonly meaning: string;
 }
 
 const TEAM_MEMBERS: readonly TeamMember[] = [
@@ -128,6 +140,51 @@ const MANIFESTO_PILLARS: readonly ManifestoPillar[] = [
   },
 ];
 
+const LETTER_ROOTS: readonly LetterRoot[] = [
+  { transliteration: 'lamad', hebrew: 'לָמַד', meaning: 'Raiz verbal de "Lamed", ligada à capacidade de transmitir sabedoria e guiar outros.' },
+  { transliteration: 'lilmod', hebrew: 'לִלְמוֹד', meaning: 'Estudar.' },
+  { transliteration: 'lelamed', hebrew: 'לְלַמֵּד', meaning: 'Ensinar.' },
+  { transliteration: 'limmud', hebrew: 'לִמּוּד', meaning: 'Discípulo.' },
+];
+
+const LETTER_SYMBOLS: readonly LetterSymbol[] = [
+  {
+    title: 'Elevação e Aspiração',
+    body: 'Sendo a única letra que se estende acima da linha de base, aponta para a busca espiritual, crescimento e o desejo de elevar o pensamento. Alguns a veem como um periscópio, permitindo enxergar além do visível imediato.',
+    icon: 'rise',
+  },
+  {
+    title: 'Coração (Lev - לֵב)',
+    body: 'Algumas interpretações ligam Lamed ao coração, sugerindo que o aprendizado e a sabedoria residem nele, ou que a mente deve guiar o coração.',
+    icon: 'heart',
+  },
+  {
+    title: 'Prefixo "Para" (לְ־)',
+    body: 'Frequentemente usada como prefixo, indica direção, propósito e finalidade (ex: "le-shalom" - para a paz).',
+    icon: 'arrow',
+  },
+  {
+    title: 'Aguilhão/Cajado de Pastor',
+    body: 'Historicamente, sua forma lembra um aguilhão, usado para guiar. Traz a ideia de direção na vida, apontando para o caminho certo. Conecta-se à autoridade para ensinar, tradicionalmente aos 30 anos (valor numérico da Lamed).',
+    icon: 'staff',
+  },
+];
+
+const FOCUS_ITEMS: readonly FocusItem[] = [
+  {
+    title: 'Nosso Foco',
+    body: 'Nosso foco é fornecer estudos bíblicos que explorem as narrativas, a teologia e a aplicação das Escrituras de forma criativa e academicamente informada, para que mais pessoas percebam a beleza da Bíblia e se interessem por ela.',
+  },
+  {
+    title: 'Nossa Missão',
+    body: 'Nossa missão é equipar e inspirar pessoas a experimentar a Bíblia, promovendo transformação pessoal e comunitária através do estudo das Escrituras.',
+  },
+  {
+    title: 'Nossa Meta',
+    body: 'Nossa meta é ser uma referência em conteúdo bíblico de qualidade em língua portuguesa, ajudando pessoas a se conectarem com a Bíblia de maneira significativa, nutrindo os membros da igreja e alcançando os de fora, levando salvação para as pessoas.',
+  },
+];
+
 const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
   {
     era: 'Origem',
@@ -142,6 +199,18 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
       'Na saída da escola, nasceu o chamado de abrir um canal para espalhar a mensagem de salvação e apoiar o estudo semanal em casa.',
   },
   {
+    era: '2020',
+    title: 'Primeiro vídeo gravado',
+    description:
+      'Com a classe da Escola Sabatina, durante o lockdown, gravamos numa webcam de notebook. Sem roteiro, o vídeo foi dividido em dois, de quase 15 minutos cada.',
+  },
+  {
+    era: 'Um ano depois',
+    title: '2.700 inscritos',
+    description:
+      'Cem vezes mais do que a classe de 27 adolescentes do início. Na hora, lembramos da promessa de Jesus de multiplicar a semente por cem (Mt 13:8).',
+  },
+  {
     era: 'Expansão',
     title: 'Mais de 11.700 Pessoas por Semana',
     description:
@@ -149,28 +218,80 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
   },
   {
     era: 'Hoje',
+    current: true,
     title: 'Ecossistema Lamed (@Lamed148)',
     description:
       'Roteiro Teen semanal em vídeo, Artigos Exegéticos, Bundles gratuitos, Guia de Estudos e Mapa de Abraços Teen.',
   },
 ];
 
+interface StoryBlock {
+  readonly heading?: string;
+  readonly paragraphs: readonly string[];
+}
+
+const STORY_BLOCKS: readonly StoryBlock[] = [
+  {
+    paragraphs: [
+      'Cresci em um lar onde a Bíblia era mais que um livro – era a base de tudo! Sou adventista de berço, e toda a minha família, de ambos os lados, sempre esteve envolvida na Obra. Meus pais, tios, avós... todos trabalham ou trabalharam quase que a vida inteira na Obra.',
+      'Lembro-me bem dos nossos cultos domésticos diários. Eu (Matheus), meu irmão e meus pais, com os livros da CPB, mergulhávamos em histórias incríveis. Foi ali, pertinho dos meus pais, que entendi a beleza das Palavras Sagradas, a importância delas não só para mim, mas o poder transformador que elas têm na vida de quem se conecta de verdade.',
+      'Desde criança, eu era apaixonado pelas Escrituras! Mas tinha algo que me incomodava. Mesmo estudando no Colégio Adventista da minha cidade, meus colegas pouco sabiam das histórias da Bíblia. Quando cresci, a decepção só aumentou: essa realidade não era só com meus colegas; era geral, até mesmo dentro da igreja! Dava uma nostalgia de uma época que eu nem vivi, só ouvia falar, quando nós, adventistas do sétimo dia, éramos conhecidos como "O Povo da Bíblia", porque todo mundo dominava a Palavra de Deus. Como é que a gente virou "os preguiçosos que não trabalham no sábado e não comem bacon"?',
+      'Tudo isso me dava nos nervos, mas eu me mantinha na minha, fazendo minha parte para a minha salvação e deixando o restante de lado. Até que, aos 15 anos, na saída da escola, esperando meu avô, uma ideia maluca pipocou na minha cabeça: "Abra um canal no YouTube". Sim, eu sei, todo adolescente pensa nisso uma hora ou outra! Mas dessa vez foi diferente. O canal tinha que ser para espalhar a mensagem de salvação. A ideia martelava sem parar. Corri para uns amigos e perguntei: "Se eu abrir um canal sobre isso e aquilo, você assistiria?". Para variar, meus amigos foram sinceros e a maioria disse que não. Mas, no meu coração, isso só serviu de gás para ter certeza de que eu tinha que ir em frente. Consegui reconhecer a voz de Deus nesse chamado. Não sabia como nem onde começar, e o pior: eu era MUITO tímido!',
+      'Nunca tinha falado em público, minha oratória era péssima e a dicção horrível. Naquele dia, voltei para casa com aquilo no coração. Cheio de preocupação, recebi a resposta em um Salmo: "Falarei a todos da Tua justiça; o dia todo, anunciarei Tua salvação, embora não seja habilidoso com as palavras" (Salmo 71:15 NVT). Era a resposta que eu precisava! Naquela época, já tinha como inspiração um canal chamado Bible Project, que falava de temas bíblicos de um jeito super simples e profundo. Era apaixonado pelas animações dos vídeos deles. Seriam meu foco e minhas referências.',
+      'Mesmo com todos os planos, guardei tudo para mim por um tempo. Até que um dia, no carro, me abri com meus maiores apoiadores: meus pais. Expliquei o que tinha em mente e pedi ajuda. Meus pais, na hora, me deram a maior força e começaram a dar ideias de como fazer. Minha mãe, então, sugeriu começarmos a apresentar os temas bíblicos seguindo a lição da Escola Sabatina dos Adolescentes. No começo, fiquei meio assim, porque tinha outras coisas em mente, mas aceitei a sabedoria da minha mãe. E que bênção foi!',
+      'Criei o canal, um nome e um logo, mas... nada de vídeos ainda. Alguns dias depois, a escola avisou que, por motivos de saúde, teríamos duas semanas sem aula. Era março de 2020. Entramos em lockdown e, semanas depois, as igrejas fecharam. Foi assim que a gente se jogou de vez na Escola Sabatina, pensando em ajudar nossa própria classe. E foi assim que, sem câmera, sem roteiro, sem planejamento, sem saber o que a gente estava fazendo, gravamos nosso primeiro vídeo. Super amador, gravado numa webcam de notebook. Não sabíamos para onde ir ou como terminar, e falamos tanto que a história teve que ser dividida em dois vídeos de quase 15 minutos cada!',
+    ],
+  },
+  {
+    heading: 'Outro Marco em Nossa Jornada',
+    paragraphs: [
+      'Enfrentamos muitas dificuldades, aprendendo a fazer as coisas na marra, mas com a certeza de que Deus estava no comando. Pela graça de Deus, o canal foi crescendo e ganhando a galera, muito mais do que a gente esperava. O que começou para nossa classe começou a ajudar outras também. A certeza de que estávamos seguindo os planos de Deus veio exatamente um ano depois da criação do canal, quando batemos a marca de 2.700 inscritos – cem vezes mais do que nossa classe de 27 adolescentes do início. Na hora, a gente lembrou da promessa de Jesus de que Ele multiplicaria a semente por cem! (Mt 13:8)',
+      'Continuamos crescendo e aprendendo, sempre buscando novas formas de compartilhar a riqueza das Escrituras. Cada passo é uma oportunidade de aprofundar nosso entendimento e nossa fé.',
+      'Paramos de usar webcam e começamos a gravar com o celular e a comprar uns equipamentos. Estamos evoluindo, aprendendo, nos organizando. Passamos por muitas lutas e dificuldades. Manter um canal exige muita atenção e tempo. Este é um ministério que a gente faz nas horas vagas.',
+      'Muitas vezes gravamos cansados, tristes, de luto, e pensamos em largar tudo. Mas sempre lembramos do porquê começamos. Hoje, cinco anos depois, podemos afirmar: "Até aqui nos ajudou o Senhor". Embora a gente ainda sue a camisa e se dedique muito, estamos aumentando nossa equipe e planejando novos projetos para levar as mensagens de salvação para mais e mais pessoas pelo mundo.',
+      'O canal Lamed virou um lugar de aprendizado e ensinamento para mais de 11.700 pessoas que estudam a Bíblia toda semana usando o Roteiro Teen. Ajuda projetos missionários e sociais, além de produzir conteúdo para fortalecer a igreja e alcançar quem não conhece as maravilhosas histórias da Bíblia. O que foi feito pensando numa base, hoje alcança centenas de bases em todos os cantos do Brasil, bem como bases de outros países como: Portugal, Cabo Verde, Bolívia, Paraguai, Estados Unidos, Inglaterra, entre outros.',
+      'Que Deus seja louvado através deste ministério e que possamos levar essas mensagens a mais pessoas!',
+    ],
+  },
+];
+
 @Component({
   selector: 'lmd-sobre',
   standalone: true,
-  imports: [NotchedCardComponent, ModalComponent, PillButtonComponent],
+  imports: [ModalComponent, NotchedCardComponent, PillButtonComponent, SobreTimelineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-motion': 'lively' },
   styles: `
+    :host {
+      display: block;
+      scroll-padding-top: 6rem;
+    }
+
+    h1,
+    h2,
+    h3 {
+      text-wrap: balance;
+    }
+
+    p {
+      text-wrap: pretty;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :host {
+        scroll-behavior: auto;
+      }
+    }
+
     .lmd-sobre-frame {
       background-color: var(--bg-sculpt);
-      border-radius: var(--hero-radius, 1.75rem);
-      padding: 1rem;
-      box-shadow: var(--shadow-elevated);
+      border-radius: 1.5rem;
+      padding: 0.75rem;
     }
 
     @media (min-width: 768px) {
       .lmd-sobre-frame {
-        padding: 1.75rem;
+        padding: 1.25rem;
       }
     }
 
@@ -178,105 +299,125 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
       position: relative;
       background-color: var(--bg-surface);
       color: var(--text-primary);
-      border-radius: var(--card-radius, 1.5rem);
+      border-radius: 1.125rem;
       padding: 1.75rem;
     }
 
     @media (min-width: 768px) {
       .lmd-sobre-hero-card {
-        padding: 2.75rem;
+        padding: 2.5rem;
       }
     }
 
-    .lmd-sobre-cutout {
-      border-radius: 1.25rem;
-      background-color: var(--bg-sculpt);
-      color: var(--text-on-sculpt);
-      padding: 1.25rem 1.5rem;
-      border: 1px solid var(--border-subtle);
-    }
-
     :host-context([data-theme='high-contrast']) .lmd-sobre-frame {
-      background-color: #000000;
-      border: 2px solid #facc15;
+      background-color: var(--lamed-black);
+      border: 2px solid var(--lamed-hc-yellow);
     }
 
-    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card,
-    :host-context([data-theme='high-contrast']) .lmd-sobre-cutout {
-      background-color: #111111;
-      color: #ffffff;
-      border: 1px solid #facc15;
+    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card {
+      background-color: var(--lamed-near-black);
+      color: var(--text-on-sculpt);
+      border: 1px solid var(--lamed-hc-yellow);
     }
 
-    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card h1,
-    :host-context([data-theme='high-contrast']) .lmd-sobre-hero-card p {
-      color: #ffffff;
+    /* Painel da história: duas colunas de leitura em telas largas, uma no mobile */
+    .lmd-story-columns {
+      column-count: 1;
+      column-gap: 3rem;
     }
+
+    @media (min-width: 1024px) {
+      .lmd-story-columns {
+        column-count: 2;
+      }
+    }
+
+    .lmd-story-columns p {
+      margin: 0 0 1rem;
+      orphans: 3;
+      widows: 3;
+    }
+
+    .lmd-story-columns h4 {
+      margin: 0 0 0.75rem;
+      break-after: avoid-column;
+    }
+
+    .lmd-stat-card {
+      transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (hover: hover) {
+      .lmd-stat-card:hover {
+        border-color: var(--brand-action);
+        transform: translateY(-2px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-stat-card {
+        transition-duration: 0.01ms;
+      }
+
+      .lmd-stat-card:hover {
+        transform: none;
+      }
+    }
+
   `,
   template: `
-    <div class="space-y-12">
-      <!-- Bloco 1: Hero Editorial Claro em Moldura #2c1e10 + Recorte Côncavo Inferior Direito -->
+    <div class="space-y-16">
+      <!-- Bloco 1: Hero -->
       <section aria-labelledby="sobre-hero-title" data-sobre-hero-frame class="lmd-sobre-frame">
-        <div class="lmd-sobre-hero-card grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)] lg:items-end">
-          <div class="space-y-4">
-            <p class="text-xs font-extrabold uppercase tracking-wider text-[#940312]">
+        <div class="lmd-sobre-hero-card grid gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center">
+          <div class="max-w-[60ch] space-y-4">
+            <p data-eyebrow class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
               Sobre o Ministério Lamed
             </p>
-            <h1 id="sobre-hero-title" class="font-extrabold tracking-tight text-[#2c1e10]">
+            <h1
+              id="sobre-hero-title"
+              class="text-[clamp(2.25rem,4vw+1rem,4.25rem)] font-extrabold leading-[1.05] tracking-[-0.02em] text-[var(--text-primary)]"
+            >
               Aprender para ensinar e elevar o coração às Escrituras
             </h1>
-            <p class="reading-measure max-w-[58ch] text-base leading-relaxed text-[#4a4a4a]">
+            <p class="reading-measure text-base leading-relaxed text-[var(--text-body)]">
               Nascido em família durante a quarentena de 2020, o Lamed une rigor exegético,
               linguagem visual e gratuidade total para fortalecer adolescentes, jovens e professores
               da Escola Sabatina.
             </p>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <lmd-pill-button routerLink="/abracos" variant="wine" size="md">
+                Veja o Mapa de Abraços
+              </lmd-pill-button>
+              <lmd-pill-button routerLink="/apoie" variant="amber" size="md">
+                Apoie o Lamed gratuito
+              </lmd-pill-button>
+            </div>
           </div>
 
-          <aside
-            aria-label="Números vivos da plataforma Lamed"
-            class="lmd-sobre-cutout space-y-3"
-          >
-            <p class="text-xs font-extrabold uppercase tracking-wider text-[#f8941b]">
-              Ecossistema Vivo
-            </p>
-            <dl class="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt class="text-xs text-[#e8d9c7]">Vídeos &#64;Lamed148</dt>
-                <dd class="tabular-nums text-2xl font-extrabold text-[#fffaf2]">
-                  {{ summary()?.stats?.total_videos ?? '386+' }}
+          <dl class="grid grid-cols-2 gap-4">
+            @for (stat of statItems(); track stat.label) {
+              <div data-stat class="lmd-stat-card rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+                <dt class="text-xs font-bold text-[var(--text-muted)]">{{ stat.label }}</dt>
+                <dd class="tabular-nums text-4xl font-extrabold text-[var(--brand-accent)]">
+                  {{ stat.value }}
                 </dd>
               </div>
-              <div>
-                <dt class="text-xs text-[#e8d9c7]">Kits Semanais</dt>
-                <dd class="tabular-nums text-2xl font-extrabold text-[#fffaf2]">
-                  {{ summary()?.stats?.total_bundles ?? '44+' }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-xs text-[#e8d9c7]">Artigos Exegéticos</dt>
-                <dd class="tabular-nums text-2xl font-extrabold text-[#f8941b]">
-                  {{ summary()?.stats?.total_articles ?? '28+' }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-xs text-[#e8d9c7]">Abraços Teen</dt>
-                <dd class="tabular-nums text-2xl font-extrabold text-[#f8941b]">
-                  {{ summary()?.abracos_kpis?.total_hugs ?? '1.400+' }}
-                </dd>
-              </div>
-            </dl>
-          </aside>
+            }
+          </dl>
         </div>
       </section>
 
-      <!-- Bloco 2: Faixa Escura de Manifesto (#2c1e10) — A Letra Lamed (ל) -->
+      <!-- Bloco 2: Por que "Lamed"? -->
       <section
         aria-labelledby="sobre-manifesto-title"
         data-sobre-manifesto
-        class="rounded-[var(--hero-radius)] border border-[var(--border-subtle)] bg-[#2c1e10] p-6 text-[#fffaf2] shadow-[var(--shadow-elevated)] sm:p-10"
+        class="rounded-2xl bg-[var(--bg-sculpt)] p-6 text-[var(--text-on-sculpt)] sm:p-10"
       >
         <div class="grid gap-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.65fr)] lg:items-center">
-          <div class="flex flex-col items-center justify-center rounded-[var(--card-radius)] border border-[#f8941b]/30 bg-[#1c130a] p-6 text-center">
+          <div class="flex flex-col items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--lamed-amber-500)_35%,transparent)] bg-black/20 p-6 text-center">
             <svg
               width="140"
               height="120"
@@ -290,10 +431,11 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
                 y1="96"
                 x2="124"
                 y2="96"
-                stroke="#f8941b"
+                stroke="currentColor"
                 stroke-width="2"
                 stroke-dasharray="4 4"
                 opacity="0.7"
+                class="text-[var(--lamed-amber-500)]"
               />
               <text
                 x="70"
@@ -301,23 +443,24 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
                 text-anchor="middle"
                 font-size="82"
                 font-weight="700"
-                fill="#fffaf2"
+                fill="currentColor"
+                class="text-[var(--text-on-sculpt)]"
               >
                 ל
               </text>
             </svg>
-            <span class="text-xs font-extrabold uppercase tracking-widest text-[#f8941b]">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-[var(--lamed-amber-500)]">
               12ª Letra Hebraica · Lamed
             </span>
           </div>
 
           <div class="space-y-6">
             <div class="space-y-2">
-              <h2 id="sobre-manifesto-title" class="font-extrabold text-[#fffaf2]">
+              <h2 id="sobre-manifesto-title" class="font-extrabold text-[var(--text-on-sculpt)]">
                 Por que “Lamed”?
               </h2>
-              <p class="reading-measure text-sm leading-relaxed text-[#e8d9c7] sm:text-base">
-                Na tradição bíblica, a letra <strong class="text-[#f8941b]">Lamed (ל)</strong> evoca o
+              <p class="reading-measure text-sm leading-relaxed text-[var(--lamed-earth-200)] sm:text-base">
+                Na tradição bíblica, a letra <strong class="text-[var(--lamed-amber-500)]">Lamed (ל)</strong> evoca o
                 cajado do pastor e traz dois verbos irmãos: aprender e ensinar. É a única letra que
                 se eleva acima da linha superior — um convite diário para elevar mente e coração.
               </p>
@@ -325,16 +468,14 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
 
             <div class="grid gap-4 md:grid-cols-3">
               @for (pillar of manifestoPillars; track pillar.title) {
-                <article
-                  class="rounded-2xl border border-[#fffaf2]/15 bg-[#41301f] p-4"
-                >
-                  <p class="text-xs font-bold uppercase tracking-wider text-[#f8941b]">
+                <article class="rounded-2xl border border-[color-mix(in_srgb,var(--text-on-sculpt)_18%,transparent)] bg-white/10 p-4">
+                  <p class="text-xs font-bold text-[var(--lamed-amber-500)]">
                     {{ pillar.hebrew }} · {{ pillar.transliteration }}
                   </p>
-                  <h3 class="mt-1 text-base font-extrabold text-[#fffaf2]">
+                  <h3 class="mt-1 text-base font-extrabold text-[var(--text-on-sculpt)]">
                     {{ pillar.title }}
                   </h3>
-                  <p class="mt-1.5 text-xs leading-relaxed text-[#e8d9c7]">
+                  <p class="mt-1.5 text-xs leading-relaxed text-[var(--lamed-earth-200)]">
                     {{ pillar.description }}
                   </p>
                 </article>
@@ -344,76 +485,150 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
         </div>
       </section>
 
-      <!-- Bloco 3: Linha do Tempo Visual (2020 -> Hoje) + Oração Editorial -->
-      <section aria-labelledby="sobre-timeline-title" data-sobre-timeline class="space-y-8">
+      <!-- Bloco 3: Significado da letra (produção) -->
+      <section aria-labelledby="sobre-letter-title" data-sobre-letter class="space-y-8">
         <div class="space-y-2">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Nossa História
-          </p>
-          <h2 id="sobre-timeline-title" class="font-extrabold text-[var(--text-primary)]">
-            De um vídeo improvisado em 2020 ao Brasil inteiro
+          <h2 id="sobre-letter-title" class="font-extrabold text-[var(--text-primary)]">
+            O significado de “Lamed” (ל)
           </h2>
+          <p class="reading-measure text-sm text-[var(--text-body)] sm:text-base">
+            A letra carrega um sentido multifacetado, refletido em seu nome, forma e valor numérico.
+            Suas raízes hebraicas unem aprender, estudar, ensinar e ser discípulo.
+          </p>
         </div>
 
-        <ol class="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          @for (milestone of timelineMilestones; track milestone.title; let idx = $index) {
-            <li
-              class="flex flex-col justify-between gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
-            >
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span
-                    class="inline-flex rounded-full bg-[var(--bg-surface-warm)] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]"
-                  >
-                    {{ milestone.era }}
-                  </span>
-                  <span class="tabular-nums text-xs font-extrabold text-[var(--text-muted)]">
-                    0{{ idx + 1 }}
-                  </span>
-                </div>
-                <h3 class="text-lg font-extrabold text-[var(--text-primary)]">
-                  {{ milestone.title }}
-                </h3>
-                <p class="text-sm leading-relaxed text-[var(--text-body)]">
-                  {{ milestone.description }}
-                </p>
-              </div>
-            </li>
+        <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          @for (root of letterRoots; track root.transliteration) {
+            <div class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-5">
+              <dt class="flex flex-col gap-1">
+                <span class="text-3xl leading-none text-[var(--brand-accent)]" dir="rtl" lang="he">{{ root.hebrew }}</span>
+                <span class="text-base font-bold text-[var(--text-primary)]">{{ root.transliteration }}</span>
+              </dt>
+              <dd class="text-base leading-relaxed text-[var(--text-body)]">{{ root.meaning }}</dd>
+            </div>
           }
-        </ol>
+        </dl>
 
+        <div class="grid gap-8 md:grid-cols-2">
+          @for (symbol of letterSymbols; track symbol.title) {
+            <article class="flex gap-4">
+              <svg
+                aria-hidden="true"
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="shrink-0 text-[var(--brand-accent)]"
+              >
+                @switch (symbol.icon) {
+                  @case ('rise') { <path d="M12 3v18M7 8l5-5 5 5" /> }
+                  @case ('heart') { <path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z" /> }
+                  @case ('arrow') { <path d="M4 12h14M13 6l6 6-6 6" /> }
+                  @case ('staff') { <path d="M6 4v16M6 4c4 0 7 2 7 5s-3 4-7 4" /> }
+                }
+              </svg>
+              <div class="space-y-2">
+                <h3 class="font-extrabold text-[var(--text-primary)]">{{ symbol.title }}</h3>
+                <p class="text-sm leading-relaxed text-[var(--text-body)]">{{ symbol.body }}</p>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+
+      <!-- Bloco 4: Nossa História (linha do tempo em lista) -->
+      <section aria-labelledby="sobre-timeline-title" data-sobre-timeline class="space-y-8">
+        <h2 id="sobre-timeline-title" class="font-extrabold text-[var(--text-primary)]">
+          De um vídeo improvisado em 2020 ao Brasil inteiro
+        </h2>
+
+        <lmd-sobre-timeline [milestones]="timelineMilestones" />
+
+        <div class="space-y-6">
+          <button
+            type="button"
+            class="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[var(--brand-accent)] px-5 text-sm font-bold text-[var(--brand-accent)] transition-colors hover:bg-[var(--brand-accent)] hover:text-[var(--text-on-sculpt)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
+            aria-controls="sobre-story-full"
+            [attr.aria-expanded]="historyOpen()"
+            (click)="toggleHistory()"
+          >
+            {{ historyOpen() ? 'Ocultar história completa' : 'Ler história completa' }}
+          </button>
+
+          <article
+            id="sobre-story-full"
+            [hidden]="!historyOpen()"
+            class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 sm:p-10"
+          >
+            <h3 class="border-b border-[var(--border-subtle)] pb-4 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+              Nossa História
+            </h3>
+            <div class="lmd-story-columns pt-6">
+              @for (block of storyBlocks; track $index) {
+                @if (block.heading) {
+                  <h4 class="text-lg font-extrabold text-[var(--text-primary)]">{{ block.heading }}</h4>
+                }
+                @for (paragraph of block.paragraphs; track $index) {
+                  <p class="text-sm leading-relaxed text-[var(--text-body)] sm:text-base">{{ paragraph }}</p>
+                }
+              }
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Bloco 5: Foco, Missão e Meta (tipografia, sem cards) -->
+      <section aria-labelledby="sobre-focus-title" data-sobre-focus class="space-y-8">
+        <h2 id="sobre-focus-title" class="font-extrabold text-[var(--text-primary)]">
+          Foco, Missão e Meta
+        </h2>
+        <div class="grid gap-8 md:grid-cols-3">
+          @for (item of focusItems; track item.title) {
+            <div class="space-y-3 border-t-2 border-[var(--brand-accent)] pt-4">
+              <h3 class="text-lg font-extrabold text-[var(--text-primary)]">{{ item.title }}</h3>
+              <p class="text-sm leading-relaxed text-[var(--text-body)]">{{ item.body }}</p>
+            </div>
+          }
+        </div>
+        <div>
+          <lmd-pill-button routerLink="/apoie" variant="wine" size="md">
+            Apoie o ministério
+          </lmd-pill-button>
+        </div>
+      </section>
+
+      <!-- Bloco 6: Citação -->
+      <section aria-label="Citação do ministério" data-sobre-quote>
         <blockquote
-          class="rounded-[var(--card-radius)] border-l-4 border-[var(--brand-accent)] bg-[var(--bg-surface-warm)] p-6 text-base italic leading-relaxed text-[var(--text-primary)] shadow-[var(--shadow-card)] sm:p-8 sm:text-lg"
+          class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 text-base italic leading-relaxed text-[var(--text-primary)] sm:p-8 sm:text-lg"
         >
           “Todo vídeo ou artigo postado tem um propósito; não importa o número de views, se uma
           única vida for transformada pela Palavra de Deus, todo o esforço já valeu a pena.”
         </blockquote>
       </section>
 
-      <!-- Bloco 4: Split 50/50 (Como Estudamos vs Para Quem Fazemos) -->
+      <!-- Bloco 7: Como Estudamos / Para Quem Fazemos -->
       <section
         aria-label="Abordagem bíblica e público-alvo"
         data-sobre-split
-        class="grid overflow-hidden rounded-[var(--hero-radius)] border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] md:grid-cols-2"
+        class="grid overflow-hidden rounded-2xl border border-[var(--border-subtle)] md:grid-cols-2"
       >
-        <div class="space-y-4 bg-[#940312] p-7 text-[#fffaf2] sm:p-10">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[#fed7aa]">
-            Método &amp; Profundidade
-          </p>
-          <h2 class="font-extrabold text-[#fffaf2]">Como Estudamos</h2>
-          <p class="reading-measure text-sm leading-relaxed text-[#fffaf2]/95 sm:text-base">
+        <div class="space-y-4 bg-[var(--bg-sculpt)] p-7 text-[var(--text-on-sculpt)] sm:p-10">
+          <h2 class="font-extrabold text-[var(--text-on-sculpt)]">Como Estudamos</h2>
+          <p class="reading-measure text-sm leading-relaxed text-[var(--text-on-sculpt)] sm:text-base">
             Aplicamos o método histórico-gramatical, consultamos termos no hebraico e no grego
             koiné e buscamos fidelidade integral às Escrituras — traduzindo teologia profunda para
             uma linguagem acessível, visual e livre de elitismo acadêmico.
           </p>
         </div>
 
-        <div class="space-y-4 bg-[#fffaf2] p-7 text-[#2c1e10] sm:p-10">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[#940312]">
-            Comunidade &amp; Alcance
-          </p>
-          <h2 class="font-extrabold text-[#2c1e10]">Para Quem Fazemos</h2>
-          <p class="reading-measure text-sm leading-relaxed text-[#4a4a4a] sm:text-base">
+        <div class="space-y-4 bg-[var(--bg-surface-warm)] p-7 text-[var(--text-primary)] sm:p-10">
+          <h2 class="font-extrabold text-[var(--text-primary)]">Para Quem Fazemos</h2>
+          <p class="reading-measure text-sm leading-relaxed text-[var(--text-body)] sm:text-base">
             Para adolescentes (13–17), jovens (18–35) e professores ou líderes da Escola Sabatina
             (<em>Roteiro Teen</em>) que desejam aulas vivas, slides prontos e artigos sólidos — tudo
             com acesso 100% gratuito.
@@ -421,75 +636,101 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
         </div>
       </section>
 
-      <!-- Bloco 5: Galeria da Equipe (5 integrantes reais + Modal Acessível) -->
+      <!-- Bloco 8: Galeria da Equipe (5 integrantes + modal acessível) -->
       <section aria-labelledby="sobre-team-title" class="space-y-6">
         <div class="space-y-2">
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Quem Faz Acontecer
-          </p>
           <h2 id="sobre-team-title" class="font-extrabold text-[var(--text-primary)]">
             Nossa Equipe
           </h2>
           <p class="reading-measure text-sm text-[var(--text-body)]">
-            Clique no botão circular de cada card para ler a trajetória e o versículo favorito de
-            cada integrante.
+            Use o botão de cada card para ler a trajetória e o versículo favorito de cada integrante.
           </p>
         </div>
 
-        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          @for (member of teamMembers; track member.id) {
-            <lmd-notched-card
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-6">
+          @for (member of teamMembers; track member.id; let i = $index) {
+            <div
+              class="h-full lg:col-span-2"
               [attr.data-team-card]="member.id"
-              variant="surface"
-              [eyebrow]="member.role"
-              [title]="member.name"
-              [actionLabel]="'Ver biografia e versículo de ' + member.name"
-              (actionClick)="openMemberModal(member)"
+              [class.lg:col-start-2]="i === 3"
+              [class.sm:col-span-2]="i === 4"
             >
-              <div class="flex items-start gap-3.5 pt-1">
+              <lmd-notched-card
+                variant="surface"
+                [title]="member.name"
+                [eyebrow]="member.role"
+                [hasMedia]="true"
+                [wholeCardAction]="true"
+                [actionLabel]="'Ver biografia e versículo de ' + member.name"
+                (actionClick)="openMemberModal(member)"
+              >
                 <img
+                  card-media
                   [src]="member.photoUrl"
                   [alt]="member.name + ' — ' + member.role"
-                  width="64"
-                  height="64"
+                  width="400"
+                  height="250"
                   loading="lazy"
                   decoding="async"
-                  class="h-16 w-16 shrink-0 rounded-2xl border border-[var(--border-subtle)] object-cover"
+                  class="h-full w-full object-cover object-top"
                 />
-                <p class="text-xs italic leading-relaxed text-[var(--text-muted)]">
-                  “{{ member.verseExcerpt }}”
-                </p>
-              </div>
 
-              <span card-footer class="font-bold text-[var(--brand-accent)]">
-                {{ member.verseRef }} · Abrir bio completa ↗
-              </span>
-            </lmd-notched-card>
+                <p class="line-clamp-3 italic">“{{ member.verseExcerpt }}”</p>
+
+                <p card-footer class="font-bold text-[var(--brand-accent)]">
+                  {{ member.verseRef }} · Abrir bio completa
+                </p>
+              </lmd-notched-card>
+            </div>
           }
         </div>
       </section>
 
-      <!-- Fechamento: Pontes de Navegação -->
+      <!-- Bloco 9: Fechamento (pontes de navegação) -->
       <section
-        aria-label="Próximos passos no Lamed"
-        class="flex flex-col items-start justify-between gap-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6 sm:flex-row sm:items-center sm:p-8"
+        aria-labelledby="sobre-fechamento-titulo"
+        class="space-y-8 rounded-[var(--card-radius)] bg-[var(--bg-sculpt)] p-6 text-[var(--text-on-sculpt)] sm:p-10"
       >
-        <div class="space-y-1">
-          <h2 class="text-xl font-extrabold text-[var(--text-primary)]">
+        <div class="max-w-[65ch] space-y-3">
+          <h2
+            id="sobre-fechamento-titulo"
+            class="text-balance text-2xl font-extrabold leading-tight text-[var(--text-on-sculpt)] sm:text-3xl"
+          >
             Caminhe com a comunidade Lamed
           </h2>
-          <p class="text-sm text-[var(--text-body)]">
-            Explore as Bases Teen alcançadas no mapa ou descubra como sustentar este ministério.
+          <p class="text-pretty text-base leading-relaxed text-[var(--text-on-sculpt)]">
+            Cada Base Teen no mapa é a história de um adolescente alcançado. Conheça onde o Evangelho já chegou ou ajude a manter este alcance gratuito.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <lmd-pill-button routerLink="/abracos" variant="wine" size="md">
-            Veja quem nos acompanha no Mapa
-          </lmd-pill-button>
-          <lmd-pill-button routerLink="/apoie" variant="amber" size="md">
-            Ajude a manter o Lamed gratuito
-          </lmd-pill-button>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="flex flex-col gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6">
+            <h3 class="text-balance text-xl font-extrabold leading-snug text-[var(--text-primary)]">
+              Veja onde estamos
+            </h3>
+            <p class="text-pretty text-base leading-relaxed text-[var(--text-body)]">
+              Cada ponto no mapa representa pessoas que receberam um abraço e uma palavra de esperança. Explore as regiões que já acompanhamos.
+            </p>
+            <div class="mt-auto pt-2">
+              <lmd-pill-button routerLink="/abracos" variant="wine" size="lg">
+                Veja quem nos acompanha no Mapa
+              </lmd-pill-button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] p-6">
+            <h3 class="text-balance text-xl font-extrabold leading-snug text-[var(--text-primary)]">
+              Sustente o ministério
+            </h3>
+            <p class="text-pretty text-base leading-relaxed text-[var(--text-body)]">
+              Todo conteúdo do Lamed é gratuito. Sua contribuição mantém essa porta aberta para novos adolescentes que ainda não ouviram falar de Jesus.
+            </p>
+            <div class="mt-auto pt-2">
+              <lmd-pill-button routerLink="/apoie" variant="amber" size="lg">
+                Ajude a manter o Lamed gratuito
+              </lmd-pill-button>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -546,11 +787,26 @@ export class SobreComponent implements OnInit {
 
   readonly teamMembers = TEAM_MEMBERS;
   readonly manifestoPillars = MANIFESTO_PILLARS;
+  readonly letterRoots = LETTER_ROOTS;
+  readonly letterSymbols = LETTER_SYMBOLS;
+  readonly focusItems = FOCUS_ITEMS;
   readonly timelineMilestones = TIMELINE_MILESTONES;
+  readonly storyBlocks = STORY_BLOCKS;
 
   readonly summary = signal<HomeSummary | null>(null);
   readonly selectedMember = signal<TeamMember | null>(null);
+  readonly historyOpen = signal(false);
   readonly modalOpen = computed(() => this.selectedMember() !== null);
+
+  readonly statItems = computed(() => {
+    const s = this.summary();
+    return [
+      { label: 'Vídeos @Lamed148', value: s?.stats?.total_videos ?? '386+' },
+      { label: 'Kits Semanais', value: s?.stats?.total_bundles ?? '44+' },
+      { label: 'Artigos Exegéticos', value: s?.stats?.total_articles ?? '28+' },
+      { label: 'Abraços Teen', value: s?.abracos_kpis?.total_hugs ?? '1.400+' },
+    ].filter((item) => item.value !== 0);
+  });
 
   ngOnInit(): void {
     this.configureSeo();
@@ -565,6 +821,10 @@ export class SobreComponent implements OnInit {
 
   openMemberModal(member: TeamMember): void {
     this.selectedMember.set(member);
+  }
+
+  toggleHistory(): void {
+    this.historyOpen.update((open) => !open);
   }
 
   onModalOpenChange(isOpen: boolean): void {

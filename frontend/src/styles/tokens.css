@@ -45,23 +45,24 @@
   --bg-canvas: var(--lamed-parchment-50);
   --bg-surface: var(--lamed-white);
   --bg-surface-warm: var(--lamed-parchment-100);
-  --bg-sculpt: var(--lamed-earth-900);
-  --bg-footer: var(--lamed-earth-900);
+  --bg-sculpt: var(--lamed-wine-800);
+  --bg-footer: var(--lamed-wine-800);
   --surface-overlay: rgba(18, 12, 6, 0.56);
 
   --text-primary: var(--lamed-earth-900);
   --text-body: var(--lamed-ink-700);
   --text-muted: var(--lamed-ink-600);
-  --text-on-action: var(--lamed-earth-900);
+  --text-on-action: var(--lamed-parchment-50);
   --text-on-sculpt: var(--lamed-parchment-50);
   --text-on-wine: var(--lamed-parchment-50);
+  --apoie-pill-text: var(--lamed-wine-800);
 
   --border-subtle: rgba(44, 30, 16, 0.14);
   --border-strong: rgba(44, 30, 16, 0.3);
   --border-focus: var(--lamed-wine-700);
 
-  --brand-action: var(--lamed-amber-500);
-  --brand-action-hover: var(--lamed-amber-600);
+  --brand-action: var(--lamed-amber-700);
+  --brand-action-hover: #9a3412;
   --brand-accent: var(--lamed-wine-700);
   --link-on-dark: var(--lamed-orange-bright);
 
@@ -69,6 +70,18 @@
   --status-warning: var(--lamed-warning-600);
   --status-danger: var(--lamed-danger-600);
   --status-info: var(--lamed-info-600);
+
+  /* Mapa dos Abraços: tiers de intensidade (fundo da UF + texto do rótulo) */
+  --map-tier-0: #fff3e0;
+  --map-tier-0-text: #2c1e10;
+  --map-tier-1: #fed7aa;
+  --map-tier-1-text: #2c1e10;
+  --map-tier-2: #f8941b;
+  --map-tier-2-text: #2c1e10;
+  --map-tier-3: #a12e05;
+  --map-tier-3-text: #fffaf2;
+  --map-tier-4: #940312;
+  --map-tier-4-text: #fffaf2;
 
   --glass-bg: rgba(255, 250, 242, 0.86);
   --glass-border: rgba(44, 30, 16, 0.14);
@@ -114,29 +127,41 @@
   --bg-canvas: var(--lamed-earth-925);
   --bg-surface: var(--lamed-earth-900);
   --bg-surface-warm: var(--lamed-earth-800);
-  --bg-sculpt: var(--lamed-earth-950);
-  --bg-footer: var(--lamed-earth-950);
+  --bg-sculpt: #54010a;
+  --bg-footer: #54010a;
   --surface-overlay: rgba(0, 0, 0, 0.72);
 
   --text-primary: var(--lamed-parchment-50);
   --text-body: var(--lamed-earth-200);
   --text-muted: #d6c5b3;
-  --text-on-action: var(--lamed-earth-900);
+  --text-on-action: var(--lamed-parchment-50);
   --text-on-sculpt: var(--lamed-parchment-50);
   --text-on-wine: var(--lamed-parchment-50);
+  --apoie-pill-text: var(--lamed-parchment-50);
 
   --border-subtle: rgba(255, 250, 242, 0.16);
   --border-strong: rgba(255, 250, 242, 0.34);
   --border-focus: var(--lamed-amber-500);
 
-  --brand-action: var(--lamed-amber-500);
-  --brand-action-hover: var(--lamed-orange-bright);
+  --brand-action: var(--lamed-amber-700);
+  --brand-action-hover: #9a3412;
   --brand-accent: var(--lamed-wine-soft);
 
   --status-success: var(--lamed-success-300);
   --status-warning: var(--lamed-warning-300);
   --status-danger: var(--lamed-danger-300);
   --status-info: var(--lamed-info-300);
+
+  --map-tier-0: #41301f;
+  --map-tier-0-text: #fffaf2;
+  --map-tier-1: #6b4c2a;
+  --map-tier-1-text: #fffaf2;
+  --map-tier-2: #f8941b;
+  --map-tier-2-text: #2c1e10;
+  --map-tier-3: #c2410c;
+  --map-tier-3-text: #fffaf2;
+  --map-tier-4: #940312;
+  --map-tier-4-text: #fffaf2;
 
   --glass-bg: rgba(28, 19, 10, 0.86);
   --glass-border: rgba(255, 250, 242, 0.14);
@@ -161,6 +186,7 @@
   --text-on-action: var(--lamed-black);
   --text-on-sculpt: var(--lamed-white);
   --text-on-wine: var(--lamed-white);
+  --apoie-pill-text: var(--lamed-white);
 
   --border-subtle: var(--lamed-hc-yellow);
   --border-strong: var(--lamed-white);
@@ -176,6 +202,17 @@
   --status-danger: var(--lamed-danger-300);
   --status-info: var(--lamed-info-300);
 
+  --map-tier-0: #111111;
+  --map-tier-0-text: #ffffff;
+  --map-tier-1: #41301f;
+  --map-tier-1-text: #ffffff;
+  --map-tier-2: #a12e05;
+  --map-tier-2-text: #ffffff;
+  --map-tier-3: #f8941b;
+  --map-tier-3-text: #000000;
+  --map-tier-4: #facc15;
+  --map-tier-4-text: #000000;
+
   --glass-bg: var(--lamed-black);
   --glass-border: var(--lamed-hc-yellow);
   --glass-blur: none;
@@ -190,15 +227,26 @@
     --bg-canvas: var(--lamed-earth-925);
     --bg-surface: var(--lamed-earth-900);
     --bg-surface-warm: var(--lamed-earth-800);
-    --bg-sculpt: var(--lamed-earth-950);
-    --bg-footer: var(--lamed-earth-950);
+    --bg-sculpt: #54010a;
+    --bg-footer: #54010a;
     --text-primary: var(--lamed-parchment-50);
     --text-body: var(--lamed-earth-200);
     --text-muted: #d6c5b3;
+    --apoie-pill-text: var(--lamed-parchment-50);
     --border-subtle: rgba(255, 250, 242, 0.16);
     --border-strong: rgba(255, 250, 242, 0.34);
     --border-focus: var(--lamed-amber-500);
     --brand-accent: var(--lamed-wine-soft);
+    --map-tier-0: #41301f;
+    --map-tier-0-text: #fffaf2;
+    --map-tier-1: #6b4c2a;
+    --map-tier-1-text: #fffaf2;
+    --map-tier-2: #f8941b;
+    --map-tier-2-text: #2c1e10;
+    --map-tier-3: #c2410c;
+    --map-tier-3-text: #fffaf2;
+    --map-tier-4: #940312;
+    --map-tier-4-text: #fffaf2;
   }
 }
 
@@ -213,6 +261,16 @@
     --text-on-action: var(--lamed-black);
     --border-subtle: var(--lamed-hc-yellow);
     --border-focus: var(--lamed-white);
+    --map-tier-0: #111111;
+    --map-tier-0-text: #ffffff;
+    --map-tier-1: #41301f;
+    --map-tier-1-text: #ffffff;
+    --map-tier-2: #a12e05;
+    --map-tier-2-text: #ffffff;
+    --map-tier-3: #f8941b;
+    --map-tier-3-text: #000000;
+    --map-tier-4: #facc15;
+    --map-tier-4-text: #000000;
   }
 }
 
@@ -236,6 +294,24 @@
     --shadow-card: none;
     --shadow-elevated: none;
   }
+}
+
+/* Motion */
+:root {
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 340ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --motion-shift: 6px;
+  --motion-ease: var(--ease-out);
+  --motion-dur: var(--dur-base);
+}
+
+[data-motion='lively'] {
+  --motion-shift: 10px;
+  --motion-ease: var(--ease-spring);
+  --motion-dur: var(--dur-slow);
 }
 
 /* Reduced Motion */
