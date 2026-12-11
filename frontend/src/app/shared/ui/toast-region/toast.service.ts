@@ -15,7 +15,10 @@ export interface ToastItem {
   message: string;
   tone: ToastTone;
   durationMs: number;
+  leaving?: boolean;
 }
+
+const LEAVE_MS = 150; // = --dur-fast
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -69,12 +72,27 @@ export class ToastService {
       clearTimeout(timer);
       this.timers.delete(id);
     }
+    const reduce =
+      !isPlatformBrowser(this.platformId) ||
+      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      this.remove(id);
+      return;
+    }
+    this._toasts.update((items) =>
+      items.map((item) => (item.id === id ? { ...item, leaving: true } : item)),
+    );
+    setTimeout(() => this.remove(id), LEAVE_MS);
+  }
+
+  private remove(id: string): void {
     this._toasts.update((items) => items.filter((item) => item.id !== id));
   }
 
   dismissLatest(): void {
-    const items = this._toasts();
-    const latest = items[items.length - 1];
+    const latest = this._toasts()
+      .filter((item) => !item.leaving)
+      .at(-1);
     if (latest) {
       this.dismiss(latest.id);
     }

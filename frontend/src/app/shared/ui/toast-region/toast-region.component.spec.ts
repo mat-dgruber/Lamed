@@ -31,6 +31,7 @@ describe('ToastRegionComponent & ToastService', () => {
     expect(fixture.nativeElement.textContent).toContain('Sucesso');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    vi.advanceTimersByTime(150);
     fixture.detectChanges();
     expect(service.toasts().length).toBe(2);
 
@@ -38,6 +39,7 @@ describe('ToastRegionComponent & ToastService', () => {
       'button[aria-label="Fechar notificação"]',
     ) as HTMLButtonElement;
     closeBtn.click();
+    vi.advanceTimersByTime(150);
     fixture.detectChanges();
     expect(service.toasts().length).toBe(1);
 
@@ -47,7 +49,7 @@ describe('ToastRegionComponent & ToastService', () => {
 
     service.info('Temporário', { durationMs: 2000 });
     expect(service.toasts().length).toBe(1);
-    vi.advanceTimersByTime(2100);
+    vi.advanceTimersByTime(2200);
     expect(service.toasts().length).toBe(0);
   });
 });

@@ -267,7 +267,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
                 <button
                   type="button"
                   (click)="resetFilters()"
-                  class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="lmd-enter inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Limpar filtros
                 </button>
@@ -526,7 +526,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
               tabindex="-1"
               id="hug-request-success"
               data-testid="hug-request-success"
-              class="space-y-3 rounded-2xl border border-[var(--status-success)] bg-[var(--bg-surface-warm)] p-4 text-sm text-[var(--text-primary)]"
+              class="lmd-enter space-y-3 rounded-2xl border border-[var(--status-success)] bg-[var(--bg-surface-warm)] p-4 text-sm text-[var(--text-primary)]"
             >
               <p class="font-extrabold">Pedido registrado na fila de gravação!</p>
               <p>
@@ -548,7 +548,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
               <div
                 role="alert"
                 data-testid="hug-request-error"
-                class="rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--text-primary)]"
+                class="lmd-enter rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--text-primary)]"
               >
                 <p class="font-extrabold">Não foi possível enviar o pedido</p>
                 <p class="mt-1 text-[var(--text-body)]">{{ requestError() }}</p>

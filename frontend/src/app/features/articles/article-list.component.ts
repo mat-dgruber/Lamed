@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 import { SeoService } from '../../core/seo/seo.service';
 import {
@@ -17,15 +17,14 @@ import {
   ArticleService,
   ArticleSummary,
 } from '../../core/services/article.service';
+import { GoogleDriveImagePipe } from '../../shared/pipes/google-drive-image.pipe';
 import {
   BreadcrumbItem,
   BreadcrumbsComponent,
   LmdSelectComponent,
   type LmdSelectOption,
-  NotchedCardComponent,
   PaginationComponent,
   PillButtonComponent,
-  SculptHeroComponent,
   SearchBarComponent,
   StateViewComponent,
   ViewState,
@@ -34,6 +33,8 @@ import {
   ARTICLE_PILLARS,
   calculateReadingTimeMinutes,
   formatArticleDate,
+  getAuthorAvatar,
+  getAuthorInitials,
   getPillarLabel,
 } from './article-content.utils';
 
@@ -58,92 +59,349 @@ const DEFAULT_BOOKS = [
   selector: 'lmd-article-list',
   standalone: true,
   imports: [
+    RouterLink,
     BreadcrumbsComponent,
     LmdSelectComponent,
-    SculptHeroComponent,
     SearchBarComponent,
     PillButtonComponent,
-    NotchedCardComponent,
     StateViewComponent,
     PaginationComponent,
+    GoogleDriveImagePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .lmd-filters-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translateY(-6px);
+      visibility: hidden;
+      transition:
+        grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 260ms step-end;
+    }
+
+    .lmd-filters-collapse[data-open='true'] {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: translateY(0);
+      visibility: visible;
+      transition:
+        grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0ms step-start;
+    }
+
+    .lmd-filters-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .lmd-filters-collapse[data-open='true'] .lmd-filters-inner {
+      overflow: visible;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-filters-collapse {
+        transition-duration: 0.01ms;
+        transform: none;
+      }
+    }
+
+    /* Nível 5 (Diamond border-shape) com fallback progressivo para Firefox/Safari */
+    .lmd-article-card {
+      --check: 2.75rem;
+      --gap: 0.45rem;
+      --r: calc(var(--check) / 2 + var(--gap));
+      --c: calc(var(--r) * 1.41421356);
+
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 1rem;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      padding: 1.25rem;
+      transition:
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .lmd-article-card-action {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface-warm);
+      color: var(--brand-accent);
+      transition:
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @supports (border-shape: polygon(0 0, 100% 0, 100% 100%)) {
+      .lmd-article-card {
+        border-radius: 1rem;
+        border: 1.5px solid var(--border-strong);
+        border-shape: polygon(
+          round var(--r),
+          0 0,
+          calc(100% - var(--c)) 0,
+          calc(100% - var(--c) * 2) var(--c),
+          calc(100% - var(--c)) calc(var(--c) * 2),
+          100% var(--c),
+          100% 100%,
+          0 100%
+        );
+      }
+
+      .lmd-article-card-action {
+        top: 0;
+        right: 0;
+        width: var(--check);
+        height: var(--check);
+        transform: translate(calc(50% - var(--c)), calc(var(--c) - 50%));
+        background-color: var(--brand-action);
+        border-color: var(--brand-action);
+        color: var(--text-on-action);
+      }
+    }
+
+    @media (hover: hover) {
+      .lmd-article-card:hover {
+        border-color: var(--brand-action);
+        transform: translateY(-2px);
+      }
+
+      .lmd-article-card:hover .lmd-article-card-action {
+        background-color: var(--brand-action);
+        border-color: var(--brand-action);
+        color: var(--text-on-action);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lmd-article-card,
+      .lmd-article-card-action {
+        transition-duration: 0.01ms;
+      }
+
+      .lmd-article-card:hover {
+        transform: none;
+      }
+    }
+  `,
   template: `
-    <div class="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="w-full space-y-10">
       <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/artigos" />
 
-      <lmd-sculpt-hero
-        title="Artigos Teológicos"
-        subtitle="Estudos bíblicos aprofundados em exegese, Escola Sabatina, teologia sistemática e vida cristã."
-        variant="sculpt"
-      >
-        <span
-          sculpt-badge
-          class="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-primary)]"
-        >
-          Acervo Editorial Lamed
-        </span>
+      <!-- 1. Cabeçalho Editorial Centralizado -->
+      <header class="mx-auto max-w-2xl space-y-3 text-center">
+        <h1 class="font-serif font-extrabold tracking-[-0.02em] text-[var(--text-primary)] [text-wrap:balance]">
+          Artigos Teológicos
+        </h1>
+        <p class="mx-auto max-w-[56ch] text-base leading-relaxed text-[var(--text-body)] [text-wrap:pretty] sm:text-lg">
+          Explore nossos artigos para um estudo aprofundado da Bíblia, com reflexões sobre
+          exegese, Escola Sabatina, teologia e vida cristã.
+        </p>
+      </header>
 
-        <div class="pt-2">
-          <lmd-search-bar
-            syncQueryParam="q"
-            label="Buscar artigos teológicos"
-            placeholder="Buscar por tema, versículo, autor ou palavra-chave..."
-            [debounceMs]="250"
-            [value]="searchQuery()"
-            (searchChange)="onSearchChange($event)"
-            (submitted)="onSearchSubmit($event)"
-          />
+      <!-- 2. Último Artigo em Destaque (Split Largo: Imagem à esquerda + Texto/Autor/CTA à direita) -->
+      @if (featuredArticle(); as featured) {
+        <section aria-labelledby="featured-article-heading" class="space-y-4">
+          <div class="flex items-center justify-between gap-4">
+            <h2
+              id="featured-article-heading"
+              class="font-serif text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl"
+            >
+              Último artigo em destaque
+            </h2>
+            <span
+              class="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]"
+            >
+              Novidade
+            </span>
+          </div>
+
+          <article
+            class="grid grid-cols-1 items-center gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6 lg:grid-cols-12 lg:gap-8"
+          >
+            <a
+              [routerLink]="['/article', featured.slug || featured.id]"
+              class="block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] lg:col-span-6"
+            >
+              <img
+                [src]="(featured.cover_image | googleDriveImage) || '/assets/brand/Fundo_Lamed-total.png'"
+                [alt]="'Capa do artigo em destaque: ' + featured.title"
+                fetchpriority="high"
+                decoding="async"
+                (error)="onCoverError($event)"
+                class="aspect-[16/10] w-full object-cover"
+              />
+            </a>
+
+            <div class="min-w-0 space-y-4 lg:col-span-6">
+              <div class="flex flex-wrap items-center gap-2.5 text-xs text-[var(--text-muted)]">
+                <span
+                  class="rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 font-extrabold text-[var(--brand-accent)]"
+                >
+                  {{ pillarLabel(featured.pillar) }}
+                </span>
+
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] py-0.5 pl-0.5 pr-2.5 font-bold text-[var(--text-primary)]"
+                >
+                  @if (authorAvatar(featured.author); as avatarUrl) {
+                    <img
+                      [src]="avatarUrl"
+                      [alt]="featured.author"
+                      width="20"
+                      height="20"
+                      class="h-5 w-5 rounded-full object-cover"
+                    />
+                  } @else {
+                    <span
+                      class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-[9px] font-extrabold text-[#fffaf2]"
+                    >
+                      {{ authorInitials(featured.author) }}
+                    </span>
+                  }
+                  <span>{{ featured.author }}</span>
+                </span>
+
+                @if (formatDate(featured.published_at); as formattedDate) {
+                  <time class="tabular-nums font-medium" [attr.datetime]="featured.published_at">
+                    {{ formattedDate }}
+                  </time>
+                }
+                <span aria-hidden="true">·</span>
+                <span class="tabular-nums font-medium">{{ readingTime(featured) }} min de leitura</span>
+              </div>
+
+              <h3 class="font-serif text-2xl font-extrabold leading-snug text-[var(--text-primary)] [text-wrap:balance] sm:text-3xl">
+                <a
+                  [routerLink]="['/article', featured.slug || featured.id]"
+                  class="transition-colors hover:text-[var(--brand-accent)]"
+                >
+                  {{ featured.title }}
+                </a>
+              </h3>
+
+              <p class="reading-measure line-clamp-3 text-sm leading-relaxed text-[var(--text-body)] sm:text-base">
+                {{ featured.summary }}
+              </p>
+
+              <div class="pt-1">
+                <lmd-pill-button
+                  [routerLink]="['/article', featured.slug || featured.id]"
+                  variant="amber"
+                  size="md"
+                >
+                  Ler artigo completo →
+                </lmd-pill-button>
+              </div>
+            </div>
+          </article>
+        </section>
+      }
+
+      <!-- 3. Busca & Filtros Abaixo do Destaque -->
+      <section aria-label="Filtros do acervo" class="space-y-5 pt-2">
+        <div class="mx-auto flex max-w-3xl flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div class="min-w-0 flex-1">
+            <lmd-search-bar
+              syncQueryParam="q"
+              label="Buscar artigos teológicos"
+              placeholder="Pesquisar por tema, título, versículo ou autor..."
+              [debounceMs]="250"
+              [value]="searchQuery()"
+              (searchChange)="onSearchChange($event)"
+              (submitted)="onSearchSubmit($event)"
+            />
+          </div>
+
+          <div class="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              data-toggle-filters
+              [attr.aria-expanded]="filtersExpanded()"
+              aria-controls="advanced-article-filters"
+              (click)="toggleFilters()"
+              class="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-xs font-extrabold transition-colors sm:text-sm"
+              [class.bg-[var(--brand-action)]]="filtersExpanded() || activeAdvancedFiltersCount() > 0"
+              [class.text-[var(--text-on-action)]]="filtersExpanded() || activeAdvancedFiltersCount() > 0"
+              [class.border-[var(--brand-action)]]="filtersExpanded() || activeAdvancedFiltersCount() > 0"
+              [class.bg-[var(--bg-surface)]]="!filtersExpanded() && activeAdvancedFiltersCount() === 0"
+              [class.text-[var(--text-primary)]]="!filtersExpanded() && activeAdvancedFiltersCount() === 0"
+              [class.border-[var(--border-strong)]]="!filtersExpanded() && activeAdvancedFiltersCount() === 0"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="4" x2="21" y1="6" y2="6" />
+                <line x1="4" x2="21" y1="12" y2="12" />
+                <line x1="4" x2="21" y1="18" y2="18" />
+                <circle cx="8" cy="6" r="2" fill="currentColor" />
+                <circle cx="16" cy="12" r="2" fill="currentColor" />
+                <circle cx="10" cy="18" r="2" fill="currentColor" />
+              </svg>
+              <span>Filtros</span>
+              @if (activeAdvancedFiltersCount() > 0) {
+                <span class="tabular-nums rounded-full bg-white/25 px-1.5 py-0.5 text-[11px] leading-none">
+                  {{ activeAdvancedFiltersCount() }}
+                </span>
+              }
+            </button>
+
+            @if (hasActiveFilters()) {
+              <button
+                type="button"
+                data-clear-filters
+                (click)="clearAllFilters()"
+                class="lmd-enter inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+              >
+                Limpar
+              </button>
+            }
+          </div>
         </div>
 
-        @if (featuredArticle(); as featured) {
-          <div
-            sculpt-media
-            class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-[var(--text-body)] shadow-[var(--shadow-card)]"
-          >
-            <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-              Destaque recente · {{ pillarLabel(featured.pillar) }}
-            </p>
-            <h2 class="mt-2 text-xl font-extrabold leading-snug text-[var(--text-primary)]">
-              {{ featured.title }}
-            </h2>
-            <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
-              {{ featured.summary }}
-            </p>
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <span class="tabular-nums text-xs font-medium text-[var(--text-muted)]">
-                {{ featured.author }} · {{ readingTime(featured) }} min de leitura
-              </span>
-              <lmd-pill-button
-                [routerLink]="['/article', featured.slug || featured.id]"
-                variant="amber"
-                size="sm"
-              >
-                Ler destaque
-              </lmd-pill-button>
-            </div>
-          </div>
-        }
-      </lmd-sculpt-hero>
-
-      <section aria-label="Filtros do acervo" class="space-y-4">
         <div
           role="group"
           aria-label="Filtrar por pilar editorial"
-          class="flex flex-wrap items-center gap-2"
+          class="flex flex-wrap items-center justify-center gap-2"
         >
           <button
             type="button"
             data-pillar="all"
             [attr.aria-pressed]="selectedPillar() === null"
             (click)="selectPillar(null)"
-            class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors"
+            class="inline-flex min-h-[40px] items-center rounded-full border px-3.5 text-xs font-extrabold transition-colors sm:text-sm"
             [class.bg-[var(--brand-action)]]="selectedPillar() === null"
             [class.text-[var(--text-on-action)]]="selectedPillar() === null"
             [class.border-[var(--brand-action)]]="selectedPillar() === null"
             [class.bg-[var(--bg-surface)]]="selectedPillar() !== null"
             [class.text-[var(--text-primary)]]="selectedPillar() !== null"
-            [class.border-[var(--border-strong)]]="selectedPillar() !== null"
+            [class.border-[var(--border-subtle)]]="selectedPillar() !== null"
           >
             Todos os pilares
           </button>
@@ -154,13 +412,13 @@ const DEFAULT_BOOKS = [
               [attr.data-pillar]="pillar.id"
               [attr.aria-pressed]="selectedPillar() === pillar.id"
               (click)="selectPillar(pillar.id)"
-              class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border px-4 text-sm font-bold transition-colors"
+              class="inline-flex min-h-[40px] items-center rounded-full border px-3.5 text-xs font-extrabold transition-colors sm:text-sm"
               [class.bg-[var(--brand-action)]]="selectedPillar() === pillar.id"
               [class.text-[var(--text-on-action)]]="selectedPillar() === pillar.id"
               [class.border-[var(--brand-action)]]="selectedPillar() === pillar.id"
               [class.bg-[var(--bg-surface)]]="selectedPillar() !== pillar.id"
               [class.text-[var(--text-primary)]]="selectedPillar() !== pillar.id"
-              [class.border-[var(--border-strong)]]="selectedPillar() !== pillar.id"
+              [class.border-[var(--border-subtle)]]="selectedPillar() !== pillar.id"
             >
               {{ pillar.label }}
             </button>
@@ -168,84 +426,87 @@ const DEFAULT_BOOKS = [
         </div>
 
         <div
-          class="grid grid-cols-1 gap-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:grid-cols-2 lg:grid-cols-4"
+          id="advanced-article-filters"
+          class="lmd-filters-collapse"
+          [attr.data-open]="filtersExpanded() ? 'true' : 'false'"
+          [attr.aria-hidden]="filtersExpanded() ? null : 'true'"
+          [attr.inert]="filtersExpanded() ? null : ''"
         >
-          <div>
-            <label
-              for="filter-author"
-              class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+          <div class="lmd-filters-inner">
+            <div
+              class="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:grid-cols-3"
             >
-              Autor
-            </label>
-            <lmd-select
-              controlId="filter-author"
-              data-filter="author"
-              label="Autor"
-              placeholder="Todos os autores"
-              [options]="authorSelectOptions()"
-              [value]="selectedAuthor() ?? ''"
-              (valueChange)="onAuthorChange($event)"
-            />
-          </div>
+              <div>
+                <label
+                  for="filter-author"
+                  class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                >
+                  Autor
+                </label>
+                <lmd-select
+                  controlId="filter-author"
+                  data-filter="author"
+                  label="Autor"
+                  placeholder="Todos os autores"
+                  [options]="authorSelectOptions()"
+                  [value]="selectedAuthor() ?? ''"
+                  (valueChange)="onAuthorChange($event)"
+                />
+              </div>
 
-          <div>
-            <label
-              for="filter-book"
-              class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
-            >
-              Livro Bíblico
-            </label>
-            <lmd-select
-              controlId="filter-book"
-              data-filter="book"
-              label="Livro Bíblico"
-              placeholder="Todos os livros"
-              [options]="bookSelectOptions()"
-              [value]="selectedBook() ?? ''"
-              (valueChange)="onBookChange($event)"
-            />
-          </div>
+              <div>
+                <label
+                  for="filter-book"
+                  class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                >
+                  Livro Bíblico
+                </label>
+                <lmd-select
+                  controlId="filter-book"
+                  data-filter="book"
+                  label="Livro Bíblico"
+                  placeholder="Todos os livros"
+                  [options]="bookSelectOptions()"
+                  [value]="selectedBook() ?? ''"
+                  (valueChange)="onBookChange($event)"
+                />
+              </div>
 
-          <div>
-            <label
-              for="filter-series"
-              class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
-            >
-              Série de Estudos
-            </label>
-            <lmd-select
-              controlId="filter-series"
-              data-filter="series"
-              label="Série de Estudos"
-              placeholder="Todas as séries"
-              [options]="seriesSelectOptions()"
-              [value]="selectedSeries() ?? ''"
-              (valueChange)="onSeriesChange($event)"
-            />
-          </div>
-
-          <div class="flex items-end justify-between gap-2">
-            <p class="tabular-nums text-sm font-semibold text-[var(--text-muted)]" aria-live="polite">
-              @if (totalCount() !== null) {
-                {{ totalCount() }} artigo(s)
-              } @else {
-                {{ articles().length }} exibido(s)
-              }
-            </p>
-
-            @if (hasActiveFilters()) {
-              <button
-                type="button"
-                data-clear-filters
-                (click)="clearAllFilters()"
-                class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
-              >
-                Limpar filtros
-              </button>
-            }
+              <div>
+                <label
+                  for="filter-series"
+                  class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                >
+                  Série de Estudos
+                </label>
+                <lmd-select
+                  controlId="filter-series"
+                  data-filter="series"
+                  label="Série de Estudos"
+                  placeholder="Todas as séries"
+                  [options]="seriesSelectOptions()"
+                  [value]="selectedSeries() ?? ''"
+                  (valueChange)="onSeriesChange($event)"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
+
+      <!-- 4. Cabeçalho "Mais artigos" + Contagem -->
+      <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+        <h2 class="font-serif text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+          {{ hasActiveFilters() ? 'Resultados encontrados' : 'Mais artigos' }}
+        </h2>
+        <p class="tabular-nums text-sm font-bold text-[var(--text-muted)]" aria-live="polite">
+          @if (totalCount() !== null) {
+            {{ totalCount() }} artigo(s) disponíveis
+          } @else {
+            {{ articles().length }} exibido(s)
+          }
+        </p>
+      </div>
 
       <lmd-state-view
         [state]="viewState()"
@@ -264,32 +525,96 @@ const DEFAULT_BOOKS = [
           class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
           data-articles-grid
         >
-          @for (article of articles(); track article.id) {
-            <lmd-notched-card
-              variant="surface"
-              [eyebrow]="pillarLabel(article.pillar)"
-              [title]="article.title"
-              [actionRouterLink]="['/article', article.slug || article.id]"
-              [actionLabel]="'Ler artigo: ' + article.title"
-            >
-              <p class="line-clamp-3 text-[var(--text-body)]">
-                {{ article.summary }}
-              </p>
+          @for (article of gridArticles(); track article.id) {
+            <article class="lmd-article-card group h-full">
+              <a
+                [routerLink]="['/article', article.slug || article.id]"
+                [attr.aria-label]="'Ler artigo: ' + article.title"
+                class="lmd-article-card-action"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="7" y1="17" x2="17" y2="7" />
+                  <polyline points="7 7 17 7 17 17" />
+                </svg>
+              </a>
+
+              <div class="space-y-3">
+                <div class="pr-14">
+                  <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                    {{ pillarLabel(article.pillar) }}
+                  </p>
+                  <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
+                    <a
+                      [routerLink]="['/article', article.slug || article.id]"
+                      class="transition-colors group-hover:text-[var(--brand-accent)]"
+                    >
+                      {{ article.title }}
+                    </a>
+                  </h3>
+                </div>
+
+                <a
+                  [routerLink]="['/article', article.slug || article.id]"
+                  class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
+                >
+                  <img
+                    [src]="(article.cover_image | googleDriveImage) || '/assets/brand/Fundo_Lamed-total.png'"
+                    [alt]="'Capa do artigo: ' + article.title"
+                    loading="lazy"
+                    decoding="async"
+                    (error)="onCoverError($event)"
+                    class="h-full w-full object-cover"
+                  />
+                </a>
+
+                <p class="line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
+                  {{ article.summary }}
+                </p>
+              </div>
 
               <div
-                card-footer
-                class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]"
+                class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-muted)]"
               >
-                <span class="font-bold text-[var(--text-primary)]">{{ article.author }}</span>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] py-0.5 pl-0.5 pr-2.5 font-bold text-[var(--text-primary)]"
+                >
+                  @if (authorAvatar(article.author); as avatarUrl) {
+                    <img
+                      [src]="avatarUrl"
+                      [alt]="article.author"
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                      class="h-5 w-5 rounded-full object-cover"
+                    />
+                  } @else {
+                    <span
+                      class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--lamed-wine-800)] text-[9px] font-extrabold text-[#fffaf2]"
+                    >
+                      {{ authorInitials(article.author) }}
+                    </span>
+                  }
+                  <span>{{ article.author }}</span>
+                </span>
                 <div class="tabular-nums flex items-center gap-2">
-                  <span>{{ readingTime(article) }} min de leitura</span>
+                  <span>{{ readingTime(article) }} min</span>
                   @if (formatDate(article.published_at); as formattedDate) {
                     <span aria-hidden="true">·</span>
                     <time [attr.datetime]="article.published_at">{{ formattedDate }}</time>
                   }
                 </div>
               </div>
-            </lmd-notched-card>
+            </article>
           }
         </div>
 
@@ -326,6 +651,18 @@ export class ArticleListComponent implements OnInit {
   readonly selectedAuthor = signal<string | null>(null);
   readonly selectedBook = signal<string | null>(null);
   readonly selectedSeries = signal<string | null>(null);
+  readonly filtersExpanded = signal<boolean>(false);
+
+  readonly activeAdvancedFiltersCount = computed<number>(
+    () =>
+      (this.selectedAuthor() ? 1 : 0) +
+      (this.selectedBook() ? 1 : 0) +
+      (this.selectedSeries() ? 1 : 0),
+  );
+
+  toggleFilters(): void {
+    this.filtersExpanded.update((open) => !open);
+  }
 
   readonly articles = signal<readonly ArticleSummary[]>([]);
   readonly totalCount = signal<number | null>(null);
@@ -357,6 +694,25 @@ export class ArticleListComponent implements OnInit {
     }
     return this.articles()[0] ?? null;
   });
+
+  readonly gridArticles = computed<readonly ArticleSummary[]>(() => {
+    const list = this.articles();
+    const featured = this.featuredArticle();
+    if (!featured || list.length <= 1) {
+      return list;
+    }
+    return list.filter((item) => item.id !== featured.id);
+  });
+
+  readonly authorAvatar = getAuthorAvatar;
+  readonly authorInitials = getAuthorInitials;
+
+  onCoverError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith('/assets/brand/Fundo_Lamed-total.png')) {
+      img.src = '/assets/brand/Fundo_Lamed-total.png';
+    }
+  }
 
   readonly viewState = computed<ViewState>(() => {
     if (this.loading() && this.articles().length === 0) {
@@ -429,12 +785,15 @@ export class ArticleListComponent implements OnInit {
     }
     if (typeof qp['author'] === 'string' && qp['author'].trim()) {
       this.selectedAuthor.set(qp['author'].trim());
+      this.filtersExpanded.set(true);
     }
     if (typeof qp['book'] === 'string' && qp['book'].trim()) {
       this.selectedBook.set(qp['book'].trim());
+      this.filtersExpanded.set(true);
     }
     if (typeof qp['series_id'] === 'string' && qp['series_id'].trim()) {
       this.selectedSeries.set(qp['series_id'].trim());
+      this.filtersExpanded.set(true);
     }
 
     this.loadPage(0, [undefined]);

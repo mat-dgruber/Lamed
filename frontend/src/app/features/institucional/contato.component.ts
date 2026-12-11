@@ -186,7 +186,7 @@ const FIELD_METADATA: ReadonlyArray<{
             <div
               data-contato-success
               role="status"
-              class="mt-6 space-y-3 rounded-2xl border border-[var(--status-success)] bg-[var(--bg-surface-warm)] p-5"
+              class="lmd-enter mt-6 space-y-3 rounded-2xl border border-[var(--status-success)] bg-[var(--bg-surface-warm)] p-5"
             >
               <p class="text-base font-extrabold text-[var(--text-primary)]">
                 Mensagem enviada com sucesso!
@@ -211,7 +211,7 @@ const FIELD_METADATA: ReadonlyArray<{
             <div
               data-contato-error
               role="alert"
-              class="mt-6 space-y-3 rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface-warm)] p-5"
+              class="lmd-enter mt-6 space-y-3 rounded-2xl border border-[var(--status-danger)] bg-[var(--bg-surface-warm)] p-5"
             >
               <p class="text-sm font-extrabold text-[var(--status-danger)]">
                 Não foi possível enviar sua mensagem agora.

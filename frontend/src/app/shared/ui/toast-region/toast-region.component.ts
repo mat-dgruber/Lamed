@@ -30,6 +30,21 @@ import { ToastService, ToastTone } from './toast.service';
       border: 1px solid var(--border-strong);
       border-left-width: 4px;
       box-shadow: var(--shadow-elevated);
+      transition:
+        opacity var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+    }
+
+    @starting-style {
+      .lmd-toast-card {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+    }
+
+    .lmd-toast-card.is-leaving {
+      opacity: 0;
+      transform: translateY(4px);
     }
   `,
   template: `
@@ -42,6 +57,7 @@ import { ToastService, ToastTone } from './toast.service';
         <div
           data-toast-item
           class="lmd-toast-card"
+          [class.is-leaving]="toast.leaving"
           [style.border-left-color]="toneColor(toast.tone)"
           [attr.role]="toast.tone === 'danger' ? 'alert' : 'status'"
         >

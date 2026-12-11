@@ -149,3 +149,16 @@
     transform: none;
   }
 }
+
+.lmd-enter {
+  transition:
+    opacity var(--motion-dur) var(--motion-ease),
+    transform var(--motion-dur) var(--motion-ease);
+}
+
+@starting-style {
+  .lmd-enter {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
