@@ -380,4 +380,21 @@ describe('HomeComponent & HOME_ROUTES', () => {
     const target = action?.['target'] as Record<string, unknown>;
     expect(target?.['urlTemplate']).toBe('https://lamed148.com.br/artigos?q={search_term_string}');
   });
+
+  it('does not suppress focus outline on hero CTAs', async () => {
+    // Arrange
+    const { fixture } = await setup({ getSummary: vi.fn(() => of(makeSummaryFixture())) });
+
+    // Act
+    await fixture.whenStable();
+
+    // Assert
+    const ctas = fixture.nativeElement.querySelectorAll(
+      'section[aria-labelledby="home-hero-title"] a, section[aria-labelledby="home-hero-title"] button',
+    );
+    expect(ctas.length).toBeGreaterThan(0);
+    for (const el of ctas) {
+      expect(el.className).not.toMatch(/(^|\s)(focus(-visible)?:)?outline-none(\s|$)/);
+    }
+  });
 });

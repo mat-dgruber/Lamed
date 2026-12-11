@@ -1,10 +1,12 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  future: { hoverOnlyWhenSupported: true },
   content: ['./src/**/*.{html,ts}'],
   theme: {
     extend: {
       fontFamily: {
         sans: ['"caecilia"', 'Georgia', 'serif'],
+        serif: ['"caecilia"', 'Georgia', 'serif'],
         mono: [
           'ui-monospace',
           'SFMono-Regular',
