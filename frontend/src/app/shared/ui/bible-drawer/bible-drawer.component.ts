@@ -8,6 +8,7 @@ import {
   model,
   output,
   PLATFORM_ID,
+  signal,
 } from '@angular/core';
 import { DrawerComponent } from '../drawer/drawer.component';
 import { SkeletonComponent } from '../state-view/skeleton.component';
@@ -70,10 +71,45 @@ export interface BiblePassageData {
               <button
                 type="button"
                 data-bible-copy
+                data-copy-reference
+                [attr.data-copied]="copied() || null"
                 (click)="copyPassage(data)"
-                class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
-                Copiar passagem
+                @if (copied()) {
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    class="lmd-pop"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  <span>Copiado</span>
+                } @else {
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  <span>Copiar passagem</span>
+                }
+                <span class="sr-only" aria-live="polite">{{ copied() ? 'Copiado' : '' }}</span>
               </button>
             </div>
 
@@ -111,6 +147,7 @@ export class BibleDrawerComponent {
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly toast = inject(ToastService, { optional: true });
+  readonly copied = signal(false);
 
   readonly drawerTitle = computed(() => {
     return this.passage()?.reference || this.reference() || 'Leitura Bíblica';
@@ -131,6 +168,8 @@ export class BibleDrawerComponent {
     const formatted = `${data.reference}\n${data.verses.map((v) => `${v.number} ${v.text}`).join(' ')}`;
     try {
       await this.document.defaultView?.navigator?.clipboard?.writeText(formatted);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
       this.toast?.success(`Passagem ${data.reference} copiada!`);
       this.copyReference.emit(data.reference);
     } catch {

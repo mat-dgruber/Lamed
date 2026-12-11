@@ -86,4 +86,34 @@ describe('BibleDrawerComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(false);
   });
+
+  it('shows a check icon for 2s after copying', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    const button = document.body.querySelector('[data-copy-reference]') as HTMLButtonElement;
+    expect(button).not.toBeNull();
+
+    button.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(button.getAttribute('data-copied')).toBe('true');
+    vi.advanceTimersByTime(2000);
+    fixture.detectChanges();
+    expect(button.getAttribute('data-copied')).toBeNull();
+    vi.useRealTimers();
+  });
 });
