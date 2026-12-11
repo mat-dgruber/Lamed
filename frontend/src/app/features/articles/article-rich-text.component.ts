@@ -1,7 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { BibleReference } from '../../shared/utils/bible-reference.utils';
-import { parseSafeRichText, RichTextNode } from './article-content.utils';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  assignArticleHeadingIds,
+  extractNodePlainText,
+  parseSafeRichText,
+  RichTextNode,
+} from './article-content.utils';
 
 @Component({
   selector: 'lmd-article-rich-text',
@@ -14,8 +18,8 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
     }
 
     .lmd-prose {
-      max-width: 65ch;
-      line-height: 1.7;
+      max-width: 74ch;
+      line-height: 1.75;
       color: var(--text-body);
     }
 
@@ -30,6 +34,7 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
       line-height: 1.25;
       margin-top: 1.65em;
       margin-bottom: 0.65em;
+      scroll-margin-top: 6rem;
     }
 
     .lmd-prose h2 {
@@ -41,10 +46,10 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
     }
 
     .lmd-prose blockquote {
-      border-left: 4px solid var(--lamed-amber-500, #f8941b);
+      border: 1px solid var(--border-subtle);
       background-color: var(--bg-surface-warm);
-      padding: 0.9rem 1.25rem;
-      border-radius: 0 1rem 1rem 0;
+      padding: 1rem 1.25rem;
+      border-radius: 1rem;
       color: var(--text-primary);
       font-style: italic;
     }
@@ -104,7 +109,9 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
     }
 
     .lmd-prose table {
+      display: block;
       width: 100%;
+      overflow-x: auto;
       border-collapse: collapse;
       font-size: 0.95em;
     }
@@ -122,33 +129,17 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
       font-weight: 700;
     }
 
-    .lmd-bible-ref-btn {
-      display: inline;
+    .lmd-bible-ref {
       padding: 0.05em 0.35em;
       margin: 0 0.05em;
       border-radius: 0.4rem;
       border: 1px solid var(--border-subtle);
       background-color: var(--bg-surface-warm);
       color: var(--brand-accent);
-      font: inherit;
       font-weight: 700;
       text-decoration: underline;
       text-decoration-style: dotted;
       text-underline-offset: 3px;
-      cursor: pointer;
-      transition: background-color 150ms ease, border-color 150ms ease;
-    }
-
-    .lmd-bible-ref-btn:hover {
-      background-color: var(--brand-action);
-      color: var(--text-on-action);
-      border-color: var(--brand-action);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .lmd-bible-ref-btn {
-        transition-duration: 0.01ms;
-      }
     }
   `,
   template: `
@@ -157,14 +148,7 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
         @if (node.kind === 'text') {
           {{ node.text }}
         } @else if (node.kind === 'bible-ref') {
-          <button
-            type="button"
-            class="lmd-bible-ref-btn"
-            [attr.aria-label]="'Abrir referência bíblica ' + node.text"
-            (click)="bibleReferenceClick.emit(node.reference)"
-          >
-            {{ node.text }}
-          </button>
+          <span class="lmd-bible-ref">{{ node.text }}</span>
         } @else {
           @switch (node.tag) {
             @case ('p') {
@@ -179,17 +163,29 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
               <hr />
             }
             @case ('h1') {
-              <h2 [attr.lang]="node.attrs.lang ?? null" [attr.dir]="node.attrs.dir ?? null">
+              <h2
+                [attr.id]="headingId(node)"
+                [attr.lang]="node.attrs.lang ?? null"
+                [attr.dir]="node.attrs.dir ?? null"
+              >
                 <ng-container *ngTemplateOutlet="renderNodes; context: { nodes: node.children }" />
               </h2>
             }
             @case ('h2') {
-              <h2 [attr.lang]="node.attrs.lang ?? null" [attr.dir]="node.attrs.dir ?? null">
+              <h2
+                [attr.id]="headingId(node)"
+                [attr.lang]="node.attrs.lang ?? null"
+                [attr.dir]="node.attrs.dir ?? null"
+              >
                 <ng-container *ngTemplateOutlet="renderNodes; context: { nodes: node.children }" />
               </h2>
             }
             @case ('h3') {
-              <h3 [attr.lang]="node.attrs.lang ?? null" [attr.dir]="node.attrs.dir ?? null">
+              <h3
+                [attr.id]="headingId(node)"
+                [attr.lang]="node.attrs.lang ?? null"
+                [attr.dir]="node.attrs.dir ?? null"
+              >
                 <ng-container *ngTemplateOutlet="renderNodes; context: { nodes: node.children }" />
               </h3>
             }
@@ -302,6 +298,8 @@ import { parseSafeRichText, RichTextNode } from './article-content.utils';
                   [src]="node.attrs.src"
                   [alt]="node.attrs.alt ?? ''"
                   [attr.title]="node.attrs.title ?? null"
+                  [attr.width]="node.attrs.width ?? null"
+                  [attr.height]="node.attrs.height ?? null"
                   loading="lazy"
                   decoding="async"
                 />
@@ -376,7 +374,11 @@ export class ArticleRichTextComponent {
   readonly content = input<string>('');
   readonly fontSizeRem = input<number>(1.0625);
 
-  readonly bibleReferenceClick = output<BibleReference>();
-
   readonly parsedNodes = computed<RichTextNode[]>(() => parseSafeRichText(this.content()));
+
+  headingId(node: RichTextNode): string | null {
+    return this.headingIds().get(node) ?? null;
+  }
+
+  readonly headingIds = computed(() => assignArticleHeadingIds(this.parsedNodes()));
 }

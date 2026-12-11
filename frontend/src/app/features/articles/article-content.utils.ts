@@ -86,6 +86,8 @@ export interface SafeElementAttrs {
   readonly target?: '_blank';
   readonly rel?: string;
   readonly className?: string;
+  readonly width?: string;
+  readonly height?: string;
 }
 
 export type RichTextNode =
@@ -341,6 +343,8 @@ function buildSafeAttrs(tag: AllowedRichTag, rawAttrs: Record<string, string>): 
       alt: rawAttrs['alt']?.trim() ?? '',
       title: safeTitle,
       className: safeClass || undefined,
+      width: /^\d{1,5}$/.test(rawAttrs['width']?.trim() ?? '') ? rawAttrs['width']?.trim() : undefined,
+      height: /^\d{1,5}$/.test(rawAttrs['height']?.trim() ?? '') ? rawAttrs['height']?.trim() : undefined,
     };
   }
 
@@ -568,4 +572,182 @@ export function sanitizeRichTextToPlainText(rawInput: string | null | undefined)
   const parts: string[] = [];
   collectPlainText(nodes, parts);
   return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
+const TEAM_AUTHOR_AVATARS: Readonly<Record<string, string>> = {
+  'maria izabela': '/assets/team/maria-izabela.jpg',
+  'matheus diniz': '/assets/team/matheus-diniz.jpg',
+  'neila oliveira': '/assets/team/neila-oliveira.jpg',
+  'levi gruber': '/assets/team/levi-gruber.jpg',
+  'lucas nobrega': '/assets/team/lucas-nobrega.jpg',
+  'lucas nóbrega': '/assets/team/lucas-nobrega.jpg',
+  lamed: '/assets/brand/lamed-logo.png',
+  'equipe lamed': '/assets/brand/lamed-logo.png',
+};
+
+export interface AuthorProfile {
+  readonly name: string;
+  readonly role: string;
+  readonly photoUrl: string | null;
+  readonly bio: string;
+  readonly verseExcerpt?: string;
+  readonly verseRef?: string;
+}
+
+const AUTHOR_PROFILES: Readonly<Record<string, AuthorProfile>> = {
+  'matheus diniz': {
+    name: 'Matheus Diniz',
+    role: 'Apresentador & Fundador',
+    photoUrl: '/assets/team/matheus-diniz.jpg',
+    bio: 'Idealizador do Lamed (@Lamed148). Desde os 15 anos produz estudos bíblicos semanais em vídeo, roteiros para Escola Sabatina Teen e materiais exegéticos gratuitos.',
+    verseExcerpt: 'Mas minha vida não vale coisa alguma para mim, a menos que eu a use para terminar a carreira e a missão que o Senhor Jesus me confiou.',
+    verseRef: 'Atos 20:24',
+  },
+  'neila oliveira': {
+    name: 'Neila Oliveira',
+    role: 'Roteirista e Apresentadora',
+    photoUrl: '/assets/team/neila-oliveira.jpg',
+    bio: 'Formada em Letras e Mestre em Educação, atua na Casa Publicadora Brasileira (CPB) há mais de 35 anos e prepara roteiros semanais fiéis e relevantes para os jovens.',
+    verseExcerpt: 'Porque eu sei os planos que tenho para vocês, diz o Senhor.',
+    verseRef: 'Jeremias 29:11',
+  },
+  'maria izabela': {
+    name: 'Maria Izabela',
+    role: 'Escritora e Pesquisadora',
+    photoUrl: '/assets/team/maria-izabela.jpg',
+    bio: 'Com formação em Teologia e cursando Jornalismo, une o rigor da pesquisa bíblica à clareza da comunicação para aprofundar adolescentes e jovens nas Escrituras.',
+    verseExcerpt: 'A luz brilha na escuridão, e a escuridão nunca conseguiu apagá-la.',
+    verseRef: 'João 1:5',
+  },
+  'levi gruber': {
+    name: 'Levi Gruber',
+    role: 'Diretor de Arte',
+    photoUrl: '/assets/team/levi-gruber.jpg',
+    bio: 'Designer gráfico por 33 anos na CPB, dedica seu talento à identidade visual, arte gráfica e captação de câmera do Lamed.',
+    verseExcerpt: 'Porque Deus amou o mundo de tal maneira que deu o seu Filho unigênito...',
+    verseRef: 'João 3:16',
+  },
+  'lucas nobrega': {
+    name: 'Lucas Nóbrega',
+    role: 'Design e Editor de Vídeos',
+    photoUrl: '/assets/team/lucas-nobrega.jpg',
+    bio: 'Técnico em Produção Multimídia e graduando em Design Gráfico, atua na edição de vídeo e pós-produção para comunicar o evangelho ao público jovem.',
+    verseExcerpt: 'O homem sábio é forte, e o homem de conhecimento consolida a força.',
+    verseRef: 'Provérbios 24:5',
+  },
+};
+
+export function getAuthorProfile(name: string | null | undefined): AuthorProfile {
+  const clean = (name ?? '').trim() || 'Equipe Lamed';
+  const found = AUTHOR_PROFILES[clean.toLowerCase()];
+  if (found) {
+    return found;
+  }
+  return {
+    name: clean,
+    role: 'Colaborador Editorial Lamed',
+    photoUrl: getAuthorAvatar(clean),
+    bio: 'Estudos bíblicos exegéticos e devocionais produzidos gratuitamente para adolescentes, jovens e professores da Escola Sabatina.',
+  };
+}
+
+export function getAuthorAvatar(name: string | null | undefined): string | null {
+  if (!name) {
+    return null;
+  }
+  return TEAM_AUTHOR_AVATARS[name.trim().toLowerCase()] ?? null;
+}
+
+export function getAuthorInitials(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return 'L';
+  }
+  if (parts.length === 1) {
+    return (parts[0] ?? 'L').slice(0, 2).toUpperCase();
+  }
+  return `${parts[0]?.[0] ?? ''}${parts[parts.length - 1]?.[0] ?? ''}`.toUpperCase();
+}
+
+export interface ArticleTocItem {
+  readonly id: string;
+  readonly text: string;
+  readonly level: 2 | 3;
+}
+
+export function extractNodePlainText(nodes: readonly RichTextNode[]): string {
+  return nodes
+    .map((node) => (node.kind === 'element' ? extractNodePlainText(node.children) : node.text))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function headingAnchorId(text: string): string {
+  const slug = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'secao';
+}
+
+export function assignArticleHeadingIds(
+  nodes: readonly RichTextNode[],
+): ReadonlyMap<RichTextNode, string> {
+  const ids = new Map<RichTextNode, string>();
+  const seen = new Set<string>();
+
+  const walk = (list: readonly RichTextNode[]): void => {
+    for (const node of list) {
+      if (node.kind !== 'element') {
+        continue;
+      }
+      if (node.tag === 'h1' || node.tag === 'h2' || node.tag === 'h3') {
+        const text = extractNodePlainText(node.children);
+        if (text) {
+          const baseId = headingAnchorId(text);
+          let id = baseId;
+          let suffix = 2;
+          while (seen.has(id)) {
+            id = `${baseId}-${suffix++}`;
+          }
+          seen.add(id);
+          ids.set(node, id);
+        }
+        continue;
+      }
+      walk(node.children);
+    }
+  };
+
+  walk(nodes);
+  return ids;
+}
+
+export function extractArticleToc(rawInput: string | null | undefined): readonly ArticleTocItem[] {
+  const nodes = parseSafeRichText(rawInput);
+  const headingIds = assignArticleHeadingIds(nodes);
+  const items: ArticleTocItem[] = [];
+
+  const walk = (list: readonly RichTextNode[]): void => {
+    for (const node of list) {
+      if (node.kind !== 'element') {
+        continue;
+      }
+      if (node.tag === 'h1' || node.tag === 'h2' || node.tag === 'h3') {
+        const text = extractNodePlainText(node.children);
+        const id = headingIds.get(node);
+        if (text && id) {
+          items.push({ id, text, level: node.tag === 'h3' ? 3 : 2 });
+        }
+        continue;
+      }
+      walk(node.children);
+    }
+  };
+
+  walk(nodes);
+  return items;
 }
