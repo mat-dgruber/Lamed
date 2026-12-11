@@ -154,15 +154,6 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
           >
             Pedir um Abraço
           </lmd-pill-button>
-
-          <lmd-pill-button
-            data-testid="hero-guide-cta"
-            variant="ghost"
-            size="md"
-            routerLink="/guia-de-estudos"
-          >
-            Guia de Estudos
-          </lmd-pill-button>
         </div>
 
         <p class="mx-auto max-w-[56ch] text-xs leading-relaxed text-[var(--text-muted)]">

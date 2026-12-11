@@ -1,8 +1,11 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShellComponent, LAMED_SOCIAL_LINKS } from './index';
+
+@Component({ standalone: true, template: '' })
+class DummyRouteComponent {}
 
 @Component({
   standalone: true,
@@ -21,11 +24,14 @@ describe('AppShellComponent', () => {
     document.querySelectorAll('script[data-lmd-vlibras], [vw]').forEach((el) => el.remove());
   });
 
-  it('renders sticky navbar, landmarks, all required nav links, footer #2c1e10, social @Lamed148, RSS and email', async () => {
+  it('renders sticky navbar, landmarks, all required nav links, footer #2c1e10, social @Lamed148 and email on inner routes', async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([{ path: 'artigos', component: DummyRouteComponent }])],
     }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/artigos');
 
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -45,17 +51,18 @@ describe('AppShellComponent', () => {
       'Artigos',
       'Materiais Extras',
       'Vídeos',
-      'Guia de Estudos',
       'Abraços',
       'Sobre',
-      'Apoie',
     ]) {
       expect(nav.textContent).toContain(label);
     }
+    expect(nav.textContent).not.toContain('Guia de Estudos');
+    const apoieLink = el.querySelector('header a[href="/apoie"]') as HTMLElement;
+    expect(apoieLink).not.toBeNull();
+    expect(apoieLink.textContent).toContain('Apoie');
 
     const footer = el.querySelector('footer') as HTMLElement;
     expect(footer.textContent).toContain('lamedchanel@gmail.com');
-    expect(footer.querySelector('a[href="/rss.xml"]')).not.toBeNull();
     expect(footer.textContent).toContain('@Lamed148');
     expect(LAMED_SOCIAL_LINKS.length).toBe(3);
   });
@@ -63,8 +70,11 @@ describe('AppShellComponent', () => {
   it('opens mobile drawer menu and loads VLibras only on opt-in click', async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([{ path: 'artigos', component: DummyRouteComponent }])],
     }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/artigos');
 
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -104,5 +114,47 @@ describe('AppShellComponent', () => {
     (window as unknown as { VLibras?: { Widget: unknown } }).VLibras = { Widget: widgetSpy };
     script.onload?.(new Event('load'));
     expect(widgetSpy).toHaveBeenCalledWith('https://vlibras.gov.br/app');
+  });
+
+  it('hides duplicate global header and renders full-bleed main on Home route (/)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.lmd-navbar')).toBeNull();
+    const main = el.querySelector('main#main-content') as HTMLElement;
+    expect(main.className).toContain('w-full');
+    expect(main.className).not.toContain('max-w-6xl');
+  });
+
+  it('footer: sem RSS, Libras fora do grupo de redes e Institucional em duas colunas', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const footer = el.querySelector('footer') as HTMLElement;
+
+    expect(footer.querySelector('a[href="/rss.xml"]')).toBeNull();
+
+    const socialRow = footer.querySelector('[data-social-row]') as HTMLElement;
+    expect(socialRow).not.toBeNull();
+    expect(socialRow.querySelector('[data-vlibras-trigger]')).toBeNull();
+    expect(socialRow.querySelectorAll('a[target="_blank"]').length).toBe(LAMED_SOCIAL_LINKS.length);
+
+    expect(footer.querySelector('[data-vlibras-trigger]')).not.toBeNull();
+
+    const institutionalList = footer.querySelector('[data-institutional-list]') as HTMLElement;
+    expect(institutionalList).not.toBeNull();
+    expect(institutionalList.className).toContain('grid-cols-2');
   });
 });

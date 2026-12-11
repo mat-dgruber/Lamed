@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TeenBaseItem, TeenBasesKpis } from '../../core/services/teen-bases.service';
@@ -79,6 +79,60 @@ describe('AbracosPageComponent', () => {
 
     return { fixture, httpMock, doc, toast };
   };
+
+  const flushInitial = (
+    httpMock: HttpTestingController,
+    bases: TeenBaseItem[] = MOCK_BASES,
+    kpis: TeenBasesKpis = MOCK_KPIS,
+  ) => {
+    httpMock.expectOne('/api/teen-bases/kpis').flush(kpis);
+    httpMock.expectOne((r) => r.url === '/api/teen-bases/ranking').flush(bases);
+  };
+
+  const openDrawer = (fixture: ComponentFixture<AbracosPageComponent>): HTMLButtonElement => {
+    const cta = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="hero-request-cta"] button',
+    )!;
+    cta.focus();
+    cta.click();
+    fixture.detectChanges();
+    return cta;
+  };
+
+  const drawerPanel = () => document.body.querySelector<HTMLElement>('[data-lmd-drawer-panel]');
+
+  it('hero: CTA primário abre o drawer; Esc fecha e devolve o foco ao CTA', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    expect(drawerPanel()).toBeNull();
+    const cta = openDrawer(fixture);
+
+    const panel = drawerPanel();
+    expect(panel).not.toBeNull();
+    expect(panel!.textContent).toContain('Pedir um Abraço');
+    expect(panel!.textContent).toContain('LGPD');
+    expect(panel!.querySelector('form[data-testid="hug-request-form"]')).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(drawerPanel()).toBeNull();
+    expect(document.activeElement).toBe(cta);
+    httpMock.verify();
+  });
+
+  it('cabeçalho: não exibe CTA secundário para Guia de Estudos', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const guide = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="hero-guide-cta"]',
+    );
+    expect(guide).toBeNull();
+    httpMock.verify();
+  });
 
   it('exports ABRACOS_ROUTES with lazy AbracosPageComponent', async () => {
     expect(ABRACOS_ROUTES).toHaveLength(1);
@@ -168,24 +222,25 @@ describe('AbracosPageComponent', () => {
   it('guides recovery on invalid form submit and submits anonymous LGPD-compliant hug request', async () => {
     const { fixture, httpMock, toast } = await setup();
 
-    httpMock.expectOne('/api/teen-bases/kpis').flush(MOCK_KPIS);
-    httpMock.expectOne((r) => r.url === '/api/teen-bases/ranking').flush(MOCK_BASES);
+    flushInitial(httpMock);
     fixture.detectChanges();
 
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('LGPD');
-    expect(el.querySelector('input[name="requester_name"]')).toBeNull();
-    expect(el.querySelector('input[type="email"]')).toBeNull();
-    expect(el.querySelector('input[type="tel"]')).toBeNull();
+    openDrawer(fixture);
+    const body = document.body;
+    expect(drawerPanel()?.textContent).toContain('LGPD');
+    expect(body.querySelector('input[name="requester_name"]')).toBeNull();
+    expect(body.querySelector('input[type="email"]')).toBeNull();
+    expect(body.querySelector('input[type="tel"]')).toBeNull();
 
     // Submit empty form -> guided recovery (aria-invalid + toast + focus)
-    const form = el.querySelector<HTMLFormElement>('form[data-testid="hug-request-form"]');
+    const form = body.querySelector<HTMLFormElement>('form[data-testid="hug-request-form"]');
     expect(form).not.toBeNull();
     form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
-    const baseInput = el.querySelector<HTMLInputElement>('#hug-base-name');
+    const baseInput = body.querySelector<HTMLInputElement>('#hug-base-name');
     expect(baseInput?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(baseInput);
     expect(toast.toasts().length).toBeGreaterThanOrEqual(1);
     expect(toast.toasts()[0]?.message).toContain('Nome da Base');
 
@@ -217,7 +272,9 @@ describe('AbracosPageComponent', () => {
     postReq.flush({ id: 'hr-99', status: 'pending' });
     fixture.detectChanges();
 
-    expect(el.querySelector('[data-testid="hug-request-success"]')?.textContent).toContain('hr-99');
+    expect(body.querySelector('[data-testid="hug-request-success"]')?.textContent).toContain(
+      'hr-99',
+    );
     httpMock.verify();
   });
 
@@ -252,6 +309,7 @@ describe('AbracosPageComponent', () => {
     );
 
     // International hug request (PT without state_code) hitting 429 error
+    openDrawer(fixture);
     fixture.componentInstance.hugForm.setValue({
       base_name: 'Base Porto',
       church_or_district: '',
@@ -263,7 +321,9 @@ describe('AbracosPageComponent', () => {
     });
     fixture.detectChanges();
 
-    const form = el.querySelector<HTMLFormElement>('form[data-testid="hug-request-form"]');
+    const form = document.body.querySelector<HTMLFormElement>(
+      'form[data-testid="hug-request-form"]',
+    );
     form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
@@ -280,9 +340,331 @@ describe('AbracosPageComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(el.querySelector('[data-testid="hug-request-error"]')?.textContent).toContain(
+    expect(document.body.querySelector('[data-testid="hug-request-error"]')?.textContent).toContain(
       'Aguarde alguns segundos',
     );
+    httpMock.verify();
+  });
+
+  const VALID_REQUEST = {
+    base_name: 'Base Lamed',
+    church_or_district: '',
+    city: 'Curitiba',
+    country_code: 'BR',
+    state_code: 'PR',
+    message: 'Abraço especial para nossa base!',
+    honeypot: '',
+  };
+
+  it('ignora segundo envio enquanto submitting e mantém o drawer aberto ao clicar no backdrop', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+    openDrawer(fixture);
+
+    fixture.componentInstance.hugForm.setValue(VALID_REQUEST);
+    fixture.componentInstance.onSubmitRequest();
+    fixture.componentInstance.onSubmitRequest();
+    fixture.detectChanges();
+
+    const post = httpMock.expectOne('/api/teen-bases/requests'); // falha se houver 2 POSTs
+    expect(
+      document.body
+        .querySelector('form[data-testid="hug-request-form"]')
+        ?.getAttribute('aria-busy'),
+    ).toBe('true');
+
+    document.body.querySelector<HTMLElement>('.lmd-drawer-backdrop')!.click();
+    fixture.detectChanges();
+    expect(drawerPanel()).not.toBeNull();
+
+    post.flush({ id: 'hr-1', status: 'pending' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.submitting()).toBe(false);
+
+    document.body.querySelector<HTMLElement>('.lmd-drawer-backdrop')!.click();
+    fixture.detectChanges();
+    expect(drawerPanel()).toBeNull();
+    httpMock.verify();
+  });
+
+  it('sucesso: mostra protocolo no drawer, foca o painel de sucesso e permite novo pedido', async () => {
+    const { fixture, httpMock, toast } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+    openDrawer(fixture);
+
+    fixture.componentInstance.hugForm.setValue(VALID_REQUEST);
+    fixture.componentInstance.onSubmitRequest();
+    httpMock.expectOne('/api/teen-bases/requests').flush({ id: 'hr-7', status: 'pending' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const success = document.body.querySelector<HTMLElement>('[data-testid="hug-request-success"]');
+    expect(success?.textContent).toContain('hr-7');
+    expect(document.activeElement).toBe(success);
+    expect(toast.toasts().some((t) => t.message.includes('hr-7'))).toBe(true);
+
+    document.body
+      .querySelector<HTMLButtonElement>('[data-testid="hug-new-request"] button')!
+      .click();
+    fixture.detectChanges();
+    expect(document.body.querySelector('form[data-testid="hug-request-form"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="hug-request-success"]')).toBeNull();
+    httpMock.verify();
+  });
+
+  it('erro 5xx: mantém os dados digitados e mostra mensagem inline', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+    openDrawer(fixture);
+
+    fixture.componentInstance.hugForm.setValue(VALID_REQUEST);
+    fixture.componentInstance.onSubmitRequest();
+    httpMock
+      .expectOne('/api/teen-bases/requests')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(document.body.querySelector('[data-testid="hug-request-error"]')).not.toBeNull();
+    expect(fixture.componentInstance.hugForm.getRawValue().base_name).toBe('Base Lamed');
+    httpMock.verify();
+  });
+
+  it('chips de países: aria-pressed alterna, filtram o ranking e o chip ativo limpa o filtro', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const chip = el.querySelector<HTMLButtonElement>('[data-testid="intl-country-PT"]')!;
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(chip.textContent).toContain('Portugal');
+
+    chip.click();
+    httpMock
+      .expectOne(
+        (r) => r.url === '/api/teen-bases/ranking' && r.params.get('country_code') === 'PT',
+      )
+      .flush(MOCK_BASES.filter((b) => b.country_code === 'PT'));
+    fixture.detectChanges();
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+
+    chip.click();
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking' && !r.params.has('country_code'))
+      .flush(MOCK_BASES);
+    fixture.detectChanges();
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    httpMock.verify();
+  });
+
+  it('sem países internacionais: o card "Abraços pelo Mundo" não aparece', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock, MOCK_BASES, { ...MOCK_KPIS, international_counts: {} });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#abracos-world-heading')).toBeNull();
+    expect(el.textContent).not.toContain('Abraços pelo Mundo');
+    httpMock.verify();
+  });
+
+  it('layout: mapa e ranking no mesmo grid, na ordem mapa -> chips -> pódio -> lista', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const grid = el.querySelector('[data-testid="abracos-explorer"]')!;
+    const map = grid.querySelector('lmd-brazil-map')!;
+    const chips = grid.querySelector('#abracos-world-heading')!;
+    const podium = grid.querySelector('[data-testid="abracos-podium"]')!;
+    const list = grid.querySelector('[data-testid="abracos-ranking-table"]')!;
+
+    const before = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(map, chips)).toBe(true);
+    expect(before(chips, podium)).toBe(true);
+    expect(before(podium, list)).toBe(true);
+    expect(grid.querySelector('[data-testid="abracos-map-col"] lmd-brazil-map')).not.toBeNull();
+    expect(
+      grid.querySelector('[data-testid="abracos-ranking-col"] [data-testid="abracos-podium"]'),
+    ).not.toBeNull();
+    httpMock.verify();
+  });
+
+  it('ranking: contagem aria-live usa items.length e acompanha filtros', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const count = el.querySelector<HTMLElement>('[data-testid="abracos-ranking-count"]')!;
+    expect(count.getAttribute('aria-live')).toBe('polite');
+    expect(count.textContent?.trim()).toBe('4 bases encontradas');
+
+    fixture.componentInstance.onSearchChange('Campinas');
+    fixture.detectChanges();
+    expect(count.textContent?.trim()).toBe('Carregando bases…');
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking' && r.params.get('q') === 'Campinas')
+      .flush([MOCK_BASES[0]]);
+    fixture.detectChanges();
+    expect(count.textContent?.trim()).toBe('1 base encontrada');
+    httpMock.verify();
+  });
+
+  it('ranking: com 100 itens não afirma total (limite do backend)', async () => {
+    const { fixture, httpMock } = await setup();
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...MOCK_BASES[0]!, id: `tb-${i}` }));
+    flushInitial(httpMock, many);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="abracos-ranking-count"]')
+        ?.textContent,
+    ).toContain('Mostrando as 100 primeiras bases');
+    httpMock.verify();
+  });
+
+  it('ranking: filtros não fixos (não colidem com o cabeçalho) e CTA do ranking abre o drawer', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const filters = el.querySelector<HTMLElement>('[data-testid="abracos-filters"]')!;
+    expect(filters.className).not.toContain('sticky');
+    expect(filters.querySelector('lmd-search-bar')).not.toBeNull();
+    expect(filters.querySelectorAll('lmd-select')).toHaveLength(2);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="ranking-request-cta"] button')!.click();
+    fixture.detectChanges();
+    expect(drawerPanel()).not.toBeNull();
+    httpMock.verify();
+  });
+
+  const podiumCards = async (count: number): Promise<number | null> => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock, MOCK_BASES.slice(0, count));
+    fixture.detectChanges();
+    const podium = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="abracos-podium"]',
+    );
+    httpMock.verify();
+    return podium ? podium.querySelectorAll('lmd-notched-card').length : null;
+  };
+
+  it('pódio: 0 bases não renderiza o pódio', async () => {
+    expect(await podiumCards(0)).toBeNull();
+  });
+
+  it('pódio: 1 base renderiza só 1 card', async () => {
+    expect(await podiumCards(1)).toBe(1);
+  });
+
+  it('pódio: 2 bases renderizam só 2 cards', async () => {
+    expect(await podiumCards(2)).toBe(2);
+  });
+
+  it('localização: país não-BR sem state_code não imprime vírgula solta', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const table = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="abracos-ranking-table"]',
+    );
+    expect(table?.textContent).toContain('Lisboa · Portugal');
+    expect(table?.textContent).not.toContain(', Portugal');
+    httpMock.verify();
+  });
+
+  it('pódio e lista usam data-sticky-offset (foco não fica atrás da faixa sticky, WCAG 2.4.11)', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="abracos-podium"]')?.hasAttribute('data-sticky-offset')).toBe(
+      true,
+    );
+    expect(el.querySelector('.abracos-ranking-list')?.hasAttribute('data-sticky-offset')).toBe(true);
+    httpMock.verify();
+  });
+
+  const buttonByText = (root: ParentNode, text: string) =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes(text),
+    );
+
+  it('vazio com filtros: oferece "Limpar filtros"; vazio sem filtros: convida a pedir um abraço', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock, []);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Nenhuma base encontrada');
+    const invite = buttonByText(el.querySelector('.abracos-ranking-list')!, 'Pedir um abraço');
+    expect(invite).toBeDefined();
+    invite!.click();
+    fixture.detectChanges();
+    expect(drawerPanel()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSearchChange('xyz');
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking' && r.params.get('q') === 'xyz')
+      .flush([]);
+    fixture.detectChanges();
+    expect(
+      buttonByText(el.querySelector('.abracos-ranking-list')!, 'Limpar filtros'),
+    ).toBeDefined();
+    expect(el.textContent).toContain('Nenhuma base encontrada para os filtros selecionados');
+    httpMock.verify();
+  });
+
+  it('erro: mostra "Tentar de novo" e refaz a requisição', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne('/api/teen-bases/kpis').flush(MOCK_KPIS);
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking')
+      .flush('x', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const retry = buttonByText(el, 'Tentar de novo');
+    expect(retry).toBeDefined();
+    retry!.click();
+    fixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/teen-bases/ranking').flush(MOCK_BASES);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="abracos-ranking-table"]')).not.toBeNull();
+    httpMock.verify();
+  });
+
+  it('loading: aria-busy na lista ao refiltrar e KPI zero mostra frase de incentivo', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock, MOCK_BASES, { ...MOCK_KPIS, total_hugs: 0 });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="kpi-zero-hint"]')?.textContent).toContain('Seja');
+    const list = el.querySelector('.abracos-ranking-list')!;
+    expect(list.getAttribute('aria-busy')).toBe('false');
+
+    fixture.componentInstance.onSearchChange('Campinas');
+    fixture.detectChanges();
+    expect(list.getAttribute('aria-busy')).toBe('true');
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking' && r.params.get('q') === 'Campinas')
+      .flush([MOCK_BASES[0]]);
+    fixture.detectChanges();
+    expect(list.getAttribute('aria-busy')).toBe('false');
     httpMock.verify();
   });
 });

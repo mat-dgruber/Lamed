@@ -221,7 +221,7 @@ const TIMELINE_MILESTONES: readonly TimelineMilestone[] = [
     current: true,
     title: 'Ecossistema Lamed (@Lamed148)',
     description:
-      'Roteiro Teen semanal em vídeo, Artigos Exegéticos, Bundles gratuitos, Guia de Estudos e Mapa de Abraços Teen.',
+      'Roteiro Teen semanal em vídeo, Artigos Exegéticos, Bundles gratuitos e Mapa de Abraços Teen.',
   },
 ];
 

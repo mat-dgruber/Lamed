@@ -16,7 +16,6 @@ export const LAMED_NAV_LINKS: readonly LamedNavLink[] = [
   { label: 'Artigos', path: '/artigos' },
   { label: 'Materiais Extras', path: '/materiais-extras' },
   { label: 'Vídeos', path: '/videos' },
-  { label: 'Guia de Estudos', path: '/guia-de-estudos' },
   { label: 'Abraços', path: '/abracos' },
   { label: 'Sobre', path: '/sobre' },
 ];
