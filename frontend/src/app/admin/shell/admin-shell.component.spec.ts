@@ -69,22 +69,22 @@ describe('AdminShellComponent', () => {
     const adminCtx = setup({ uid: 'u1', role: 'admin', authenticated: true });
     const adminText = (adminCtx.fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(adminText).toContain('Visão Geral');
-    expect(adminText).toContain('Bundles');
+    expect(adminText).toContain('Materiais da Semana');
     expect(adminText).toContain('Artigos');
     expect(adminText).toContain('Vídeos');
     expect(adminText).toContain('Abraços');
-    expect(adminText).toContain('Armazenamento');
-    expect(adminText).toContain('Equipe & Auditoria');
+    expect(adminText).toContain('Arquivos & Cache');
+    expect(adminText).toContain('Equipe & Histórico');
 
     TestBed.resetTestingModule();
 
     const editorCtx = setup({ uid: 'u2', role: 'editor', authenticated: true });
     const editorText = (editorCtx.fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(editorText).toContain('Visão Geral');
-    expect(editorText).toContain('Bundles');
+    expect(editorText).toContain('Materiais da Semana');
     expect(editorText).toContain('Artigos');
-    expect(editorText).not.toContain('Armazenamento');
-    expect(editorText).not.toContain('Equipe & Auditoria');
+    expect(editorText).not.toContain('Arquivos & Cache');
+    expect(editorText).not.toContain('Equipe & Histórico');
   });
 
   it('renders theme switcher and toggles collapsible sidebar & mobile drawer', () => {

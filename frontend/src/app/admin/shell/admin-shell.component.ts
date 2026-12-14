@@ -34,20 +34,20 @@ const OVERVIEW_TIMEOUT_MS = 5000;
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { id: 'overview', icon: 'grid', label: 'Visão Geral', path: '/admin', exact: true, adminOnly: false },
-  { id: 'bundles', icon: 'box', label: 'Bundles', path: '/admin/bundles', exact: false, adminOnly: false },
+  { id: 'bundles', icon: 'box', label: 'Materiais da Semana', path: '/admin/bundles', exact: false, adminOnly: false },
   { id: 'articles', icon: 'doc', label: 'Artigos', path: '/admin/articles', exact: false, adminOnly: false },
   { id: 'videos', icon: 'video', label: 'Vídeos', path: '/admin/videos', exact: false, adminOnly: false },
   { id: 'abracos', icon: 'heart', label: 'Abraços', path: '/admin/abracos', exact: false, adminOnly: false },
   {
     id: 'storage', icon: 'database',
-    label: 'Armazenamento',
+    label: 'Arquivos & Cache',
     path: '/admin/storage',
     exact: false,
     adminOnly: true,
   },
   {
     id: 'settings', icon: 'shield',
-    label: 'Equipe & Auditoria',
+    label: 'Equipe & Histórico',
     path: '/admin/settings',
     exact: false,
     adminOnly: true,
