@@ -97,21 +97,21 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               <a
                 routerLink="/admin/articles"
                 [queryParams]="{ action: 'new' }"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="doc" [size]="16" />
                 Novo Artigo
               </a>
               <a
                 routerLink="/admin/videos"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="video" [size]="16" />
                 Sincronizar YouTube
               </a>
               <a
                 routerLink="/admin/abracos"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="heart" [size]="16" />
                 +1 Abraço

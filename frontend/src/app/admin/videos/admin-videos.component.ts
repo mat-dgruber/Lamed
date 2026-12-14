@@ -141,7 +141,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
               [class.bg-[var(--brand-action)]]="typeFilter() === 'all'"
               [class.text-[var(--text-on-action)]]="typeFilter() === 'all'"
               [class.border-[var(--brand-action)]]="typeFilter() === 'all'"
-              [class.border-[var(--border-strong)]]="typeFilter() !== 'all'"
+              [class.border-[var(--border-control)]]="typeFilter() !== 'all'"
               [class.text-[var(--text-primary)]]="typeFilter() !== 'all'"
             >
               Todos
@@ -155,7 +155,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
               [class.bg-[var(--brand-action)]]="typeFilter() === 'aulas'"
               [class.text-[var(--text-on-action)]]="typeFilter() === 'aulas'"
               [class.border-[var(--brand-action)]]="typeFilter() === 'aulas'"
-              [class.border-[var(--border-strong)]]="typeFilter() !== 'aulas'"
+              [class.border-[var(--border-control)]]="typeFilter() !== 'aulas'"
               [class.text-[var(--text-primary)]]="typeFilter() !== 'aulas'"
             >
               Aulas
@@ -169,7 +169,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
               [class.bg-[var(--brand-action)]]="typeFilter() === 'shorts'"
               [class.text-[var(--text-on-action)]]="typeFilter() === 'shorts'"
               [class.border-[var(--brand-action)]]="typeFilter() === 'shorts'"
-              [class.border-[var(--border-strong)]]="typeFilter() !== 'shorts'"
+              [class.border-[var(--border-control)]]="typeFilter() !== 'shorts'"
               [class.text-[var(--text-primary)]]="typeFilter() !== 'shorts'"
             >
               Shorts
@@ -233,7 +233,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
                             placeholder="YYYY-Q#-L##"
                             class="tabular-nums min-h-[44px] w-36 rounded-lg border bg-[var(--bg-surface)] px-3 text-xs font-mono text-[var(--text-primary)]"
                             [class.border-[var(--status-danger)]]="!!lessonValidationError()"
-                            [class.border-[var(--border-strong)]]="!lessonValidationError()"
+                            [class.border-[var(--border-control)]]="!lessonValidationError()"
                           />
                           <button
                             type="button"
@@ -247,7 +247,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
                           <button
                             type="button"
                             (click)="cancelEditLesson()"
-                            class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-3 text-xs font-bold text-[var(--text-primary)]"
+                            class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-3 text-xs font-bold text-[var(--text-primary)]"
                           >
                             Cancelar
                           </button>
@@ -332,7 +332,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
             <button
               type="button"
               (click)="historyModalOpen.set(false)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-5 text-sm font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-5 text-sm font-bold text-[var(--text-primary)]"
             >
               Cancelar
             </button>

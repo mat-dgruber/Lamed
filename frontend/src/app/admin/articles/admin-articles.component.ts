@@ -163,7 +163,7 @@ function splitCsvField(raw: string): string[] {
                 [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--border-strong)]]="statusFilter() !== filter.id"
+                [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
                 [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
               >
                 {{ filter.label }} {{ filter.count }}
@@ -214,7 +214,7 @@ function splitCsvField(raw: string): string[] {
               class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
               [class.border-[var(--status-success)]]="article.is_active"
               [class.text-[var(--status-success)]]="article.is_active"
-              [class.border-[var(--border-strong)]]="!article.is_active"
+              [class.border-[var(--border-control)]]="!article.is_active"
               [class.text-[var(--text-muted)]]="!article.is_active"
             >
               {{ article.is_active ? 'Publicado' : 'Rascunho' }}
@@ -327,7 +327,7 @@ function splitCsvField(raw: string): string[] {
                   required
                   [ngModel]="form().summary"
                   (ngModelChange)="patchForm('summary', $event)"
-                  class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
                 ></textarea>
               </div>
 
@@ -478,49 +478,49 @@ function splitCsvField(raw: string): string[] {
                 <button
                   type="button"
                   (click)="wrapSelection('<h2>', '</h2>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   H2
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<h3>', '</h3>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   H3
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<strong>', '</strong>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Negrito
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<em>', '</em>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Itálico
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<blockquote>', '</blockquote>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Citação
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<mark>', '</mark>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Destaque
                 </button>
                 <button
                   type="button"
                   (click)="wrapSelection('<ul><li>', '</li></ul>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
                 >
                   Lista
                 </button>
@@ -536,7 +536,7 @@ function splitCsvField(raw: string): string[] {
                   [ngModel]="form().content"
                   (ngModelChange)="patchForm('content', $event)"
                   placeholder="<p>Escreva o estudo aqui. Referências como Salmos 119:105 serão destacadas automaticamente...</p>"
-                  class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
+                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
                 ></textarea>
               </div>
 

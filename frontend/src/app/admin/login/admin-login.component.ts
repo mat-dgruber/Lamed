@@ -79,7 +79,7 @@ export const NEUTRAL_AUTH_ERROR =
               [ngModel]="email()"
               (ngModelChange)="email.set($event)"
               placeholder="equipe@lamed148.com.br"
-              class="min-h-[48px] w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              class="min-h-[48px] w-full rounded-2xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
@@ -106,7 +106,7 @@ export const NEUTRAL_AUTH_ERROR =
               [ngModel]="password()"
               (ngModelChange)="password.set($event)"
               placeholder="Cole ou digite sua senha"
-              class="min-h-[48px] w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              class="min-h-[48px] w-full rounded-2xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
             <p class="mt-1.5 text-xs text-[var(--text-muted)]">
               Compatível com gerenciadores de senha e colagem (Ctrl/Cmd + V).

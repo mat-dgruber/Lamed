@@ -9,7 +9,8 @@
 
 Todas as telas do painel admin foram refinadas em direção A (backoffice denso: busca, filtros com contagem, ordenação, seleção em lote, paginação e ícones) combinada com B (respiro visual). Os formulários de Artigos e Materiais foram reorganizados em duas colunas com barra de ações fixa.
 
-- Suíte completa: **430 passam, 4 falham**. As 4 falhas são as mesmas da baseline (`features/articles/article-detail.component.spec.ts` ×2 e `features/videos/videos-page.component.spec.ts` ×2), todas fora do admin.
+- Suíte completa: **456 passam, 4 falham** (460). As 4 falhas são as mesmas da baseline (`features/articles/article-detail.component.spec.ts` ×2 e `features/videos/videos-page.component.spec.ts` ×2), todas fora do admin.
+- Ondas 1 a 4 (correções de revisão, registradas abaixo) foram aplicadas sobre as fases 1 a 4 do plano.
 - Lint limpo em `src/app/admin` e `src/app/shared/ui`.
 - `ng build` concluído após cada fase.
 
@@ -30,13 +31,19 @@ Todas as telas do painel admin foram refinadas em direção A (backoffice denso:
 | 4 | `b42892c` | Equipe & Histórico: usuários e auditoria em `lmd-data-table` |
 | 4 | `48d3526` | Login: ícone no botão de envio |
 | 13 | `b8a3a91` | `.superpowers/` no `.gitignore` (somente essa linha, a partir do HEAD) |
+| Onda 1 | `a8796b5` | Formulários: Enter bloqueado em artigos, guarda de alterações não salvas, contraste dos controles (`--border-control`), cores dos switches de vídeo, barra de lote em `--bg-sculpt` |
+| Onda 1 | `8b89a75` | Foco: drawer móvel devolve o foco ao gatilho e fica preso no container; paleta ⌘K com navegação por setas e Tab preso |
+| Onda 2 | `9cc927d` | Erros de toast ficam até dispensar (`durationMs: 0`); Abraços mostra estado de erro; artigos e vídeos cancelam a busca anterior |
+| Onda 3 | `462e62c` | Cabeçalho sticky da tabela (wrapper com `overflow-y` próprio); breakpoint de 700px para 768px; `lmd-page-header` em Artigos, Materiais, Vídeos, Equipe e Abraços |
+| Onda 4 | (esta entrega) | Bordas de controles interativos (inputs, botões, chips de filtro) migram de `--border-strong` para `--border-control` em `admin/**`. Containers decorativos mantêm `--border-strong` |
 
 ## Verificação
 
-- Testes por tela (última execução de cada uma): shell 10/10, paleta 5/5, artigos 18/18, materiais 8/8, vídeos 7/7, abraços 8/8, visão geral 6/6, arquivos 5/5, equipe 5/5, login 7/7.
-- Suíte completa: `npm test` → `Tests 4 failed | 430 passed (434)`.
-- Lint: `npx eslint src/app/admin src/app/shared/ui` → sem erros.
-- Build: `npx ng build` → sem erros de template.
+- Admin e data-table (`npm test -- admin data-table`): **135 passam, 14 arquivos**.
+- Suíte completa: `npm test` → `Tests 4 failed | 456 passed (460)`. As 4 falhas são da baseline, fora do admin.
+- Lint: `npx eslint src/app/admin src/app/shared/ui src/app/core/layout` → sem erros.
+- Build: `npx ng build` → concluído.
+- **Não verificado no navegador:** o admin exige login. Sticky do cabeçalho, troca de breakpoint e contraste visual dependem de conferência manual nos três temas (claro, escuro e alto contraste), em 375, 768 e 1280px.
 
 ## Desvios do plano
 
@@ -44,7 +51,7 @@ Todas as telas do painel admin foram refinadas em direção A (backoffice denso:
 2. **Artigos:** a seção "Destaques" não foi separada; continua dentro de "Dados editoriais".
 3. **Materiais:** o painel de importação do Drive continua acima do formulário, e não foi movido para a coluna lateral.
 4. **Vídeos:** não foram escritos três testes novos antes da implementação; apenas a asserção do card mobile foi atualizada (de `video-mobile-card` para `[data-part="cards"] > li`).
-5. **Abraços:** o cabeçalho não foi migrado para `lmd-page-header`.
+5. **Abraços:** o cabeçalho foi migrado para `lmd-page-header` na onda 3 (`462e62c`). Login e o cabeçalho do shell continuam fora do componente, por layout próprio.
 6. **Abraços (correção):** o commit `7ecfa7d` foi feito com um erro de lint (`role-has-required-aria` no combobox). Corrigido em `b459a36`, que restaura `aria-controls` apontando para um wrapper com id.
 
 ## Pendências fora do escopo

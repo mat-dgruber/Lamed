@@ -201,7 +201,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
               @for (item of group.items; track item.id) {
             <a
               [routerLink]="item.path"
-              routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)] border-[var(--border-strong)]"
+              routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)] border-[var(--border-control)]"
               [routerLinkActiveOptions]="{ exact: item.exact }"
               [attr.title]="item.label"
               class="flex min-h-[44px] items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
@@ -311,7 +311,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 aria-label="Abrir menu administrativo"
                 [attr.aria-expanded]="mobileDrawerOpen()"
                 (click)="openDrawer($event)"
-                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] md:hidden"
+                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] md:hidden"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <line x1="3" y1="6" x2="21" y2="6" />
@@ -329,7 +329,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
               <button
                 type="button"
                 aria-label="Buscar no painel (Ctrl ou Cmd K)"
-                class="hidden min-h-[44px] w-full max-w-xs items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] sm:flex"
+                class="hidden min-h-[44px] w-full max-w-xs items-center gap-2 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] sm:flex"
                 (click)="palette.openPalette()"
               >
                 <lmd-icon name="search" [size]="16" />

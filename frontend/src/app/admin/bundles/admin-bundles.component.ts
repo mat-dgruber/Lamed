@@ -138,7 +138,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--border-strong)]]="statusFilter() !== filter.id"
+                [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
                 [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
               >
                 {{ filter.label }} {{ filter.count }}
@@ -175,7 +175,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
               [class.border-[var(--status-success)]]="bundle.is_active"
               [class.text-[var(--status-success)]]="bundle.is_active"
-              [class.border-[var(--border-strong)]]="!bundle.is_active"
+              [class.border-[var(--border-control)]]="!bundle.is_active"
               [class.text-[var(--text-muted)]]="!bundle.is_active"
             >
               {{ bundle.is_active ? 'Ativo' : 'Rascunho' }}
@@ -395,7 +395,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               required
               [ngModel]="form().description"
               (ngModelChange)="patchForm('description', $event)"
-              class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+              class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
             ></textarea>
           </div>
 
@@ -541,7 +541,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                     type="button"
                     aria-label="Remover recurso"
                     (click)="removeResource(idx)"
-                    class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] text-xs font-bold text-[var(--status-danger)] hover:bg-[var(--bg-surface-warm)]"
+                    class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] text-xs font-bold text-[var(--status-danger)] hover:bg-[var(--bg-surface-warm)]"
                   >
                     ✕
                   </button>

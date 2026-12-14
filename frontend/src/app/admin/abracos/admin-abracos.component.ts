@@ -90,7 +90,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             [value]="baseSearch()"
             (input)="onBaseSearchInput($event)"
             placeholder="Digite nome da base, cidade ou igreja..."
-            class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)]"
+            class="min-h-[48px] w-full rounded-[var(--pill-radius)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)]"
           />
         </div>
 
@@ -168,7 +168,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 [class.bg-[var(--brand-action)]]="requestStatus() === tab.id"
                 [class.text-[var(--text-on-action)]]="requestStatus() === tab.id"
                 [class.border-[var(--brand-action)]]="requestStatus() === tab.id"
-                [class.border-[var(--border-strong)]]="requestStatus() !== tab.id"
+                [class.border-[var(--border-control)]]="requestStatus() !== tab.id"
                 [class.text-[var(--text-primary)]]="requestStatus() !== tab.id"
               >
                 {{ tab.label }}
@@ -226,7 +226,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                       [attr.data-testid]="'mark-used-' + req.id"
                       [disabled]="updatingReqId() === req.id"
                       (click)="updateRequestStatus(req, 'used')"
-                      class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)]"
+                      class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-xs font-bold text-[var(--text-primary)]"
                     >
                       Marcar como Usado
                     </button>
@@ -298,7 +298,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 [value]="importContent()"
                 (input)="onImportContentInput($event)"
                 placeholder="name,church_or_district,city,state_code,country_code,hugs_count"
-                class="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--text-primary)]"
+                class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--text-primary)]"
               ></textarea>
             </div>
 
@@ -454,7 +454,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               [value]="mergePhrase()"
               (input)="mergePhrase.set($any($event.target).value)"
               placeholder="MESCLAR"
-              class="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm font-bold text-[var(--text-primary)]"
             />
           </div>
 
@@ -462,7 +462,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             <button
               type="button"
               (click)="mergeModalOpen.set(false)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-5 text-sm font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-5 text-sm font-bold text-[var(--text-primary)]"
             >
               Cancelar
             </button>

@@ -133,7 +133,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
               <button
                 type="button"
                 (click)="clearSelection()"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-xs font-bold text-[var(--text-primary)]"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-xs font-bold text-[var(--text-primary)]"
               >
                 Limpar seleção
               </button>
@@ -159,7 +159,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
                 [class.bg-[var(--brand-action)]]="activeFilter() === filter.id"
                 [class.text-[var(--text-on-action)]]="activeFilter() === filter.id"
                 [class.border-[var(--brand-action)]]="activeFilter() === filter.id"
-                [class.border-[var(--border-strong)]]="activeFilter() !== filter.id"
+                [class.border-[var(--border-control)]]="activeFilter() !== filter.id"
                 [class.text-[var(--text-primary)]]="activeFilter() !== filter.id"
               >
                 {{ filter.label }}
@@ -315,7 +315,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
             <button
               type="button"
               (click)="deleteModalOpen.set(false)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-5 text-sm font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-5 text-sm font-bold text-[var(--text-primary)]"
             >
               Cancelar
             </button>

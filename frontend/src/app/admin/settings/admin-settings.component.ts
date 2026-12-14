@@ -96,7 +96,7 @@ import {
               [value]="targetInput()"
               (input)="targetInput.set($any($event.target).value)"
               placeholder="editor@lamed148.com.br"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)]"
             />
           </div>
 
@@ -272,7 +272,7 @@ import {
             <button
               type="button"
               (click)="revokeModalOpen.set(false)"
-              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-sm font-bold text-[var(--text-primary)]"
             >
               Cancelar
             </button>
