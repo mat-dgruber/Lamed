@@ -17,7 +17,9 @@ import { ArticleRichTextComponent } from '../../features/articles/article-rich-t
 import {
   BulkResult,
   DataColumn,
+  FormSection,
   LmdBulkDirective,
+  LmdFormLayoutComponent,
   LmdCellDirective,
   LmdDataTableComponent,
   LmdIconComponent,
@@ -93,6 +95,7 @@ function splitCsvField(raw: string): string[] {
     PillButtonComponent,
     SearchBarComponent,
     LmdDataTableComponent,
+    LmdFormLayoutComponent,
     LmdCellDirective,
     LmdRowActionsDirective,
     LmdBulkDirective,
@@ -265,10 +268,10 @@ function splitCsvField(raw: string): string[] {
           </ng-template>
         </lmd-data-table>
       } @else {
-        <form (ngSubmit)="onSaveArticle()" class="grid gap-6 lg:grid-cols-12">
-          <!-- Coluna Principal: Metadados & Editor Rich Text -->
-          <div class="space-y-5 lg:col-span-7">
-            <section class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+        <form (ngSubmit)="onSaveArticle()" class="space-y-6">
+          <lmd-form-layout [sections]="formSections">
+            <div class="space-y-5">
+            <section id="dados" class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Dados Editoriais & Taxonomia</h2>
 
               <div class="grid gap-4 sm:grid-cols-2">
@@ -466,7 +469,7 @@ function splitCsvField(raw: string): string[] {
             </section>
 
             <!-- Editor Rich Text -->
-            <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="conteudo" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Editor Rich Text</h2>
                 <span class="text-xs font-semibold text-[var(--text-muted)]">
@@ -540,7 +543,13 @@ function splitCsvField(raw: string): string[] {
                 ></textarea>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+            </section>
+            </div>
+
+            <div aside class="space-y-5">
+              <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+                <h2 class="text-base font-extrabold text-[var(--text-primary)]">Publicação</h2>
+                <div class="flex flex-wrap items-center justify-between gap-4">
                 <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-bold text-[var(--text-primary)]">
                   <input
                     type="checkbox"
@@ -552,22 +561,11 @@ function splitCsvField(raw: string): string[] {
                   Publicar artigo imediatamente
                 </label>
 
-                <div class="flex items-center gap-2.5">
-                  <lmd-pill-button variant="ghost" size="md" (clicked)="backToList()">
-                    Cancelar
-                  </lmd-pill-button>
-                  <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving()">
-                    Salvar Artigo
-                  </lmd-pill-button>
                 </div>
-              </div>
-            </section>
-          </div>
+              </section>
 
-          <!-- Coluna Lateral: Upload WebP via Canvas + Preview OG + Preview Sanitizado -->
-          <aside class="space-y-5 lg:col-span-5">
             <!-- Capa WebP client-side -->
-            <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="midia" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-base font-extrabold text-[var(--text-primary)]">
                 Capa & Otimização WebP (Canvas)
               </h2>
@@ -670,7 +668,33 @@ function splitCsvField(raw: string): string[] {
                 }
               </div>
             </section>
-          </aside>
+            </div>
+
+            <div actions class="flex items-center justify-end gap-2.5">
+              <lmd-pill-button variant="ghost" size="md" (clicked)="backToList()">
+                Cancelar
+              </lmd-pill-button>
+              <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving()">
+                Salvar Artigo
+              </lmd-pill-button>
+            </div>
+
+            <section id="perigo" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+              <h2 class="text-base font-extrabold text-[var(--text-primary)]">Zona de perigo</h2>
+              @if (isAdmin() && form().id) {
+                <p class="text-xs text-[var(--text-muted)]">
+                  A exclusão é permanente. Você precisará digitar EXCLUIR para confirmar.
+                </p>
+                <div>
+                  <lmd-pill-button variant="wine" size="md" (clicked)="openDeleteFromForm()">
+                    Excluir artigo
+                  </lmd-pill-button>
+                </div>
+              } @else {
+                <p class="text-xs text-[var(--text-muted)]">Apenas administradores podem excluir artigos.</p>
+              }
+            </section>
+          </lmd-form-layout>
         </form>
       }
 
@@ -786,7 +810,13 @@ export class AdminArticlesComponent implements OnInit {
   readonly lastWebpStats = signal<WebpConversionResult | null>(null);
 
   readonly deleteModalOpen = signal(false);
-  readonly articleToDelete = signal<ArticleSummary | null>(null);
+  readonly articleToDelete = signal<Pick<ArticleSummary, 'id' | 'title'> | null>(null);
+  readonly formSections: readonly FormSection[] = [
+    { id: 'dados', label: 'Dados editoriais' },
+    { id: 'conteudo', label: 'Conteúdo' },
+    { id: 'midia', label: 'Capa e mídia' },
+    { id: 'perigo', label: 'Zona de perigo' },
+  ];
   readonly deleteConfirmationText = signal('');
   readonly deleting = signal(false);
   readonly canConfirmDelete = computed(
@@ -1049,7 +1079,14 @@ export class AdminArticlesComponent implements OnInit {
     });
   }
 
-  openDeleteModal(article: ArticleSummary): void {
+  openDeleteFromForm(): void {
+    const current = this.form();
+    if (current.id) {
+      this.openDeleteModal({ id: current.id, title: current.title });
+    }
+  }
+
+  openDeleteModal(article: Pick<ArticleSummary, 'id' | 'title'>): void {
     this.articleToDelete.set(article);
     this.deleteConfirmationText.set('');
     this.deleteModalOpen.set(true);
@@ -1074,6 +1111,9 @@ export class AdminArticlesComponent implements OnInit {
             this.viewState.set('empty');
           }
           this.toast.success('Artigo excluído permanentemente.');
+          if (this.mode() === 'form') {
+            this.backToList();
+          }
         },
         error: () => {
           this.toast.danger('Não foi possível excluir o artigo.');

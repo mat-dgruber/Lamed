@@ -433,5 +433,44 @@ describe('AdminArticlesComponent', () => {
       expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('formulário com lmd-form-layout', () => {
+    it('renders the form inside lmd-form-layout with a section nav', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('lmd-form-layout')).not.toBeNull();
+      const nav = host.querySelector('nav[aria-label="Seções do formulário"]');
+      expect(nav?.querySelector('a[href="#dados"]')).not.toBeNull();
+      expect(nav?.querySelector('a[href="#perigo"]')).not.toBeNull();
+    });
+
+    it('keeps save in the sticky actions bar', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      const region = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="region"][aria-label="Ações do formulário"]',
+      );
+      expect(region?.textContent).toContain('Salvar Artigo');
+    });
+
+    it('requires typing the confirmation before deleting from the danger zone', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      fixture.componentInstance.openEditForm('art-1');
+      fixture.detectChanges();
+
+      fixture.componentInstance.openDeleteFromForm();
+      fixture.componentInstance.confirmDelete();
+      expect(adminApiMock.deleteArticle).not.toHaveBeenCalled();
+
+      fixture.componentInstance.deleteConfirmationText.set('EXCLUIR');
+      fixture.componentInstance.confirmDelete();
+      expect(adminApiMock.deleteArticle).toHaveBeenCalledWith('art-1');
+    });
+  });
 });
 
