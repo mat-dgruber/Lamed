@@ -8,7 +8,15 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
-import { KpiCardComponent, PillButtonComponent, StateViewComponent, ViewState } from '../../shared/ui';
+import {
+  KpiCardComponent,
+  LmdIconComponent,
+  LmdPageHeaderComponent,
+  LmdStatusPillComponent,
+  PillButtonComponent,
+  StateViewComponent,
+  ViewState,
+} from '../../shared/ui';
 import {
   AdminAnalyticsOverview,
   AdminApiService,
@@ -20,24 +28,23 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
 @Component({
   selector: 'lmd-admin-dashboard',
   standalone: true,
-  imports: [RouterLink, KpiCardComponent, PillButtonComponent, StateViewComponent],
+  imports: [
+    RouterLink,
+    KpiCardComponent,
+    PillButtonComponent,
+    StateViewComponent,
+    LmdIconComponent,
+    LmdPageHeaderComponent,
+    LmdStatusPillComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <header class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Operação Editorial & Telemetria
-          </p>
-          <h1 class="mt-1 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
-            Visão Geral
-          </h1>
-        </div>
-
-        <lmd-pill-button variant="ghost" size="sm" (clicked)="loadDashboard()">
+      <lmd-page-header title="Visão Geral" eyebrow="Operação Editorial & Telemetria">
+        <lmd-pill-button actions variant="ghost" size="sm" (clicked)="loadDashboard()">
           Atualizar indicadores
         </lmd-pill-button>
-      </header>
+      </lmd-page-header>
 
       <lmd-state-view
         [state]="viewState()"
@@ -78,12 +85,13 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               </p>
             </div>
 
-            <div class="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div aria-label="Atalhos rápidos da semana" class="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <a
                 routerLink="/admin/bundles"
                 [queryParams]="{ importDrive: '1' }"
                 class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--brand-action)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)]"
               >
+                <lmd-icon name="upload" [size]="16" />
                 Importar Pasta do Drive
               </a>
               <a
@@ -91,18 +99,21 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
                 [queryParams]="{ action: 'new' }"
                 class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
+                <lmd-icon name="doc" [size]="16" />
                 Novo Artigo
               </a>
               <a
                 routerLink="/admin/videos"
                 class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
+                <lmd-icon name="video" [size]="16" />
                 Sincronizar YouTube
               </a>
               <a
                 routerLink="/admin/abracos"
                 class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
+                <lmd-icon name="heart" [size]="16" />
                 +1 Abraço
               </a>
             </div>
@@ -228,7 +239,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
                 Firestore (/readyz)
               </p>
               <p class="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
-                {{ health()?.firestore_ok ? 'Operacional' : 'Atenção / Degradado' }}
+                <lmd-status-pill [tone]="health()?.firestore_ok ? 'success' : 'warning'">{{ health()?.firestore_ok ? 'Funcionando' : 'Degradado' }}</lmd-status-pill>
               </p>
             </div>
             <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
@@ -236,7 +247,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
                 Google Drive API
               </p>
               <p class="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
-                {{ health()?.drive_ok ? 'Conectado (readonly)' : 'Indisponível' }}
+                <lmd-status-pill [tone]="health()?.drive_ok ? 'success' : 'danger'">{{ health()?.drive_ok ? 'Funcionando' : 'Indisponível' }}</lmd-status-pill>
               </p>
             </div>
             <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">

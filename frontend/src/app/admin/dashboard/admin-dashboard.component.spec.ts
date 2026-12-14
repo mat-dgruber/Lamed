@@ -135,4 +135,21 @@ describe('AdminDashboardComponent', () => {
     retryBtn.click();
     expect(adminApiMock.getAnalyticsOverview).toHaveBeenCalledTimes(2);
   });
+
+  it('renders an icon in each weekly shortcut', () => {
+    const { fixture } = setup();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelectorAll('[aria-label="Atalhos rápidos da semana"] lmd-icon').length).toBe(4);
+  });
+
+  it('integration status shows pill with text, not only color', () => {
+    const { fixture } = setup();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const pills = host.querySelectorAll('[aria-label="Saúde do sistema"] lmd-status-pill');
+    expect(pills.length).toBe(2);
+    expect(pills[1].textContent?.trim()).toBe('Funcionando');
+  });
 });
+
