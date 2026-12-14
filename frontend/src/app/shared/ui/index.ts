@@ -30,3 +30,4 @@ export * from './count-up.component';
 export * from './icon/icon.component';
 export * from './status-pill/status-pill.component';
 export * from './page-header/page-header.component';
+export * from './utils/run-bulk';
