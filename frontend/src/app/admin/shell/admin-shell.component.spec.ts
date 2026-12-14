@@ -2,10 +2,12 @@ import { Component } from '@angular/core';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeoService } from '../../core/seo/seo.service';
 import { AdminApiService, AdminSessionUser } from '../admin-api.service';
+import { By } from '@angular/platform-browser';
+import { AdminCommandPaletteComponent } from './admin-command-palette.component';
 import { AdminShellComponent } from './admin-shell.component';
 
 @Component({ standalone: true, template: '<p>Child Route</p>' })
@@ -16,7 +18,12 @@ describe('AdminShellComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function setup(user: AdminSessionUser) {
+  const OVERVIEW = { total_bundles: 12, total_articles: 143 };
+
+  function setup(
+    user: AdminSessionUser,
+    overview: () => Observable<unknown> = () => of(OVERVIEW),
+  ) {
     const sessionSig = signal<AdminSessionUser | null>(user);
     const adminApiMock = {
       sessionUser: sessionSig.asReadonly(),
@@ -26,6 +33,7 @@ describe('AdminShellComponent', () => {
         sessionSig.set(null);
         return of(undefined);
       }),
+      getAnalyticsOverview: vi.fn().mockImplementation(overview),
     };
 
     TestBed.configureTestingModule({
@@ -135,5 +143,51 @@ describe('AdminShellComponent', () => {
     fixture.componentInstance.mobileDrawerOpen.set(true);
     fixture.componentInstance.onEscape();
     expect(fixture.componentInstance.mobileDrawerOpen()).toBe(false);
+  });
+
+  it('shows an icon for every nav item of the admin', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav[aria-label="Seções do painel"]')!;
+
+    expect(nav.querySelectorAll('lmd-icon').length).toBe(7);
+  });
+
+  it('shows bundles and articles counts from the overview', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('143');
+    expect(text).toContain('12');
+  });
+
+  it('hides counts when the overview call fails', () => {
+    const { fixture } = setup(
+      { uid: 'u1', role: 'admin', authenticated: true },
+      () => throwError(() => new Error('timeout')),
+    );
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).not.toContain('143');
+    expect(text).toContain('Artigos');
+  });
+
+  it('shows the current section in the breadcrumb', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const crumb = (fixture.nativeElement as HTMLElement).querySelector('nav[aria-label="Você está em"]')!;
+
+    expect(crumb.textContent).toContain('Visão Geral');
+  });
+
+  it('opens the command palette from the topbar trigger', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="Buscar no painel (Ctrl ou Cmd K)"]',
+    )!;
+    trigger.click();
+    fixture.detectChanges();
+
+    const palette = fixture.debugElement.query(By.directive(AdminCommandPaletteComponent))
+      .componentInstance as AdminCommandPaletteComponent;
+    expect(palette.open()).toBe(true);
   });
 });

@@ -7,16 +7,19 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, of, timeout } from 'rxjs';
 import { SeoService } from '../../core/seo/seo.service';
 import {
+  LmdIconComponent,
+  LmdIconName,
   PillButtonComponent,
-  SearchBarComponent,
   ThemeSwitcherComponent,
   ToastService,
 } from '../../shared/ui';
 import { AdminApiService } from '../admin-api.service';
+import { AdminCommandPaletteComponent, PaletteItem } from './admin-command-palette.component';
 
 export interface AdminNavItem {
   readonly id: string;
@@ -24,23 +27,26 @@ export interface AdminNavItem {
   readonly path: string;
   readonly exact: boolean;
   readonly adminOnly: boolean;
+  readonly icon: LmdIconName;
 }
 
+const OVERVIEW_TIMEOUT_MS = 5000;
+
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
-  { id: 'overview', label: 'Visão Geral', path: '/admin', exact: true, adminOnly: false },
-  { id: 'bundles', label: 'Bundles', path: '/admin/bundles', exact: false, adminOnly: false },
-  { id: 'articles', label: 'Artigos', path: '/admin/articles', exact: false, adminOnly: false },
-  { id: 'videos', label: 'Vídeos', path: '/admin/videos', exact: false, adminOnly: false },
-  { id: 'abracos', label: 'Abraços', path: '/admin/abracos', exact: false, adminOnly: false },
+  { id: 'overview', icon: 'grid', label: 'Visão Geral', path: '/admin', exact: true, adminOnly: false },
+  { id: 'bundles', icon: 'box', label: 'Bundles', path: '/admin/bundles', exact: false, adminOnly: false },
+  { id: 'articles', icon: 'doc', label: 'Artigos', path: '/admin/articles', exact: false, adminOnly: false },
+  { id: 'videos', icon: 'video', label: 'Vídeos', path: '/admin/videos', exact: false, adminOnly: false },
+  { id: 'abracos', icon: 'heart', label: 'Abraços', path: '/admin/abracos', exact: false, adminOnly: false },
   {
-    id: 'storage',
+    id: 'storage', icon: 'database',
     label: 'Armazenamento',
     path: '/admin/storage',
     exact: false,
     adminOnly: true,
   },
   {
-    id: 'settings',
+    id: 'settings', icon: 'shield',
     label: 'Equipe & Auditoria',
     path: '/admin/settings',
     exact: false,
@@ -56,7 +62,8 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     RouterLinkActive,
     RouterOutlet,
     ThemeSwitcherComponent,
-    SearchBarComponent,
+    LmdIconComponent,
+    AdminCommandPaletteComponent,
     PillButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,6 +152,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   `,
   template: `
     <div class="lmd-admin-frame">
+      <lmd-admin-command-palette #palette [items]="paletteItems()" />
       <aside
         aria-label="Menu administrativo"
         class="lmd-admin-sidebar"
@@ -201,57 +209,11 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
               [attr.title]="item.label"
               class="flex min-h-[44px] items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
             >
-              <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
-                @switch (item.id) {
-                  @case ('overview') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="3" y="3" width="7" height="9" rx="1" />
-                      <rect x="14" y="3" width="7" height="5" rx="1" />
-                      <rect x="14" y="12" width="7" height="9" rx="1" />
-                      <rect x="3" y="16" width="7" height="5" rx="1" />
-                    </svg>
-                  }
-                  @case ('bundles') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                      <path d="m3.3 7 8.7 5 8.7-5" />
-                      <path d="M12 22V12" />
-                    </svg>
-                  }
-                  @case ('articles') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-                      <path d="M14 2v6h6" />
-                      <path d="M8 13h8" />
-                      <path d="M8 17h8" />
-                    </svg>
-                  }
-                  @case ('videos') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="2" y="5" width="20" height="14" rx="2" />
-                      <polygon points="10 9 16 12 10 15 10 9" />
-                    </svg>
-                  }
-                  @case ('abracos') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                    </svg>
-                  }
-                  @case ('storage') {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <ellipse cx="12" cy="5" rx="9" ry="3" />
-                      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-                      <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
-                    </svg>
-                  }
-                  @default {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                    </svg>
-                  }
-                }
-              </span>
+              <lmd-icon [name]="item.icon" [size]="18" />
               <span class="lmd-admin-rail-label truncate">{{ item.label }}</span>
+              @if (countFor(item.id); as count) {
+                <span class="lmd-admin-rail-label ml-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-2 text-xs font-extrabold tabular-nums text-[var(--text-muted)]">{{ count }}</span>
+              }
             </a>
           }
         </nav>
@@ -334,14 +296,22 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 </svg>
               </button>
 
-              <div class="hidden w-full max-w-sm sm:block">
-                <lmd-search-bar
-                  label="Ir rápido para seção do painel"
-                  placeholder="Ir para seção (ex.: bundles, artigos, vídeos)..."
-                  [(value)]="quickQuery"
-                  (submitted)="onQuickSearch($event)"
-                />
-              </div>
+              <nav aria-label="Você está em" class="hidden min-w-0 md:block">
+                <p class="truncate text-sm text-[var(--text-muted)]">
+                  Admin / <strong class="font-extrabold text-[var(--text-primary)]">{{ currentLabel() }}</strong>
+                </p>
+              </nav>
+
+              <button
+                type="button"
+                aria-label="Buscar no painel (Ctrl ou Cmd K)"
+                class="hidden min-h-[44px] w-full max-w-xs items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] sm:flex"
+                (click)="palette.openPalette()"
+              >
+                <lmd-icon name="search" [size]="16" />
+                <span class="truncate">Buscar no painel</span>
+                <kbd class="ml-auto rounded-md border border-[var(--border-subtle)] px-1.5 text-xs">⌘K</kbd>
+              </button>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
@@ -387,6 +357,41 @@ export class AdminShellComponent implements OnInit {
   readonly mobileDrawerOpen = signal(false);
   readonly loggingOut = signal(false);
   readonly quickQuery = signal('');
+  readonly counts = signal<{ bundles: number | null; articles: number | null }>({
+    bundles: null,
+    articles: null,
+  });
+  private readonly currentPath = signal(this.router.url);
+
+  readonly currentLabel = computed(() => {
+    const path = this.currentPath().split('?')[0];
+    const match = ADMIN_NAV_ITEMS.find((item) =>
+      item.exact ? path === item.path : path.startsWith(item.path),
+    );
+    return match?.label ?? 'Visão Geral';
+  });
+
+  readonly paletteItems = computed<readonly PaletteItem[]>(() => [
+    ...this.visibleNavItems().map((item) => ({ label: item.label, path: item.path })),
+    { label: 'Novo artigo', path: '/admin/articles?action=new' },
+    { label: 'Importar do Drive', path: '/admin/bundles?importDrive=1' },
+  ]);
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => this.currentPath.set(event.urlAfterRedirects));
+  }
+
+  countFor(id: string): number | null {
+    const counts = this.counts();
+    if (id === 'bundles') return counts.bundles;
+    if (id === 'articles') return counts.articles;
+    return null;
+  }
 
   readonly visibleNavItems = computed(() => {
     const isAdmin = this.adminApi.isAdmin();
@@ -402,6 +407,19 @@ export class AdminShellComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Contagens são decorativas: falha ou lentidão apenas esconde os números.
+    this.adminApi
+      .getAnalyticsOverview()
+      .pipe(
+        timeout(OVERVIEW_TIMEOUT_MS),
+        catchError(() => of(null)),
+      )
+      .subscribe((overview) => {
+        if (overview) {
+          this.counts.set({ bundles: overview.total_bundles, articles: overview.total_articles });
+        }
+      });
+
     this.seo.update({
       title: 'Painel Administrativo | Lamed',
       description: 'Área restrita de gestão editorial e observabilidade da plataforma Lamed.',
