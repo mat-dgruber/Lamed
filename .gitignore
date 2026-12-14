@@ -12,3 +12,6 @@ graphify-out/
 !.env.example
 
 .cache/
+
+# Brainstorm do superpowers (artefatos locais)
+.superpowers/
