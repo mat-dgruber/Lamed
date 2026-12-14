@@ -33,3 +33,4 @@ export * from './page-header/page-header.component';
 export * from './utils/run-bulk';
 export * from './data-table/data-table.component';
 export * from './data-table/data-table.directives';
+export * from './form-layout/form-layout.component';
