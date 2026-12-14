@@ -183,4 +183,12 @@ describe('AdminLoginComponent', () => {
     fixture.detectChanges();
     expect(comp.showPassword()).toBe(true);
   });
+
+  it('shows an icon on the email submit button', () => {
+    const { fixture } = setup();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('lmd-pill-button[type="submit"] lmd-icon')).not.toBeNull();
+  });
 });
+

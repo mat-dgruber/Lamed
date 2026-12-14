@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SeoService } from '../../core/seo/seo.service';
-import { PillButtonComponent, ToastService } from '../../shared/ui';
+import { LmdIconComponent, PillButtonComponent, ToastService } from '../../shared/ui';
 import { AdminApiService } from '../admin-api.service';
 import { sanitizeAdminRedirect } from '../admin.guard';
 import { AdminAuthGateway } from './admin-auth.gateway';
@@ -20,7 +20,7 @@ export const NEUTRAL_AUTH_ERROR =
 @Component({
   selector: 'lmd-admin-login',
   standalone: true,
-  imports: [FormsModule, RouterLink, PillButtonComponent],
+  imports: [FormsModule, RouterLink, PillButtonComponent, LmdIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex min-h-[100dvh] items-center justify-center bg-[var(--bg-canvas)] px-4 py-10">
@@ -120,6 +120,7 @@ export const NEUTRAL_AUTH_ERROR =
             [fullWidth]="true"
             [loading]="submitting()"
           >
+            <lmd-icon name="user" [size]="16" />
             Entrar com E-mail
           </lmd-pill-button>
         </form>
