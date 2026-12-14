@@ -58,7 +58,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         @if (eyebrow()) {
           <p class="lmd-page-header__eyebrow" data-part="eyebrow">{{ eyebrow() }}</p>
         }
-        <h1 class="lmd-page-header__title">{{ title() }}</h1>
+        <h1 class="lmd-page-header__title" [attr.id]="headingId() || null">{{ title() }}</h1>
         @if (subtitle()) {
           <p class="lmd-page-header__subtitle" data-part="subtitle">{{ subtitle() }}</p>
         }
@@ -73,4 +73,5 @@ export class LmdPageHeaderComponent {
   readonly title = input.required<string>();
   readonly eyebrow = input<string>('');
   readonly subtitle = input<string>('');
+  readonly headingId = input<string>('');
 }

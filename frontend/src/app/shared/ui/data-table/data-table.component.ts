@@ -97,7 +97,7 @@ type ViewItem<T> =
         </div>
       }
 
-      <div class="hidden overflow-x-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] md:block">
+      <div data-part="table-scroll" class="hidden max-h-[70vh] overflow-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] md:block">
         <table class="w-full border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
@@ -232,7 +232,7 @@ type ViewItem<T> =
           <label class="flex items-center gap-2">
             Por página
             <select
-              class="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 font-bold text-[var(--text-primary)]"
+              class="min-h-[44px] rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 font-bold text-[var(--text-primary)]"
               [value]="pageSize()"
               (change)="setPageSize(+$any($event.target).value)"
             >
@@ -246,7 +246,7 @@ type ViewItem<T> =
             <button
               type="button"
               aria-label="Página anterior"
-              class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-40"
+              class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-40"
               [disabled]="currentPage() <= 1"
               (click)="goToPage(currentPage() - 1)"
             >
@@ -259,7 +259,7 @@ type ViewItem<T> =
                 <button
                   type="button"
                   class="h-11 min-w-11 rounded-xl border px-3 font-extrabold"
-                  [class.border-[var(--border-strong)]]="n !== currentPage()"
+                  [class.border-[var(--border-control)]]="n !== currentPage()"
                   [class.bg-[var(--text-primary)]]="n === currentPage()"
                   [class.text-[var(--bg-surface)]]="n === currentPage()"
                   [attr.aria-current]="n === currentPage() ? 'page' : null"
@@ -273,7 +273,7 @@ type ViewItem<T> =
             <button
               type="button"
               aria-label="Próxima página"
-              class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-40"
+              class="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-40"
               [disabled]="currentPage() >= pageCount()"
               (click)="goToPage(currentPage() + 1)"
             >

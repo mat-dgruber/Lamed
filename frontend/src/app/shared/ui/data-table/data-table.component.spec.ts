@@ -88,6 +88,15 @@ const nextButton = (el: HTMLElement) =>
   el.querySelector<HTMLButtonElement>('button[aria-label="Próxima página"]')!;
 
 describe('LmdDataTableComponent', () => {
+  it('keeps the table in its own vertical scroll box so the sticky header engages', async () => {
+    const { el } = await setup();
+
+    const scroller = el.querySelector<HTMLElement>('[data-part="table-scroll"]');
+    expect(scroller).not.toBeNull();
+    expect(scroller!.className).toContain('overflow-auto');
+    expect(scroller!.className).toContain('max-h-[70vh]');
+  });
+
   it('renders one data row per item up to pageSize and shows the range', async () => {
     const { el } = await setup();
 

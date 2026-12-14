@@ -12,6 +12,7 @@ import {
   LmdSelectComponent,
   type LmdSelectOption,
   ModalComponent,
+  LmdPageHeaderComponent,
   PillButtonComponent,
   StateViewComponent,
   ToastService,
@@ -35,6 +36,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
   selector: 'lmd-admin-abracos',
   standalone: true,
   imports: [
+    LmdPageHeaderComponent,
     LmdSelectComponent,
     PillButtonComponent,
     StateViewComponent,
@@ -48,15 +50,11 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="admin-abracos-heading" class="space-y-8">
-      <header class="space-y-1">
-        <h1 id="admin-abracos-heading" class="text-2xl font-extrabold text-[var(--text-primary)]">
-          Gestão de Abraços &amp; Bases Teen
-        </h1>
-        <p class="text-sm text-[var(--text-muted)]">
-          Incremento rápido (+1) durante as gravações, fila LGPD-safe de pedidos e ferramentas
-          administrativas de importação e merge.
-        </p>
-      </header>
+      <lmd-page-header
+        title="Gestão de Abraços & Bases Teen"
+        headingId="admin-abracos-heading"
+        subtitle="Incremento rápido (+1) durante as gravações, fila LGPD-safe de pedidos e ferramentas administrativas de importação e merge."
+      />
 
       <!-- 1. Incremento Rápido (+1) com Autocomplete -->
       <section

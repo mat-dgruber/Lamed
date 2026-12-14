@@ -11,6 +11,7 @@ import {
   DataColumn,
   LmdCellDirective,
   LmdDataTableComponent,
+  LmdPageHeaderComponent,
   LmdRowActionsDirective,
   LmdSelectComponent,
   LmdStatusPillComponent,
@@ -33,6 +34,7 @@ import {
   selector: 'lmd-admin-settings',
   standalone: true,
   imports: [
+    LmdPageHeaderComponent,
     LmdSelectComponent,
     PillButtonComponent,
     StateViewComponent,
@@ -55,7 +57,7 @@ import {
       grid-template-columns: 1fr;
     }
 
-    @media (min-width: 700px) {
+    @media (min-width: 768px) {
       .admin-table-wrap {
         display: block;
       }
@@ -67,15 +69,11 @@ import {
   `,
   template: `
     <section aria-labelledby="admin-settings-heading" class="space-y-8">
-      <header class="space-y-1">
-        <h1 id="admin-settings-heading" class="text-2xl font-extrabold text-[var(--text-primary)]">
-          Equipe, Papéis RBAC &amp; Auditoria
-        </h1>
-        <p class="text-sm text-[var(--text-muted)]">
-          Gerencie Custom Claims (<code class="font-mono text-xs">admin</code> /
-          <code class="font-mono text-xs">editor</code>) e inspecione os logs de escrita sem PII.
-        </p>
-      </header>
+      <lmd-page-header
+        title="Equipe, Papéis RBAC & Auditoria"
+        headingId="admin-settings-heading"
+        subtitle="Gerencie Custom Claims (admin / editor) e inspecione os logs de escrita sem PII."
+      />
 
       <!-- Gestão de Papéis -->
       <section

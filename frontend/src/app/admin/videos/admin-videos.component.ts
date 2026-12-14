@@ -11,6 +11,7 @@ import { VideoItem, VideoListResponse } from '../../core/services/video.service'
 import {
   ModalComponent,
   PaginationComponent,
+  LmdPageHeaderComponent,
   PillButtonComponent,
   DataColumn,
   LmdCellDirective,
@@ -38,6 +39,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
   selector: 'lmd-admin-videos',
   standalone: true,
   imports: [
+    LmdPageHeaderComponent,
     LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
@@ -59,7 +61,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
       grid-template-columns: 1fr;
     }
 
-    @media (min-width: 700px) {
+    @media (min-width: 768px) {
       .admin-table-wrap {
         display: block;
       }
@@ -71,18 +73,12 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
   `,
   template: `
     <section aria-labelledby="admin-videos-heading" class="space-y-6">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-1">
-          <h1 id="admin-videos-heading" class="text-2xl font-extrabold text-[var(--text-primary)]">
-            Gestão de Vídeos &amp; Shorts
-          </h1>
-          <p class="text-sm text-[var(--text-muted)]">
-            Sincronize o canal &#64;Lamed148, vincule lições via
-            <code class="font-mono text-xs">lesson_key</code> (YYYY-Q#-L##) e controle a visibilidade.
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3">
+      <lmd-page-header
+        title="Gestão de Vídeos & Shorts"
+        headingId="admin-videos-heading"
+        subtitle="Sincronize o canal &#64;Lamed148, vincule lições via lesson_key (YYYY-Q#-L##) e controle a visibilidade."
+      >
+        <div actions class="flex flex-wrap items-center gap-3">
           <lmd-pill-button
             data-testid="sync-youtube-btn"
             variant="amber"
@@ -105,7 +101,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
             </lmd-pill-button>
           }
         </div>
-      </header>
+      </lmd-page-header>
 
       <div
         class="grid gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-[1fr_auto_auto]"

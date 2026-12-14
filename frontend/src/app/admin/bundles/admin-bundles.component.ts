@@ -19,6 +19,7 @@ import {
   LmdDataTableComponent,
   LmdFormLayoutComponent,
   LmdIconComponent,
+  LmdPageHeaderComponent,
   LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
@@ -80,6 +81,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
   selector: 'lmd-admin-bundles',
   standalone: true,
   imports: [
+    LmdPageHeaderComponent,
     FormsModule,
     LmdSelectComponent,
     PillButtonComponent,
@@ -95,17 +97,11 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <header class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Gestão de Materiais Extras
-          </p>
-          <h1 class="mt-1 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
-            {{ mode() === 'list' ? 'Bundles Semanais' : form().id ? 'Editar Bundle' : 'Novo Bundle' }}
-          </h1>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5">
+      <lmd-page-header
+        eyebrow="Gestão de Materiais Extras"
+        [title]="mode() === 'list' ? 'Bundles Semanais' : form().id ? 'Editar Bundle' : 'Novo Bundle'"
+      >
+        <div actions class="flex flex-wrap items-center gap-2.5">
           @if (mode() === 'list') {
             <lmd-pill-button variant="amber" size="md" (clicked)="openCreateForm()">
               Novo Bundle / Pasta do Drive
@@ -116,7 +112,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
             </lmd-pill-button>
           }
         </div>
-      </header>
+      </lmd-page-header>
 
       @if (mode() === 'list') {
         <section

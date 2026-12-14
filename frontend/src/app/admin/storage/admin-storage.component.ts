@@ -44,7 +44,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
       grid-template-columns: 1fr;
     }
 
-    @media (min-width: 700px) {
+    @media (min-width: 768px) {
       .admin-table-wrap {
         display: block;
       }

@@ -274,5 +274,12 @@ describe('AdminSettingsComponent', () => {
     expect(el.querySelector('lmd-data-table lmd-status-pill')).not.toBeNull();
     httpMock.verify();
   });
-});
 
+  it('renders the page title through the shared lmd-page-header', async () => {
+    const { fixture } = await setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-settings-heading');
+    expect(heading?.textContent?.trim()).toBe('Equipe, Papéis RBAC & Auditoria');
+  });
+});

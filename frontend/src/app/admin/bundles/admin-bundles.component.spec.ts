@@ -301,5 +301,12 @@ describe('AdminBundlesComponent', () => {
       expect(host.querySelector('nav[aria-label="Seções do formulário"] a[href="#recursos"]')).not.toBeNull();
     });
   });
-});
 
+  it('renders the page title through the shared lmd-page-header', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1');
+    expect(heading?.textContent?.trim()).toBe('Bundles Semanais');
+  });
+});

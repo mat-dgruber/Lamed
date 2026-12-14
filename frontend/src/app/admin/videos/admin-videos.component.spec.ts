@@ -375,5 +375,12 @@ describe('AdminVideosComponent', () => {
     pending[1].flush({ items: MOCK_VIDEOS, total: 2 });
     httpMock.verify();
   });
-});
 
+  it('renders the page title through the shared lmd-page-header', async () => {
+    const { fixture } = await setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-videos-heading');
+    expect(heading?.textContent?.trim()).toBe('Gestão de Vídeos & Shorts');
+  });
+});

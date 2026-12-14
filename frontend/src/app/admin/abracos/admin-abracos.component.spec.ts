@@ -390,5 +390,12 @@ describe('AdminAbracosComponent', () => {
       httpMock.verify();
     });
   });
-});
 
+  it('renders the page title through the shared lmd-page-header', async () => {
+    const { fixture } = await setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-abracos-heading');
+    expect(heading?.textContent?.trim()).toBe('Gestão de Abraços & Bases Teen');
+  });
+});

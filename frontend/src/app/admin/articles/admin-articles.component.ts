@@ -23,6 +23,7 @@ import {
   LmdCellDirective,
   LmdDataTableComponent,
   LmdIconComponent,
+  LmdPageHeaderComponent,
   LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
@@ -90,6 +91,7 @@ function splitCsvField(raw: string): string[] {
   selector: 'lmd-admin-articles',
   standalone: true,
   imports: [
+    LmdPageHeaderComponent,
     FormsModule,
     LmdSelectComponent,
     PillButtonComponent,
@@ -106,17 +108,11 @@ function splitCsvField(raw: string): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
-      <header class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-            Gestão Editorial de Artigos
-          </p>
-          <h1 class="mt-1 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
-            {{ mode() === 'list' ? 'Artigos & Estudos' : loadingArticle() ? 'Carregando artigo…' : form().id ? 'Editar Artigo' : 'Novo Artigo' }}
-          </h1>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2.5">
+      <lmd-page-header
+        eyebrow="Gestão Editorial de Artigos"
+        [title]="mode() === 'list' ? 'Artigos & Estudos' : loadingArticle() ? 'Carregando artigo…' : form().id ? 'Editar Artigo' : 'Novo Artigo'"
+      >
+        <div actions class="flex flex-wrap items-center gap-2.5">
           @if (mode() === 'list') {
             <lmd-pill-button variant="amber" size="md" (clicked)="openCreateForm()">
               Novo Artigo
@@ -127,7 +123,7 @@ function splitCsvField(raw: string): string[] {
             </lmd-pill-button>
           }
         </div>
-      </header>
+      </lmd-page-header>
 
       @if (mode() === 'list') {
         <section

@@ -576,5 +576,12 @@ describe('AdminArticlesComponent', () => {
       expect(adminApiMock.deleteArticle).toHaveBeenCalledWith('art-1');
     });
   });
-});
 
+  it('renders the page title through the shared lmd-page-header', () => {
+    const { fixture } = setup({ role: 'admin' });
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1');
+    expect(heading?.textContent?.trim()).toBe('Artigos & Estudos');
+  });
+});
