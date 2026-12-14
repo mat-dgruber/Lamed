@@ -12,6 +12,9 @@ import {
   ModalComponent,
   PaginationComponent,
   PillButtonComponent,
+  DataColumn,
+  LmdCellDirective,
+  LmdDataTableComponent,
   LmdSelectComponent,
   type LmdSelectOption,
   SearchBarComponent,
@@ -40,6 +43,8 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
     StateViewComponent,
     PaginationComponent,
     ModalComponent,
+    LmdDataTableComponent,
+    LmdCellDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -186,41 +191,38 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
         [errorDetail]="errorDetail()"
         (retry)="loadVideos()"
       >
-        <div
-          class="admin-table-wrap overflow-x-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        <lmd-data-table
+          [rows]="videos()"
+          [columns]="columns"
+          [rowId]="rowId"
+          state="success"
+          [paginate]="false"
+          emptyTitle="Nenhum vídeo encontrado"
+          emptyDescription="Tente ajustar o trimestre, formato ou sincronize o canal do YouTube."
         >
-          <table class="w-full border-collapse text-left text-sm">
-            <thead class="sticky top-0 z-[1] bg-[var(--bg-surface-warm)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
-              <tr class="border-b border-[var(--border-subtle)]">
-                <th scope="col" class="px-4 py-3 text-left font-bold">Vídeo</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Formato</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Trimestre</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Vínculo <code class="font-mono">lesson_key</code></th>
-                <th scope="col" class="px-4 py-3 text-right font-bold">Publicado</th>
-                <th scope="col" class="px-4 py-3 text-right font-bold">Ativo</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (video of videos(); track video.id) {
-                <tr class="border-b border-[var(--border-subtle)] transition-colors hover:bg-[var(--bg-surface-warm)]/60">
-                  <td class="px-4 py-3 text-left">
-                    <div class="font-bold text-[var(--text-primary)]">{{ video.title }}</div>
-                    <div class="tabular-nums text-xs text-[var(--text-muted)]">{{ video.id }}</div>
-                  </td>
-                  <td class="px-4 py-3 text-left">
-                    <span class="inline-flex rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
-                      {{ video.is_short ? 'Short' : 'Aula' }}
-                    </span>
-                  </td>
-                  <td class="tabular-nums px-4 py-3 text-left text-[var(--text-body)]">
-                    @if (video.quarter_key) {
-                      {{ video.quarter_key }}
-                    } @else {
-                      <span aria-hidden="true">—</span>
-                      <span class="sr-only">Sem trimestre</span>
-                    }
-                  </td>
-                  <td class="px-4 py-3 text-left">
+          <ng-template lmdCell="video" let-video>
+            <div class="font-bold text-[var(--text-primary)]">{{ video.title }}</div>
+            <div class="tabular-nums text-xs text-[var(--text-muted)]">{{ video.id }}</div>
+          </ng-template>
+
+          <ng-template lmdCell="format" let-video>
+            <span class="inline-flex rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
+              {{ video.is_short ? 'Short' : 'Aula' }}
+            </span>
+          </ng-template>
+
+          <ng-template lmdCell="quarter" let-video>
+            <span class="tabular-nums text-[var(--text-body)]">
+              @if (video.quarter_key) {
+                {{ video.quarter_key }}
+              } @else {
+                <span aria-hidden="true">—</span>
+                <span class="sr-only">Sem trimestre</span>
+              }
+            </span>
+          </ng-template>
+
+          <ng-template lmdCell="lesson" let-video>
                     @if (editingVideoId() === video.id) {
                       <div class="space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2">
@@ -280,80 +282,32 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
                         </button>
                       </div>
                     }
-                  </td>
-                  <td class="tabular-nums px-4 py-3 text-right text-xs text-[var(--text-muted)]">
-                    {{ formatDate(video.published_at) }}
-                  </td>
-                  <td class="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      role="switch"
-                      [attr.data-testid]="'toggle-active-' + video.id"
-                      [attr.aria-checked]="video.is_active"
-                      [attr.aria-label]="'Alternar status ativo de ' + video.title"
-                      [disabled]="savingId() === video.id"
-                      (click)="toggleActive(video)"
-                      class="inline-flex min-h-[44px] min-w-[76px] items-center justify-center rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
-                      [class.bg-[var(--status-success)]]="video.is_active"
-                      [class.text-[var(--lamed-white)]]="video.is_active"
-                      [class.border-transparent]="video.is_active"
-                      [class.border-[var(--border-strong)]]="!video.is_active"
-                      [class.text-[var(--text-muted)]]="!video.is_active"
-                    >
-                      {{ video.is_active ? 'Ativo' : 'Oculto' }}
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+          </ng-template>
 
-        <div class="admin-cards-wrap">
-          @for (video of videos(); track video.id) {
-            <article
-              data-testid="video-mobile-card"
-              class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+          <ng-template lmdCell="published" let-video>
+            <span class="tabular-nums text-xs text-[var(--text-muted)]">{{ formatDate(video.published_at) }}</span>
+          </ng-template>
+
+          <ng-template lmdCell="active" let-video>
+            <button
+              type="button"
+              role="switch"
+              [attr.data-testid]="'toggle-active-' + video.id"
+              [attr.aria-checked]="video.is_active"
+              [attr.aria-label]="'Alternar status ativo de ' + video.title"
+              [disabled]="savingId() === video.id"
+              (click)="toggleActive(video)"
+              class="inline-flex min-h-[44px] min-w-[76px] items-center justify-center rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
+              [class.bg-[var(--status-success)]]="video.is_active"
+              [class.text-[var(--lamed-white)]]="video.is_active"
+              [class.border-transparent]="video.is_active"
+              [class.border-[var(--border-strong)]]="!video.is_active"
+              [class.text-[var(--text-muted)]]="!video.is_active"
             >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <h2 class="text-base font-extrabold text-[var(--text-primary)]">{{ video.title }}</h2>
-                  <p class="tabular-nums text-xs text-[var(--text-muted)]">
-                    {{ video.is_short ? 'Short' : 'Aula' }} · {{ video.quarter_key || '—' }} ·
-                    {{ formatDate(video.published_at) }}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  [attr.aria-checked]="video.is_active"
-                  [attr.aria-label]="'Alternar ativo para ' + video.title"
-                  [disabled]="savingId() === video.id"
-                  (click)="toggleActive(video)"
-                  class="min-h-[44px] shrink-0 rounded-[var(--pill-radius)] border px-3 text-xs font-bold"
-                  [class.bg-[var(--status-success)]]="video.is_active"
-                  [class.text-[var(--lamed-white)]]="video.is_active"
-                  [class.border-[var(--border-strong)]]="!video.is_active"
-                >
-                  {{ video.is_active ? 'Ativo' : 'Oculto' }}
-                </button>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-                <span class="tabular-nums font-mono text-xs text-[var(--text-body)]">
-                  Vínculo: {{ video.lesson_key || '—' }}
-                </span>
-                <button
-                  type="button"
-                  (click)="startEditLesson(video)"
-                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-3 text-xs font-bold text-[var(--text-primary)]"
-                >
-                  Editar lesson_key
-                </button>
-              </div>
-            </article>
-          }
-        </div>
+              {{ video.is_active ? 'Ativo' : 'Oculto' }}
+            </button>
+          </ng-template>
+        </lmd-data-table>
 
         <lmd-pagination
           label="Paginação de vídeos"
@@ -426,6 +380,15 @@ export class AdminVideosComponent implements OnInit {
   readonly editingVideoId = signal<string | null>(null);
   readonly lessonKeyDraft = signal<string>('');
   readonly lessonValidationError = signal<string>('');
+  readonly columns: readonly DataColumn<VideoItem>[] = [
+    { id: 'video', header: 'Vídeo', value: (v) => v.title },
+    { id: 'format', header: 'Formato', value: (v) => (v.is_short ? 'Short' : 'Aula') },
+    { id: 'quarter', header: 'Trimestre', value: (v) => v.quarter_key ?? null },
+    { id: 'lesson', header: 'Vínculo lesson_key', value: (v) => v.lesson_key ?? null },
+    { id: 'published', header: 'Publicado', align: 'end', value: (v) => v.published_at },
+    { id: 'active', header: 'Ativo', align: 'end', value: (v) => (v.is_active ? 'Ativo' : 'Oculto') },
+  ];
+  readonly rowId = (video: VideoItem): string => video.id;
 
   readonly viewState = computed<ViewState>(() => {
     if (this.loading()) return 'loading';

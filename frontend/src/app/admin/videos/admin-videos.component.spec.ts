@@ -86,7 +86,7 @@ describe('AdminVideosComponent', () => {
     expect(el.textContent).toContain('Pílula 01 — Fé em 60s');
     expect(el.textContent).toContain('2026-Q4-L10');
     expect(el.querySelector('table')).not.toBeNull();
-    expect(el.querySelectorAll('[data-testid="video-mobile-card"]').length).toBe(2);
+    expect(el.querySelectorAll('[data-part="cards"] > li').length).toBe(2);
     httpMock.verify();
   });
 
