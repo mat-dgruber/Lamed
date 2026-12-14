@@ -8,15 +8,25 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, firstValueFrom } from 'rxjs';
 import { BundleResource, BundleSummary } from '../../core/services/bundle.service';
 import {
+  BulkResult,
+  DataColumn,
+  FormSection,
+  LmdBulkDirective,
+  LmdCellDirective,
+  LmdDataTableComponent,
+  LmdFormLayoutComponent,
+  LmdIconComponent,
+  LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
   ModalComponent,
   PillButtonComponent,
+  runBulk,
   SearchBarComponent,
-  StateViewComponent,
+  SortState,
   ToastService,
   ViewState,
 } from '../../shared/ui';
@@ -74,8 +84,13 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
     LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
-    StateViewComponent,
     ModalComponent,
+    LmdDataTableComponent,
+    LmdFormLayoutComponent,
+    LmdCellDirective,
+    LmdRowActionsDirective,
+    LmdBulkDirective,
+    LmdIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -118,116 +133,126 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
-            @for (filter of statusFilters; track filter.id) {
+            @for (filter of statusFilters(); track filter.id) {
               <button
                 type="button"
                 [attr.aria-pressed]="statusFilter() === filter.id"
                 (click)="setStatusFilter(filter.id)"
-                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold transition-colors"
+                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
                 [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--border-strong)]]="statusFilter() !== filter.id"
                 [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
               >
-                {{ filter.label }}
+                {{ filter.label }} {{ filter.count }}
               </button>
             }
           </div>
         </section>
 
-        <lmd-state-view
+        <lmd-data-table
+          [rows]="visibleBundles()"
+          [columns]="columns"
+          [rowId]="rowId"
+          [groupBy]="groupBy"
           [state]="viewState()"
-          skeletonVariant="line"
-          [skeletonCount]="5"
+          [selectable]="true"
+          [resetKey]="resetKey()"
+          [(selectedIds)]="selectedIds"
+          [(sort)]="sort"
           emptyTitle="Nenhum bundle encontrado"
           emptyDescription="Importe uma pasta semanal do Google Drive ou ajuste os filtros de busca."
           emptyActionLabel="Importar Pasta do Drive"
           (emptyAction)="openCreateForm()"
           (retry)="loadBundles()"
         >
-          <div
-            class="overflow-x-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
-          >
-            <table class="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
-                  <th scope="col" class="px-4 py-3">Bundle / Lição</th>
-                  <th scope="col" class="px-4 py-3">Status</th>
-                  <th scope="col" class="px-4 py-3">.ZIP Storage</th>
-                  <th scope="col" class="px-4 py-3 text-right">Recursos</th>
-                  <th scope="col" class="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[var(--border-subtle)]">
-                @for (bundle of bundles(); track bundle.id) {
-                  <tr class="hover:bg-[var(--bg-surface-warm)]/40">
-                    <td class="px-4 py-3.5">
-                      <p class="font-extrabold text-[var(--text-primary)]">{{ bundle.title }}</p>
-                      <p class="tabular-nums text-xs text-[var(--text-muted)]">
-                        {{ bundle.lesson_key || 'Sem lesson_key' }}
-                        @if (bundle.year && bundle.quarter) {
-                          · {{ bundle.year }}-T{{ bundle.quarter }}
-                        }
-                      </p>
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <button
-                        type="button"
-                        (click)="onToggleStatus(bundle)"
-                        class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
-                        [class.border-[var(--status-success)]]="bundle.is_active"
-                        [class.text-[var(--status-success)]]="bundle.is_active"
-                        [class.border-[var(--border-strong)]]="!bundle.is_active"
-                        [class.text-[var(--text-muted)]]="!bundle.is_active"
-                      >
-                        {{ bundle.is_active ? 'Ativo' : 'Rascunho' }}
-                      </button>
-                    </td>
-                    <td class="px-4 py-3.5">
-                      @if (bundle.zip_url) {
-                        <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--status-success)]">
-                          ZIP Pronto
-                        </span>
-                      } @else {
-                        <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--text-muted)]">
-                          Sem ZIP
-                        </span>
-                      }
-                    </td>
-                    <td class="tabular-nums px-4 py-3.5 text-right font-bold text-[var(--text-primary)]">
-                      {{ bundle.resource_types.length }}
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <div class="flex flex-wrap justify-end gap-2">
-                        <lmd-pill-button
-                          variant="ghost"
-                          size="sm"
-                          [loading]="regeneratingId() === bundle.id"
-                          (clicked)="onRegenerateZip(bundle)"
-                        >
-                          Regenerar .ZIP
-                        </lmd-pill-button>
-                        <lmd-pill-button variant="dark" size="sm" (clicked)="openEditForm(bundle.id)">
-                          Editar
-                        </lmd-pill-button>
-                        @if (isAdmin()) {
-                          <lmd-pill-button
-                            variant="wine"
-                            size="sm"
-                            (clicked)="openDeleteModal(bundle)"
-                          >
-                            Excluir
-                          </lmd-pill-button>
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </lmd-state-view>
+          <ng-template lmdCell="title" let-bundle>
+            <p class="font-extrabold text-[var(--text-primary)]">{{ bundle.title }}</p>
+            <p class="tabular-nums text-xs text-[var(--text-muted)]">{{ bundle.lesson_key || 'Sem lesson_key' }}</p>
+          </ng-template>
+
+          <ng-template lmdCell="status" let-bundle>
+            <button
+              type="button"
+              (click)="onToggleStatus(bundle)"
+              class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
+              [class.border-[var(--status-success)]]="bundle.is_active"
+              [class.text-[var(--status-success)]]="bundle.is_active"
+              [class.border-[var(--border-strong)]]="!bundle.is_active"
+              [class.text-[var(--text-muted)]]="!bundle.is_active"
+            >
+              {{ bundle.is_active ? 'Ativo' : 'Rascunho' }}
+            </button>
+          </ng-template>
+
+          <ng-template lmdCell="zip" let-bundle>
+            @if (bundle.zip_url) {
+              <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--status-success)]">ZIP Pronto</span>
+            } @else {
+              <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--text-muted)]">Sem ZIP</span>
+            }
+          </ng-template>
+
+          <ng-template lmdCell="resources" let-bundle>
+            <span class="tabular-nums font-bold text-[var(--text-primary)]">{{ bundle.resource_types.length }}</span>
+          </ng-template>
+
+          <ng-template lmdCell="updated" let-bundle>
+            <span class="tabular-nums text-xs text-[var(--text-muted)]">{{ formatUpdated(bundle.updated_at) }}</span>
+          </ng-template>
+
+          <ng-template lmdRowActions let-bundle>
+            <div class="flex justify-end gap-1">
+              <button
+                type="button"
+                [attr.aria-label]="'Regenerar .ZIP de ' + bundle.title"
+                [disabled]="regeneratingId() === bundle.id"
+                (click)="onRegenerateZip(bundle)"
+                class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)] disabled:opacity-50"
+              >
+                <lmd-icon name="refresh" [size]="18" />
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="'Editar bundle ' + bundle.title"
+                (click)="openEditForm(bundle.id)"
+                class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+              >
+                <lmd-icon name="edit" [size]="18" />
+              </button>
+              @if (isAdmin()) {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Excluir bundle ' + bundle.title"
+                  (click)="openDeleteModal(bundle)"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+                >
+                  <lmd-icon name="trash" [size]="18" />
+                </button>
+              }
+            </div>
+          </ng-template>
+
+          <ng-template lmdBulk let-ids>
+            <lmd-pill-button variant="dark" size="sm" (clicked)="bulkSetActive(true, ids)">
+              Ativar ({{ ids.length }})
+            </lmd-pill-button>
+            <lmd-pill-button variant="ghost" size="sm" (clicked)="bulkSetActive(false, ids)">
+              Desativar
+            </lmd-pill-button>
+            @if (bulkResult(); as result) {
+              @if (result.failed.length) {
+                <p role="status" class="text-xs font-bold text-[var(--text-primary)]">
+                  {{ result.failed.length }} falharam.
+                </p>
+                <lmd-pill-button variant="ghost" size="sm" (clicked)="retryFailedBulk()">
+                  Tentar novamente
+                </lmd-pill-button>
+              }
+            }
+          </ng-template>
+        </lmd-data-table>
       } @else {
         <!-- Pasta Mágica do Google Drive -->
         <section
@@ -328,10 +353,9 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
         </section>
 
         <!-- Formulário do Bundle -->
-        <form
-          (ngSubmit)="onSaveBundle()"
-          class="space-y-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
-        >
+        <form (ngSubmit)="onSaveBundle()" class="space-y-6">
+          <lmd-form-layout [sections]="formSections">
+            <section id="dados" class="space-y-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
           <div class="grid gap-4 md:grid-cols-2">
             <div>
               <label for="bundle-title" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
@@ -467,7 +491,9 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
             </div>
           </div>
 
-          <div class="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+            </section>
+
+          <section id="recursos" class="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-[var(--text-primary)]">
                 Recursos do Kit ({{ form().resources.length }})
@@ -526,9 +552,12 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 </div>
               </div>
             }
-          </div>
+          </section>
 
-          <div class="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+
+            <div aside class="space-y-5">
+              <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+                <h2 class="text-base font-extrabold text-[var(--text-primary)]">Publicação</h2>
             <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-bold text-[var(--text-primary)]">
               <input
                 type="checkbox"
@@ -540,7 +569,10 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               Publicar imediatamente (ativo no catálogo)
             </label>
 
-            <div class="flex items-center gap-2.5">
+              </section>
+            </div>
+
+            <div actions class="flex items-center justify-end gap-2.5">
               <lmd-pill-button variant="ghost" size="md" (clicked)="backToList()">
                 Cancelar
               </lmd-pill-button>
@@ -548,7 +580,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 Salvar Bundle
               </lmd-pill-button>
             </div>
-          </div>
+          </lmd-form-layout>
         </form>
       }
 
@@ -603,11 +635,43 @@ export class AdminBundlesComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
 
-  readonly statusFilters: ReadonlyArray<{ id: AdminPublishFilter; label: string }> = [
-    { id: 'all', label: 'Todos' },
-    { id: 'active', label: 'Ativos' },
-    { id: 'draft', label: 'Rascunhos' },
+  readonly statusFilters = computed(() => {
+    const items = this.bundles();
+    return [
+      { id: 'all' as AdminPublishFilter, label: 'Todos', count: items.length },
+      { id: 'active' as AdminPublishFilter, label: 'Ativos', count: items.filter((b) => b.is_active).length },
+      { id: 'draft' as AdminPublishFilter, label: 'Rascunhos', count: items.filter((b) => !b.is_active).length },
+    ];
+  });
+
+  readonly visibleBundles = computed(() => {
+    const items = this.bundles();
+    const filter = this.statusFilter();
+    if (filter === 'active') return items.filter((b) => b.is_active);
+    if (filter === 'draft') return items.filter((b) => !b.is_active);
+    return items;
+  });
+
+  readonly formSections: readonly FormSection[] = [
+    { id: 'dados', label: 'Dados do material' },
+    { id: 'recursos', label: 'Recursos do kit' },
   ];
+  readonly columns: readonly DataColumn<BundleSummary>[] = [
+    { id: 'title', header: 'Bundle / Lição', sortable: true, value: (b) => b.title },
+    { id: 'status', header: 'Status', sortable: true, value: (b) => (b.is_active ? 'Ativo' : 'Rascunho') },
+    { id: 'zip', header: '.ZIP Storage', sortable: true, value: (b) => (b.zip_url ? 'ZIP Pronto' : 'Sem ZIP') },
+    { id: 'resources', header: 'Recursos', sortable: true, align: 'end', value: (b) => b.resource_types.length },
+    { id: 'updated', header: 'Atualizado', sortable: true, hideInCards: true, value: (b) => b.updated_at ?? null },
+  ];
+  readonly rowId = (bundle: BundleSummary): string => bundle.id;
+  readonly groupBy = (bundle: BundleSummary): string =>
+    bundle.year && bundle.quarter ? `${bundle.year} · T${bundle.quarter}` : 'Sem trimestre';
+  readonly selectedIds = signal<readonly string[]>([]);
+  readonly sort = signal<SortState | null>(null);
+  readonly resetKey = computed(() => `${this.searchQuery()}|${this.statusFilter()}`);
+  readonly bulkResult = signal<BulkResult | null>(null);
+  private lastBulkActive = true;
+  private bulkBusy = false;
 
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
@@ -669,8 +733,8 @@ export class AdminBundlesComponent implements OnInit {
     this.adminApi
       .listBundles({
         q: this.searchQuery().trim() || undefined,
-        status: this.statusFilter(),
-        limit: 50,
+        status: 'all',
+        limit: 200,
       })
       .subscribe({
         next: (res) => {
@@ -690,7 +754,41 @@ export class AdminBundlesComponent implements OnInit {
 
   setStatusFilter(filter: AdminPublishFilter): void {
     this.statusFilter.set(filter);
-    this.loadBundles();
+  }
+
+  formatUpdated(value?: string | null): string {
+    return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
+  }
+
+  async bulkSetActive(isActive: boolean, ids: readonly string[]): Promise<void> {
+    if (this.bulkBusy || ids.length === 0) return;
+    this.bulkBusy = true;
+    this.lastBulkActive = isActive;
+    try {
+      const result = await runBulk(ids, (id) =>
+        firstValueFrom(this.adminApi.toggleBundleStatus(id, isActive)),
+      );
+      const okIds = new Set(result.ok);
+      this.bundles.update((items) =>
+        items.map((item) => (okIds.has(item.id) ? { ...item, is_active: isActive } : item)),
+      );
+      const failedIds = result.failed.map((f) => f.id);
+      const total = new Set(ids).size;
+      this.bulkResult.set(result);
+      this.selectedIds.set(failedIds);
+      if (failedIds.length === 0) {
+        this.toast.success(`${result.ok.length} de ${total} concluídos.`);
+      } else {
+        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`);
+      }
+    } finally {
+      this.bulkBusy = false;
+    }
+  }
+
+  async retryFailedBulk(): Promise<void> {
+    const failedIds = this.bulkResult()?.failed.map((f) => f.id) ?? [];
+    await this.bulkSetActive(this.lastBulkActive, failedIds);
   }
 
   openCreateForm(): void {

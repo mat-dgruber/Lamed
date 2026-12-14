@@ -199,9 +199,10 @@ describe('AdminBundlesComponent', () => {
     expect(comp.form().resources.length).toBe(1);
 
     comp.setStatusFilter('draft');
+    expect(comp.visibleBundles().every((b) => !b.is_active)).toBe(true);
     comp.onSearchChange('Esperança');
     expect(adminApiMock.listBundles).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'draft', q: 'Esperança' }),
+      expect.objectContaining({ q: 'Esperança' }),
     );
 
     comp.openCreateForm();
@@ -243,4 +244,62 @@ describe('AdminBundlesComponent', () => {
     comp.onRegenerateZip(MOCK_BUNDLES[0]);
     expect(comp.regeneratingId()).toBeNull();
   });
+
+  describe('lista e formulário refinados', () => {
+    it('keeps grouped rows with group headers not counted in the footer', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.detectChanges();
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector('[data-part="footer"]');
+      expect(footer?.textContent).toContain('1–2 de 2');
+      expect(fixture.nativeElement.textContent).toContain('2026 · T4');
+    });
+
+    it('shows status filters with counts', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.detectChanges();
+
+      const group = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="group"][aria-label="Filtrar por status"]',
+      ) as HTMLElement;
+      expect(group.textContent).toContain('Todos 2');
+      expect(group.textContent).toContain('Ativos 1');
+      expect(group.textContent).toContain('Rascunhos 1');
+    });
+
+    it('bulk deactivate reports partial failures and retry reruns only failed', async () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      adminApiMock.toggleBundleStatus.mockImplementation((id: string, isActive: boolean) =>
+        id === 'bundle-2026-q4-l11'
+          ? throwError(() => new Error('falhou'))
+          : of({ ...MOCK_BUNDLES[0], id, is_active: isActive }),
+      );
+      const ids = ['bundle-2026-q4-l10', 'bundle-2026-q4-l11'];
+
+      await fixture.componentInstance.bulkSetActive(false, ids);
+      expect(fixture.componentInstance.bulkResult()?.failed.map((f) => f.id)).toEqual([
+        'bundle-2026-q4-l11',
+      ]);
+
+      adminApiMock.toggleBundleStatus.mockClear();
+      adminApiMock.toggleBundleStatus.mockImplementation((id: string, isActive: boolean) =>
+        of({ ...MOCK_BUNDLES[1], id, is_active: isActive }),
+      );
+      await fixture.componentInstance.retryFailedBulk();
+
+      expect(adminApiMock.toggleBundleStatus).toHaveBeenCalledTimes(1);
+      expect(adminApiMock.toggleBundleStatus).toHaveBeenCalledWith('bundle-2026-q4-l11', false);
+    });
+
+    it('renders the form inside lmd-form-layout with a section nav', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('lmd-form-layout')).not.toBeNull();
+      expect(host.querySelector('nav[aria-label="Seções do formulário"] a[href="#recursos"]')).not.toBeNull();
+    });
+  });
 });
+
