@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArticleDetail, ArticleSummary } from '../../core/services/article.service';
+import { ToastService } from '../../shared/ui';
 import { AdminApiService, AdminRole } from '../admin-api.service';
 import { AdminArticlesComponent } from './admin-articles.component';
 import {
@@ -317,4 +318,120 @@ describe('AdminArticlesComponent', () => {
     comp.onSaveArticle();
     expect(comp.saving()).toBe(false);
   });
+
+  describe('lista com lmd-data-table', () => {
+    const makeArticle = (i: number, active: boolean): ArticleSummary => ({
+      ...MOCK_ARTICLES[0],
+      id: `a${i}`,
+      title: `Artigo ${String(i).padStart(2, '0')}`,
+      slug: `artigo-${i}`,
+      is_active: active,
+      lesson_key: null,
+    });
+
+    it('shows status filters with counts from the loaded list', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      adminApiMock.listArticles.mockReturnValue(
+        of({ items: [makeArticle(1, true), makeArticle(2, true), makeArticle(3, false)], total: 3 }),
+      );
+      fixture.componentInstance.loadArticles();
+      fixture.detectChanges();
+
+      const group = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="group"][aria-label="Filtrar por status"]',
+      ) as HTMLElement;
+      expect(group.textContent).toContain('Todos 3');
+      expect(group.textContent).toContain('Publicados 2');
+      expect(group.textContent).toContain('Rascunhos 1');
+    });
+
+    it('filters by status on the client without a new request', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      adminApiMock.listArticles.mockReturnValue(
+        of({ items: [makeArticle(1, true), makeArticle(2, true), makeArticle(3, false)], total: 3 }),
+      );
+      fixture.componentInstance.loadArticles();
+      const before = adminApiMock.listArticles.mock.calls.length;
+
+      fixture.componentInstance.setStatusFilter('draft');
+
+      expect(fixture.componentInstance.visibleArticles().map((a) => a.id)).toEqual(['a3']);
+      expect(adminApiMock.listArticles.mock.calls.length).toBe(before);
+    });
+
+    it('paginates 20 per page over the loaded articles', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      const items = Array.from({ length: 25 }, (_, i) => makeArticle(i + 1, true));
+      adminApiMock.listArticles.mockReturnValue(of({ items, total: 25 }));
+      fixture.componentInstance.loadArticles();
+      fixture.detectChanges();
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector('[data-part="footer"]');
+      expect(footer?.textContent).toContain('1–20 de 25');
+    });
+
+    it('renders an icon edit action per row with an accessible name', () => {
+      const { fixture } = setup({ role: 'admin' });
+
+      const edit = (fixture.nativeElement as HTMLElement).querySelector(
+        'button[aria-label="Editar artigo Salmos 119 e a Letra Lamed"]',
+      );
+      expect(edit).not.toBeNull();
+    });
+
+    it('bulk publish sets active on every selected article and reports the count', async () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      const toast = TestBed.inject(ToastService);
+      const successSpy = vi.spyOn(toast, 'success');
+      adminApiMock.listArticles.mockReturnValue(
+        of({ items: [makeArticle(1, false), makeArticle(2, false)], total: 2 }),
+      );
+      fixture.componentInstance.loadArticles();
+
+      await fixture.componentInstance.bulkSetActive(true, ['a1', 'a2']);
+
+      expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledWith('a1', true);
+      expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledWith('a2', true);
+      expect(successSpy).toHaveBeenCalledWith('2 de 2 concluídos.');
+    });
+
+    it('keeps failed ids and retries only them', async () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      adminApiMock.listArticles.mockReturnValue(
+        of({ items: [makeArticle(1, false), makeArticle(2, false)], total: 2 }),
+      );
+      fixture.componentInstance.loadArticles();
+      adminApiMock.toggleArticleStatus.mockImplementation((id: string, isActive: boolean) =>
+        id === 'a2'
+          ? throwError(() => new Error('falhou'))
+          : of({ ...makeArticle(1, false), id, is_active: isActive }),
+      );
+
+      await fixture.componentInstance.bulkSetActive(true, ['a1', 'a2']);
+      expect(fixture.componentInstance.bulkResult()?.failed.map((f) => f.id)).toEqual(['a2']);
+
+      adminApiMock.toggleArticleStatus.mockClear();
+      adminApiMock.toggleArticleStatus.mockImplementation((id: string, isActive: boolean) =>
+        of({ ...makeArticle(2, false), id, is_active: isActive }),
+      );
+      await fixture.componentInstance.retryFailedBulk();
+
+      expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledTimes(1);
+      expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledWith('a2', true);
+    });
+
+    it('ignores a second bulk call while one is running', async () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      adminApiMock.listArticles.mockReturnValue(of({ items: [makeArticle(1, false)], total: 1 }));
+      fixture.componentInstance.loadArticles();
+      adminApiMock.toggleArticleStatus.mockClear();
+
+      const first = fixture.componentInstance.bulkSetActive(true, ['a1']);
+      const second = fixture.componentInstance.bulkSetActive(true, ['a1']);
+      await Promise.all([first, second]);
+
+      expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledTimes(1);
+    });
+  });
 });
+

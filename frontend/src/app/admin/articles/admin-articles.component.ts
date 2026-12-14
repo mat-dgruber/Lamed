@@ -15,12 +15,20 @@ import { ArticlePillar, ArticleSummary } from '../../core/services/article.servi
 import { ARTICLE_PILLARS, getPillarLabel } from '../../features/articles/article-content.utils';
 import { ArticleRichTextComponent } from '../../features/articles/article-rich-text.component';
 import {
+  BulkResult,
+  DataColumn,
+  LmdBulkDirective,
+  LmdCellDirective,
+  LmdDataTableComponent,
+  LmdIconComponent,
+  LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
   ModalComponent,
   PillButtonComponent,
+  runBulk,
   SearchBarComponent,
-  StateViewComponent,
+  SortState,
   ToastService,
   ViewState,
 } from '../../shared/ui';
@@ -84,7 +92,11 @@ function splitCsvField(raw: string): string[] {
     LmdSelectComponent,
     PillButtonComponent,
     SearchBarComponent,
-    StateViewComponent,
+    LmdDataTableComponent,
+    LmdCellDirective,
+    LmdRowActionsDirective,
+    LmdBulkDirective,
+    LmdIconComponent,
     ModalComponent,
     ArticleRichTextComponent,
   ],
@@ -143,102 +155,115 @@ function splitCsvField(raw: string): string[] {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
-            @for (filter of statusFilters; track filter.id) {
+            @for (filter of statusFilters(); track filter.id) {
               <button
                 type="button"
                 [attr.aria-pressed]="statusFilter() === filter.id"
                 (click)="setStatusFilter(filter.id)"
-                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold transition-colors"
+                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
                 [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
                 [class.border-[var(--border-strong)]]="statusFilter() !== filter.id"
                 [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
               >
-                {{ filter.label }}
+                {{ filter.label }} {{ filter.count }}
               </button>
             }
           </div>
         </section>
 
-        <lmd-state-view
+        <lmd-data-table
+          [rows]="visibleArticles()"
+          [columns]="columns"
+          [rowId]="rowId"
           [state]="viewState()"
-          skeletonVariant="line"
-          [skeletonCount]="5"
+          [selectable]="true"
+          [resetKey]="resetKey()"
+          [(selectedIds)]="selectedIds"
+          [(sort)]="sort"
           emptyTitle="Nenhum artigo encontrado"
           emptyDescription="Crie um novo estudo bíblico ou ajuste os filtros selecionados."
           emptyActionLabel="Criar Novo Artigo"
           (emptyAction)="openCreateForm()"
           (retry)="loadArticles()"
         >
-          <div
-            class="overflow-x-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]"
-          >
-            <table class="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
-                  <th scope="col" class="px-4 py-3">Título</th>
-                  <th scope="col" class="px-4 py-3">Pilar</th>
-                  <th scope="col" class="px-4 py-3">Lição</th>
-                  <th scope="col" class="px-4 py-3">Status</th>
-                  <th scope="col" class="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[var(--border-subtle)]">
-                @for (article of articles(); track article.id) {
-                  <tr class="hover:bg-[var(--bg-surface-warm)]/40">
-                    <td class="px-4 py-3.5">
-                      <p class="font-extrabold text-[var(--text-primary)]">{{ article.title }}</p>
-                      <p class="text-xs text-[var(--text-muted)]">
-                        {{ article.author }}
-                        @if (article.books?.length) {
-                          · {{ article.books!.join(', ') }}
-                        }
-                      </p>
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <span class="inline-flex rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
-                        {{ resolvePillarLabel(article.pillar) }}
-                      </span>
-                    </td>
-                    <td class="tabular-nums px-4 py-3.5 text-xs font-bold text-[var(--text-muted)]">
-                      {{ article.lesson_key || '—' }}
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <button
-                        type="button"
-                        (click)="onToggleStatus(article)"
-                        class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
-                        [class.border-[var(--status-success)]]="article.is_active"
-                        [class.text-[var(--status-success)]]="article.is_active"
-                        [class.border-[var(--border-strong)]]="!article.is_active"
-                        [class.text-[var(--text-muted)]]="!article.is_active"
-                      >
-                        {{ article.is_active ? 'Publicado' : 'Rascunho' }}
-                      </button>
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <div class="flex flex-wrap justify-end gap-2">
-                        <lmd-pill-button variant="dark" size="sm" (clicked)="openEditForm(article.id)">
-                          Editar
-                        </lmd-pill-button>
-                        @if (isAdmin()) {
-                          <lmd-pill-button
-                            variant="wine"
-                            size="sm"
-                            (clicked)="openDeleteModal(article)"
-                          >
-                            Excluir
-                          </lmd-pill-button>
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </lmd-state-view>
+          <ng-template lmdCell="title" let-article>
+            <p class="font-extrabold text-[var(--text-primary)]">{{ article.title }}</p>
+            <p class="text-xs text-[var(--text-muted)]">
+              {{ article.author }}
+              @if (article.books?.length) {
+                · {{ article.books!.join(', ') }}
+              }
+            </p>
+          </ng-template>
+
+          <ng-template lmdCell="pillar" let-article>
+            <span class="inline-flex rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
+              {{ resolvePillarLabel(article.pillar) }}
+            </span>
+          </ng-template>
+
+          <ng-template lmdCell="lesson" let-article>
+            <span class="tabular-nums text-xs font-bold text-[var(--text-muted)]">{{ article.lesson_key || '—' }}</span>
+          </ng-template>
+
+          <ng-template lmdCell="status" let-article>
+            <button
+              type="button"
+              (click)="onToggleStatus(article)"
+              class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
+              [class.border-[var(--status-success)]]="article.is_active"
+              [class.text-[var(--status-success)]]="article.is_active"
+              [class.border-[var(--border-strong)]]="!article.is_active"
+              [class.text-[var(--text-muted)]]="!article.is_active"
+            >
+              {{ article.is_active ? 'Publicado' : 'Rascunho' }}
+            </button>
+          </ng-template>
+
+          <ng-template lmdRowActions let-article>
+            <div class="flex justify-end gap-1">
+              <button
+                type="button"
+                [attr.aria-label]="'Editar artigo ' + article.title"
+                (click)="openEditForm(article.id)"
+                class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+              >
+                <lmd-icon name="edit" [size]="18" />
+              </button>
+              @if (isAdmin()) {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Excluir artigo ' + article.title"
+                  (click)="openDeleteModal(article)"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+                >
+                  <lmd-icon name="trash" [size]="18" />
+                </button>
+              }
+            </div>
+          </ng-template>
+
+          <ng-template lmdBulk let-ids>
+            <lmd-pill-button variant="dark" size="sm" (clicked)="bulkSetActive(true, ids)">
+              Publicar ({{ ids.length }})
+            </lmd-pill-button>
+            <lmd-pill-button variant="ghost" size="sm" (clicked)="bulkSetActive(false, ids)">
+              Mover para rascunho
+            </lmd-pill-button>
+            @if (bulkResult(); as result) {
+              @if (result.failed.length) {
+                <p role="status" class="text-xs font-bold text-[var(--text-primary)]">
+                  {{ result.failed.length }} falharam.
+                </p>
+                <lmd-pill-button variant="ghost" size="sm" (clicked)="retryFailedBulk()">
+                  Tentar novamente
+                </lmd-pill-button>
+              }
+            }
+          </ng-template>
+        </lmd-data-table>
       } @else {
         <form (ngSubmit)="onSaveArticle()" class="grid gap-6 lg:grid-cols-12">
           <!-- Coluna Principal: Metadados & Editor Rich Text -->
@@ -711,11 +736,38 @@ export class AdminArticlesComponent implements OnInit {
     value: p.id,
     label: p.label,
   }));
-  readonly statusFilters: ReadonlyArray<{ id: AdminPublishFilter; label: string }> = [
-    { id: 'all', label: 'Todos' },
-    { id: 'active', label: 'Publicados' },
-    { id: 'draft', label: 'Rascunhos' },
+  readonly statusFilters = computed(() => {
+    const items = this.articles();
+    return [
+      { id: 'all' as AdminPublishFilter, label: 'Todos', count: items.length },
+      { id: 'active' as AdminPublishFilter, label: 'Publicados', count: items.filter((a) => a.is_active).length },
+      { id: 'draft' as AdminPublishFilter, label: 'Rascunhos', count: items.filter((a) => !a.is_active).length },
+    ];
+  });
+
+  readonly visibleArticles = computed(() => {
+    const items = this.articles();
+    const filter = this.statusFilter();
+    if (filter === 'active') return items.filter((a) => a.is_active);
+    if (filter === 'draft') return items.filter((a) => !a.is_active);
+    return items;
+  });
+
+  readonly columns: readonly DataColumn<ArticleSummary>[] = [
+    { id: 'title', header: 'Título', sortable: true, value: (a) => a.title },
+    { id: 'pillar', header: 'Pilar', sortable: true, value: (a) => this.resolvePillarLabel(a.pillar) },
+    { id: 'lesson', header: 'Lição', sortable: true, value: (a) => a.lesson_key ?? null, hideInCards: true },
+    { id: 'status', header: 'Status', sortable: true, value: (a) => (a.is_active ? 'Publicado' : 'Rascunho') },
   ];
+  readonly rowId = (article: ArticleSummary): string => article.id;
+  readonly selectedIds = signal<readonly string[]>([]);
+  readonly sort = signal<SortState | null>(null);
+  readonly resetKey = computed(
+    () => `${this.searchQuery()}|${this.pillarFilter()}|${this.statusFilter()}`,
+  );
+  readonly bulkResult = signal<BulkResult | null>(null);
+  private lastBulkActive = true;
+  private bulkBusy = false;
 
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
@@ -769,8 +821,8 @@ export class AdminArticlesComponent implements OnInit {
       .listArticles({
         q: this.searchQuery().trim() || undefined,
         pillar: this.pillarFilter() || undefined,
-        status: this.statusFilter(),
-        limit: 50,
+        status: 'all',
+        limit: 200,
       })
       .subscribe({
         next: (res) => {
@@ -795,7 +847,37 @@ export class AdminArticlesComponent implements OnInit {
 
   setStatusFilter(filter: AdminPublishFilter): void {
     this.statusFilter.set(filter);
-    this.loadArticles();
+  }
+
+  async bulkSetActive(isActive: boolean, ids: readonly string[]): Promise<void> {
+    if (this.bulkBusy || ids.length === 0) return;
+    this.bulkBusy = true;
+    this.lastBulkActive = isActive;
+    try {
+      const result = await runBulk(ids, (id) =>
+        firstValueFrom(this.adminApi.toggleArticleStatus(id, isActive)),
+      );
+      const okIds = new Set(result.ok);
+      this.articles.update((items) =>
+        items.map((item) => (okIds.has(item.id) ? { ...item, is_active: isActive } : item)),
+      );
+      const failedIds = result.failed.map((f) => f.id);
+      const total = new Set(ids).size;
+      this.bulkResult.set(result);
+      this.selectedIds.set(failedIds);
+      if (failedIds.length === 0) {
+        this.toast.success(`${result.ok.length} de ${total} concluídos.`);
+      } else {
+        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`);
+      }
+    } finally {
+      this.bulkBusy = false;
+    }
+  }
+
+  async retryFailedBulk(): Promise<void> {
+    const failedIds = this.bulkResult()?.failed.map((f) => f.id) ?? [];
+    await this.bulkSetActive(this.lastBulkActive, failedIds);
   }
 
   openCreateForm(): void {
