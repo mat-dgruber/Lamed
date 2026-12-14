@@ -8,7 +8,12 @@ import {
   signal,
 } from '@angular/core';
 import {
+  DataColumn,
+  LmdCellDirective,
+  LmdDataTableComponent,
+  LmdRowActionsDirective,
   LmdSelectComponent,
+  LmdStatusPillComponent,
   type LmdSelectOption,
   ModalComponent,
   PaginationComponent,
@@ -27,7 +32,17 @@ import {
 @Component({
   selector: 'lmd-admin-settings',
   standalone: true,
-  imports: [LmdSelectComponent, PillButtonComponent, StateViewComponent, PaginationComponent, ModalComponent],
+  imports: [
+    LmdSelectComponent,
+    PillButtonComponent,
+    StateViewComponent,
+    PaginationComponent,
+    ModalComponent,
+    LmdDataTableComponent,
+    LmdCellDirective,
+    LmdRowActionsDirective,
+    LmdStatusPillComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .admin-table-wrap {
@@ -124,77 +139,41 @@ import {
           [errorCode]="usersErrorCode()"
           (retry)="loadUsers()"
         >
-          <div class="admin-table-wrap overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
-            <table class="w-full border-collapse text-left text-sm">
-              <thead class="bg-[var(--bg-surface-warm)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
-                <tr class="border-b border-[var(--border-subtle)]">
-                  <th scope="col" class="px-4 py-3 text-left font-bold">Usuário</th>
-                  <th scope="col" class="px-4 py-3 text-left font-bold">E-mail</th>
-                  <th scope="col" class="px-4 py-3 text-left font-bold">Papel</th>
-                  <th scope="col" class="px-4 py-3 text-right font-bold">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (user of users(); track user.uid) {
-                  <tr class="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-surface-warm)]/60">
-                    <td class="px-4 py-3">
-                      <div class="font-bold text-[var(--text-primary)]">
-                        {{ user.display_name || user.uid }}
-                      </div>
-                      <div class="font-mono text-xs text-[var(--text-muted)]">{{ user.uid }}</div>
-                    </td>
-                    <td class="px-4 py-3 text-sm text-[var(--text-body)]">
-                      {{ user.email || '—' }}
-                    </td>
-                    <td class="px-4 py-3">
-                      <lmd-select
-                        [ariaLabel]="'Alterar papel de ' + (user.email || user.uid)"
-                        [options]="roleSelectOptions"
-                        [value]="user.role || 'editor'"
-                        (valueChange)="changeUserRole(user, $any($event))"
-                      />
-                    </td>
-                    <td class="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        [attr.data-testid]="'revoke-role-' + user.uid"
-                        (click)="openRevokeModal(user)"
-                        class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--status-danger)] px-3 text-xs font-bold text-[var(--status-danger)]"
-                      >
-                        Revogar Acesso
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          <lmd-data-table
+            [rows]="users()"
+            [columns]="userColumns"
+            [rowId]="userRowId"
+            state="success"
+            emptyTitle="Nenhum membro autorizado"
+          >
+            <ng-template lmdCell="user" let-user>
+              <div class="font-bold text-[var(--text-primary)]">{{ user.display_name || user.uid }}</div>
+              <div class="font-mono text-xs text-[var(--text-muted)]">{{ user.uid }}</div>
+            </ng-template>
 
-          <div class="admin-cards-wrap">
-            @for (user of users(); track user.uid) {
-              <article
-                data-testid="user-mobile-card"
-                class="space-y-3 rounded-xl border border-[var(--border-subtle)] p-4"
+            <ng-template lmdCell="role" let-user>
+              <div class="flex flex-wrap items-center gap-2">
+                <lmd-status-pill tone="neutral">{{ user.role || 'editor' }}</lmd-status-pill>
+                <lmd-select
+                  [ariaLabel]="'Alterar papel de ' + (user.email || user.uid)"
+                  [options]="roleSelectOptions"
+                  [value]="user.role || 'editor'"
+                  (valueChange)="changeUserRole(user, $any($event))"
+                />
+              </div>
+            </ng-template>
+
+            <ng-template lmdRowActions let-user>
+              <button
+                type="button"
+                [attr.data-testid]="'revoke-role-' + user.uid"
+                (click)="openRevokeModal(user)"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--status-danger)] px-3 text-xs font-bold text-[var(--status-danger)]"
               >
-                <div>
-                  <div class="font-bold text-[var(--text-primary)]">{{ user.display_name || user.uid }}</div>
-                  <div class="text-xs text-[var(--text-muted)]">{{ user.email || user.uid }}</div>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="rounded-full border border-[var(--border-strong)] px-3 py-1 text-xs font-bold">
-                    {{ user.role }}
-                  </span>
-                  <button
-                    type="button"
-                    (click)="openRevokeModal(user)"
-                    class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--status-danger)] px-3 text-xs font-bold text-[var(--status-danger)]"
-                  >
-                    Revogar Acesso
-                  </button>
-                </div>
-              </article>
-            }
-          </div>
+                Revogar Acesso
+              </button>
+            </ng-template>
+          </lmd-data-table>
         </lmd-state-view>
       </section>
 
@@ -243,60 +222,26 @@ import {
           [errorCode]="logsErrorCode()"
           (retry)="loadAuditLogs()"
         >
-          <div class="admin-table-wrap overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
-            <table class="w-full border-collapse text-left text-sm">
-              <thead class="bg-[var(--bg-surface-warm)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
-                <tr class="border-b border-[var(--border-subtle)]">
-                  <th scope="col" class="px-4 py-3 text-left font-bold">Ação</th>
-                  <th scope="col" class="px-4 py-3 text-left font-bold">Recurso</th>
-                  <th scope="col" class="px-4 py-3 text-left font-bold">ID Recurso</th>
-                  <th scope="col" class="px-4 py-3 text-left font-bold">Ator (UID Hash)</th>
-                  <th scope="col" class="px-4 py-3 text-right font-bold">Data / Hora</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (log of logs(); track log.id) {
-                  <tr class="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-surface-warm)]/60">
-                    <td class="px-4 py-3 font-mono text-xs font-bold text-[var(--text-primary)]">
-                      {{ log.action }}
-                    </td>
-                    <td class="px-4 py-3 text-xs text-[var(--text-body)]">{{ log.resource_type }}</td>
-                    <td class="tabular-nums px-4 py-3 font-mono text-xs text-[var(--text-body)]">
-                      {{ log.resource_id }}
-                    </td>
-                    <td class="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">
-                      {{ log.actor_uid_hash }} ({{ log.actor_role }})
-                    </td>
-                    <td class="tabular-nums px-4 py-3 text-right text-xs text-[var(--text-muted)]">
-                      {{ formatDateTime(log.timestamp) }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          <lmd-data-table
+            [rows]="logs()"
+            [columns]="logColumns"
+            [rowId]="logRowId"
+            state="success"
+            [paginate]="false"
+            emptyTitle="Nenhum registro encontrado"
+          >
+            <ng-template lmdCell="action" let-log>
+              <span class="font-mono text-xs font-bold text-[var(--text-primary)]">{{ log.action }}</span>
+            </ng-template>
 
-          <div class="admin-cards-wrap">
-            @for (log of logs(); track log.id) {
-              <article
-                data-testid="audit-mobile-card"
-                class="space-y-1.5 rounded-xl border border-[var(--border-subtle)] p-4 text-xs"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono font-bold text-[var(--text-primary)]">
-                    {{ log.action }} · {{ log.resource_type }}
-                  </span>
-                  <span class="tabular-nums text-[var(--text-muted)]">
-                    {{ formatDateTime(log.timestamp) }}
-                  </span>
-                </div>
-                <div class="font-mono text-[var(--text-body)]">ID: {{ log.resource_id }}</div>
-                <div class="font-mono text-[var(--text-muted)]">
-                  {{ log.actor_uid_hash }} ({{ log.actor_role }})
-                </div>
-              </article>
-            }
-          </div>
+            <ng-template lmdCell="actor" let-log>
+              <span class="font-mono text-xs text-[var(--text-muted)]">{{ log.actor_uid_hash }} ({{ log.actor_role }})</span>
+            </ng-template>
+
+            <ng-template lmdCell="date" let-log>
+              <span class="tabular-nums text-xs text-[var(--text-muted)]">{{ formatDateTime(log.timestamp) }}</span>
+            </ng-template>
+          </lmd-data-table>
 
           <lmd-pagination
             label="Paginação de audit_logs"
@@ -359,6 +304,20 @@ export class AdminSettingsComponent implements OnInit {
 
   readonly targetInput = signal<string>('');
   readonly roleInput = signal<AdminRole>('editor');
+  readonly userColumns: readonly DataColumn<AdminUserRoleItem>[] = [
+    { id: 'user', header: 'Usuário', value: (u) => u.display_name || u.uid },
+    { id: 'email', header: 'E-mail', value: (u) => u.email ?? null },
+    { id: 'role', header: 'Papel', value: (u) => u.role ?? 'editor' },
+  ];
+  readonly userRowId = (user: AdminUserRoleItem): string => user.uid;
+  readonly logColumns: readonly DataColumn<AdminAuditLogItem>[] = [
+    { id: 'action', header: 'Ação', value: (l) => l.action },
+    { id: 'resource', header: 'Recurso', value: (l) => l.resource_type },
+    { id: 'resource_id', header: 'ID Recurso', value: (l) => l.resource_id },
+    { id: 'actor', header: 'Ator (UID Hash)', value: (l) => l.actor_uid_hash },
+    { id: 'date', header: 'Data / Hora', align: 'end', value: (l) => l.timestamp },
+  ];
+  readonly logRowId = (log: AdminAuditLogItem): string => log.id;
   readonly revokeModalOpen = signal<boolean>(false);
   readonly pendingRevokeUser = signal<AdminUserRoleItem | null>(null);
 

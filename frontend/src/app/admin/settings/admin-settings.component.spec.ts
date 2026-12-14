@@ -260,4 +260,19 @@ describe('AdminSettingsComponent', () => {
     expect(toast.toasts().some((t) => t.tone === 'danger')).toBe(true);
     httpMock.verify();
   });
+
+  it('renders team users through lmd-data-table with role pill', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne('/api/admin/users').flush({ items: MOCK_USERS });
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/audit-logs')
+      .flush({ items: MOCK_LOGS, next_cursor: 'log-2' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('lmd-data-table')).not.toBeNull();
+    expect(el.querySelector('lmd-data-table lmd-status-pill')).not.toBeNull();
+    httpMock.verify();
+  });
 });
+
