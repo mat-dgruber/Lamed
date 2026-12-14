@@ -86,6 +86,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             data-testid="autocomplete-base-input"
             type="search"
             role="combobox"
+            aria-controls="autocomplete-base-listbox"
             aria-autocomplete="list"
             [attr.aria-expanded]="filteredBases().length > 0"
             [value]="baseSearch()"
@@ -104,6 +105,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           [errorCode]="basesErrorCode()"
           (retry)="loadBases()"
         >
+          <div id="autocomplete-base-listbox">
           <lmd-data-table
             [rows]="quickBases()"
             [columns]="baseColumns"
@@ -138,6 +140,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               </button>
             </ng-template>
           </lmd-data-table>
+          </div>
         </lmd-state-view>
       </section>
 
