@@ -298,10 +298,10 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
               [disabled]="savingId() === video.id"
               (click)="toggleActive(video)"
               class="inline-flex min-h-[44px] min-w-[76px] items-center justify-center rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
-              [class.bg-[var(--status-success)]]="video.is_active"
-              [class.text-[var(--lamed-white)]]="video.is_active"
-              [class.border-transparent]="video.is_active"
-              [class.border-[var(--border-strong)]]="!video.is_active"
+              [class.bg-[var(--bg-surface)]]="video.is_active"
+              [class.text-[var(--status-success)]]="video.is_active"
+              [class.border-[var(--status-success)]]="video.is_active"
+              [class.border-[var(--border-control)]]="!video.is_active"
               [class.text-[var(--text-muted)]]="!video.is_active"
             >
               {{ video.is_active ? 'Ativo' : 'Oculto' }}

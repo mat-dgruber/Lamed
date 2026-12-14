@@ -59,6 +59,7 @@
 
   --border-subtle: rgba(44, 30, 16, 0.14);
   --border-strong: rgba(44, 30, 16, 0.3);
+  --border-control: #8a7560;
   --border-focus: var(--lamed-wine-700);
 
   --brand-action: var(--lamed-amber-700);
@@ -141,6 +142,7 @@
 
   --border-subtle: rgba(255, 250, 242, 0.16);
   --border-strong: rgba(255, 250, 242, 0.34);
+  --border-control: #a8957f;
   --border-focus: var(--lamed-amber-500);
 
   --brand-action: var(--lamed-amber-700);
@@ -190,6 +192,7 @@
 
   --border-subtle: var(--lamed-hc-yellow);
   --border-strong: var(--lamed-white);
+  --border-control: var(--lamed-white);
   --border-focus: var(--lamed-white);
 
   --brand-action: var(--lamed-hc-yellow);
@@ -235,6 +238,7 @@
     --apoie-pill-text: var(--lamed-parchment-50);
     --border-subtle: rgba(255, 250, 242, 0.16);
     --border-strong: rgba(255, 250, 242, 0.34);
+    --border-control: #a8957f;
     --border-focus: var(--lamed-amber-500);
     --brand-accent: var(--lamed-wine-soft);
     --map-tier-0: #41301f;
@@ -289,6 +293,7 @@
     --text-on-action: ButtonText;
     --border-subtle: ButtonText;
     --border-strong: ButtonText;
+    --border-control: ButtonText;
     --border-focus: Highlight;
     --glass-blur: none;
     --shadow-card: none;

@@ -78,7 +78,7 @@ type ViewItem<T> =
           data-part="bulk"
           role="region"
           aria-label="Ações em lote"
-          class="mb-3 flex flex-wrap items-center gap-3 rounded-[var(--card-radius)] bg-[var(--brand-accent)] px-4 py-3 text-sm font-bold text-[var(--text-on-action)]"
+          class="mb-3 flex flex-wrap items-center gap-3 rounded-[var(--card-radius)] bg-[var(--bg-sculpt)] px-4 py-3 text-sm font-bold text-[var(--text-on-sculpt)]"
         >
           <span>{{ selectedIds().length }} selecionados</span>
           @if (bulkTemplate(); as bulk) {

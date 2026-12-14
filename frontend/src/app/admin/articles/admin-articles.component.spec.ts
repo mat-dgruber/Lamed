@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArticleDetail, ArticleSummary } from '../../core/services/article.service';
 import { ToastService } from '../../shared/ui';
@@ -435,6 +435,84 @@ describe('AdminArticlesComponent', () => {
   });
 
   describe('formulário com lmd-form-layout', () => {
+    it('shows a loading state while an existing article is fetched, without the previous form data', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.componentInstance.form.update((f) => ({ ...f, title: 'Rascunho anterior' }));
+      adminApiMock.getArticle.mockReturnValueOnce(NEVER);
+      fixture.componentInstance.openEditForm('art-1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('h1')?.textContent).toContain('Carregando artigo');
+      expect((host.querySelector('#art-title') as HTMLInputElement).value).toBe('');
+      expect(host.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    function clickPillByText(host: HTMLElement, text: string): void {
+      const pill = Array.from(host.querySelectorAll('lmd-pill-button')).find((el) =>
+        el.textContent?.trim() === text,
+      );
+      (pill?.querySelector('button') as HTMLButtonElement).click();
+    }
+
+    it('asks before discarding unsaved changes when clicking Cancelar', () => {
+      const { fixture } = setup({ role: 'admin' });
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      fixture.componentInstance.openCreateForm();
+      fixture.componentInstance.form.update((f) => ({ ...f, title: 'Rascunho em andamento' }));
+      fixture.detectChanges();
+
+      clickPillByText(fixture.nativeElement as HTMLElement, 'Cancelar');
+      fixture.detectChanges();
+
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.mode()).toBe('form');
+    });
+
+    it('leaves the form without asking when nothing changed', () => {
+      const { fixture } = setup({ role: 'admin' });
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      clickPillByText(fixture.nativeElement as HTMLElement, 'Cancelar');
+      fixture.detectChanges();
+
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.mode()).toBe('list');
+    });
+
+    it('does not submit the form when pressing Enter in single-line fields', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      const books = (fixture.nativeElement as HTMLElement).querySelector('#art-books') as HTMLInputElement;
+      const notPrevented = books.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+
+      expect(notPrevented).toBe(false);
+    });
+
+    it('adds a highlight with Enter in the highlight field without submitting', () => {
+      const { fixture } = setup({ role: 'admin' });
+      fixture.componentInstance.openCreateForm();
+      fixture.detectChanges();
+
+      const input = (fixture.nativeElement as HTMLElement).querySelector('#art-highlight-input') as HTMLInputElement;
+      input.value = 'Esperança viva';
+      input.dispatchEvent(new Event('input'));
+      const notPrevented = input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+
+      expect(notPrevented).toBe(false);
+      expect(fixture.componentInstance.form().highlights).toContain('Esperança viva');
+    });
+
     it('renders the form inside lmd-form-layout with a section nav', () => {
       const { fixture } = setup({ role: 'admin' });
       fixture.componentInstance.openCreateForm();

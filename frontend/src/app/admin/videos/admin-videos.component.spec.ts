@@ -256,6 +256,21 @@ describe('AdminVideosComponent', () => {
     httpMock.verify();
   });
 
+  it('shows the active switch with status-colored text, not white text on a green fill', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({ items: MOCK_VIDEOS, next_cursor: null });
+    fixture.detectChanges();
+
+    const active = (fixture.nativeElement as HTMLElement).querySelector(
+      'button[role="switch"][aria-checked="true"]',
+    ) as HTMLButtonElement;
+
+    expect(active).not.toBeNull();
+    expect(active.className).not.toContain('lamed-white');
+    expect(active.className).toContain('status-success');
+    httpMock.verify();
+  });
+
   it('handles API errors with retry state view', async () => {
     const { fixture, httpMock } = await setup();
 

@@ -297,7 +297,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 [ngModel]="driveFolderInput()"
                 (ngModelChange)="driveFolderInput.set($event)"
                 placeholder="https://drive.google.com/drive/folders/..."
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -311,7 +311,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 [ngModel]="driveLessonKeyInput()"
                 (ngModelChange)="driveLessonKeyInput.set($event)"
                 placeholder="2026-Q4-L10"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -368,7 +368,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 required
                 [ngModel]="form().title"
                 (ngModelChange)="patchForm('title', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -383,7 +383,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 [ngModel]="form().lesson_key"
                 (ngModelChange)="patchForm('lesson_key', $event)"
                 placeholder="2026-Q4-L10"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -414,7 +414,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 type="number"
                 [ngModel]="form().year"
                 (ngModelChange)="patchForm('year', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
             <div>
@@ -429,7 +429,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 max="4"
                 [ngModel]="form().quarter"
                 (ngModelChange)="patchForm('quarter', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
             <div>
@@ -444,7 +444,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 max="14"
                 [ngModel]="form().week_number"
                 (ngModelChange)="patchForm('week_number', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
             <div>
@@ -457,7 +457,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 type="text"
                 [ngModel]="form().video_id"
                 (ngModelChange)="patchForm('video_id', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -473,7 +473,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 type="url"
                 [ngModel]="form().thumbnail_url"
                 (ngModelChange)="patchForm('thumbnail_url', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
             <div>
@@ -486,7 +486,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 type="url"
                 [ngModel]="form().zip_url"
                 (ngModelChange)="patchForm('zip_url', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -514,7 +514,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                     (ngModelChange)="updateResource(idx, 'title', $event)"
                     [ngModelOptions]="{ standalone: true }"
                     placeholder="Título"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <div class="sm:col-span-3">
@@ -537,7 +537,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                     (ngModelChange)="updateResource(idx, 'url', $event)"
                     [ngModelOptions]="{ standalone: true }"
                     placeholder="https://..."
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <div class="flex justify-end sm:col-span-1">
@@ -606,7 +606,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
                 [ngModel]="deleteConfirmationText()"
                 (ngModelChange)="deleteConfirmationText.set($event)"
                 placeholder="EXCLUIR"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 

@@ -112,7 +112,7 @@ function splitCsvField(raw: string): string[] {
             Gestão Editorial de Artigos
           </p>
           <h1 class="mt-1 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
-            {{ mode() === 'list' ? 'Artigos & Estudos' : form().id ? 'Editar Artigo' : 'Novo Artigo' }}
+            {{ mode() === 'list' ? 'Artigos & Estudos' : loadingArticle() ? 'Carregando artigo…' : form().id ? 'Editar Artigo' : 'Novo Artigo' }}
           </h1>
         </div>
 
@@ -122,7 +122,7 @@ function splitCsvField(raw: string): string[] {
               Novo Artigo
             </lmd-pill-button>
           } @else {
-            <lmd-pill-button variant="ghost" size="sm" (clicked)="backToList()">
+            <lmd-pill-button variant="ghost" size="sm" (clicked)="requestBackToList()">
               Voltar para listagem
             </lmd-pill-button>
           }
@@ -268,7 +268,7 @@ function splitCsvField(raw: string): string[] {
           </ng-template>
         </lmd-data-table>
       } @else {
-        <form (ngSubmit)="onSaveArticle()" class="space-y-6">
+        <form (ngSubmit)="onSaveArticle()" (keydown.enter)="blockImplicitSubmit($event)" [attr.aria-busy]="loadingArticle()" class="space-y-6">
           <lmd-form-layout [sections]="formSections">
             <div class="space-y-5">
             <section id="dados" class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
@@ -286,7 +286,7 @@ function splitCsvField(raw: string): string[] {
                     required
                     [ngModel]="form().title"
                     (ngModelChange)="patchForm('title', $event)"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
@@ -301,7 +301,7 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="form().slug"
                     (ngModelChange)="patchForm('slug', $event)"
                     placeholder="salmos-119-lamed"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -316,7 +316,7 @@ function splitCsvField(raw: string): string[] {
                   type="text"
                   [ngModel]="form().subtitle"
                   (ngModelChange)="patchForm('subtitle', $event)"
-                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                 />
               </div>
 
@@ -361,7 +361,7 @@ function splitCsvField(raw: string): string[] {
                     required
                     [ngModel]="form().author"
                     (ngModelChange)="patchForm('author', $event)"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -378,7 +378,7 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="booksText()"
                     (ngModelChange)="booksText.set($event)"
                     placeholder="Salmos, Daniel"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
@@ -393,7 +393,7 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="form().series_id"
                     (ngModelChange)="patchForm('series_id', $event)"
                     placeholder="profecias-daniel"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
@@ -408,7 +408,7 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="form().lesson_key"
                     (ngModelChange)="patchForm('lesson_key', $event)"
                     placeholder="2026-Q4-L10"
-                    class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -424,7 +424,7 @@ function splitCsvField(raw: string): string[] {
                   [ngModel]="tagsText()"
                   (ngModelChange)="tagsText.set($event)"
                   placeholder="exegese, santuário, esperança"
-                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                 />
               </div>
 
@@ -440,8 +440,9 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="highlightsInput()"
                     (ngModelChange)="highlightsInput.set($event)"
                     [ngModelOptions]="{ standalone: true }"
+                    (keydown.enter)="$event.preventDefault(); addHighlight()"
                     placeholder="Adicionar frase-chave ou destaque..."
-                    class="min-h-[44px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    class="min-h-[44px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
                   />
                   <lmd-pill-button variant="ghost" size="sm" (clicked)="addHighlight()">
                     Adicionar
@@ -607,7 +608,7 @@ function splitCsvField(raw: string): string[] {
                   type="url"
                   [ngModel]="form().cover_image"
                   (ngModelChange)="patchForm('cover_image', $event)"
-                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"
+                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"
                 />
               </div>
             </section>
@@ -671,10 +672,10 @@ function splitCsvField(raw: string): string[] {
             </div>
 
             <div actions class="flex items-center justify-end gap-2.5">
-              <lmd-pill-button variant="ghost" size="md" (clicked)="backToList()">
+              <lmd-pill-button variant="ghost" size="md" (clicked)="requestBackToList()">
                 Cancelar
               </lmd-pill-button>
-              <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving()">
+              <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving() || loadingArticle()">
                 Salvar Artigo
               </lmd-pill-button>
             </div>
@@ -720,7 +721,7 @@ function splitCsvField(raw: string): string[] {
                 [ngModel]="deleteConfirmationText()"
                 (ngModelChange)="deleteConfirmationText.set($event)"
                 placeholder="EXCLUIR"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -795,6 +796,14 @@ export class AdminArticlesComponent implements OnInit {
 
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
+  readonly loadingArticle = signal(false);
+  private readonly savedSnapshot = signal('');
+  private readonly currentSnapshot = computed(() =>
+    JSON.stringify([this.form(), this.booksText(), this.tagsText(), this.highlightsInput()]),
+  );
+  readonly hasUnsavedChanges = computed(
+    () => this.mode() === 'form' && this.currentSnapshot() !== this.savedSnapshot(),
+  );
   readonly viewState = signal<ViewState>('loading');
   readonly articles = signal<readonly ArticleSummary[]>([]);
   readonly searchQuery = signal('');
@@ -916,12 +925,20 @@ export class AdminArticlesComponent implements OnInit {
     this.tagsText.set('');
     this.highlightsInput.set('');
     this.lastWebpStats.set(null);
+    this.savedSnapshot.set(this.currentSnapshot());
     this.mode.set('form');
   }
 
   openEditForm(id: string): void {
+    this.form.set(createEmptyArticleForm());
+    this.booksText.set('');
+    this.tagsText.set('');
+    this.highlightsInput.set('');
+    this.lastWebpStats.set(null);
+    this.savedSnapshot.set(this.currentSnapshot());
+    this.loadingArticle.set(true);
     this.mode.set('form');
-    this.adminApi.getArticle(id).subscribe({
+    this.adminApi.getArticle(id).pipe(finalize(() => this.loadingArticle.set(false))).subscribe({
       next: (detail) => {
         this.form.set({
           id: detail.id,
@@ -941,12 +958,21 @@ export class AdminArticlesComponent implements OnInit {
         this.booksText.set((detail.books ?? []).join(', '));
         this.tagsText.set(detail.tags.join(', '));
         this.lastWebpStats.set(null);
+        this.savedSnapshot.set(this.currentSnapshot());
       },
       error: () => {
         this.toast.danger('Não foi possível carregar o artigo selecionado.');
         this.backToList();
       },
     });
+  }
+
+  /** Sai do formulário pedindo confirmação se houver alterações não salvas. */
+  requestBackToList(): void {
+    if (this.hasUnsavedChanges() && !window.confirm('Há alterações não salvas. Descartar e voltar à lista?')) {
+      return;
+    }
+    this.backToList();
   }
 
   backToList(): void {
@@ -969,6 +995,15 @@ export class AdminArticlesComponent implements OnInit {
     const nextContent =
       currentContent.slice(0, start) + prefix + selected + suffix + currentContent.slice(end);
     this.patchForm('content', nextContent);
+  }
+
+  /** Enter em campos de uma linha não deve enviar o formulário inteiro. */
+  blockImplicitSubmit(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
   }
 
   addHighlight(): void {
