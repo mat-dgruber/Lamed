@@ -190,4 +190,36 @@ describe('AdminShellComponent', () => {
       .componentInstance as AdminCommandPaletteComponent;
     expect(palette.open()).toBe(true);
   });
+
+  it('groups the sidebar into Editorial and Administração sections', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const aside = (fixture.nativeElement as HTMLElement).querySelector('aside[aria-label="Menu administrativo"]')!;
+
+    expect(aside.querySelector('[data-part="group-editorial"]')?.textContent).toContain('Editorial');
+    expect(aside.querySelector('[data-part="group-admin"]')?.textContent).toContain('Administração');
+  });
+
+  it('shows the signed-in user and role in the sidebar footer', () => {
+    const { fixture } = setup({
+      uid: 'u1',
+      display_name: 'Matheus Diniz',
+      email: 'matheus@lamed148.com.br',
+      role: 'admin',
+      authenticated: true,
+    });
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="admin-user-footer"]');
+
+    expect(footer?.textContent).toContain('Matheus Diniz');
+    expect(footer?.textContent).toContain('Admin');
+  });
+
+  it('shows an icon for every item in the mobile drawer', () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const host = fixture.nativeElement as HTMLElement;
+    (host.querySelector('button[aria-label="Abrir menu administrativo"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('nav[aria-label="Navegação móvel do painel"] lmd-icon').length).toBe(7);
+  });
 });
+

@@ -28,30 +28,19 @@ export interface AdminNavItem {
   readonly exact: boolean;
   readonly adminOnly: boolean;
   readonly icon: LmdIconName;
+  readonly group: 'editorial' | 'admin';
 }
 
 const OVERVIEW_TIMEOUT_MS = 5000;
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
-  { id: 'overview', icon: 'grid', label: 'Visão Geral', path: '/admin', exact: true, adminOnly: false },
-  { id: 'bundles', icon: 'box', label: 'Materiais da Semana', path: '/admin/bundles', exact: false, adminOnly: false },
-  { id: 'articles', icon: 'doc', label: 'Artigos', path: '/admin/articles', exact: false, adminOnly: false },
-  { id: 'videos', icon: 'video', label: 'Vídeos', path: '/admin/videos', exact: false, adminOnly: false },
-  { id: 'abracos', icon: 'heart', label: 'Abraços', path: '/admin/abracos', exact: false, adminOnly: false },
-  {
-    id: 'storage', icon: 'database',
-    label: 'Arquivos & Cache',
-    path: '/admin/storage',
-    exact: false,
-    adminOnly: true,
-  },
-  {
-    id: 'settings', icon: 'shield',
-    label: 'Equipe & Histórico',
-    path: '/admin/settings',
-    exact: false,
-    adminOnly: true,
-  },
+  { id: 'overview', icon: 'grid', label: 'Visão Geral', path: '/admin', exact: true, adminOnly: false, group: 'editorial' },
+  { id: 'bundles', icon: 'box', label: 'Materiais da Semana', path: '/admin/bundles', exact: false, adminOnly: false, group: 'editorial' },
+  { id: 'articles', icon: 'doc', label: 'Artigos', path: '/admin/articles', exact: false, adminOnly: false, group: 'editorial' },
+  { id: 'videos', icon: 'video', label: 'Vídeos', path: '/admin/videos', exact: false, adminOnly: false, group: 'editorial' },
+  { id: 'abracos', icon: 'heart', label: 'Abraços', path: '/admin/abracos', exact: false, adminOnly: false, group: 'editorial' },
+  { id: 'storage', icon: 'database', label: 'Arquivos & Cache', path: '/admin/storage', exact: false, adminOnly: true, group: 'admin' },
+  { id: 'settings', icon: 'shield', label: 'Equipe & Histórico', path: '/admin/settings', exact: false, adminOnly: true, group: 'admin' },
 ];
 
 @Component({
@@ -200,8 +189,11 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
           </button>
         </div>
 
-        <nav aria-label="Seções do painel" class="flex-1 space-y-1 p-2">
-          @for (item of visibleNavItems(); track item.id) {
+        <nav aria-label="Seções do painel" class="flex-1 p-2">
+          @for (group of navGroups(); track group.id) {
+            <div [attr.data-part]="'group-' + group.id" class="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-3 first:mt-0 first:border-t-0 first:pt-0">
+              <p class="lmd-admin-rail-label px-3 pb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">{{ group.label }}</p>
+              @for (item of group.items; track item.id) {
             <a
               [routerLink]="item.path"
               routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)] border-[var(--border-strong)]"
@@ -215,6 +207,8 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 <span class="lmd-admin-rail-label ml-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-2 text-xs font-extrabold tabular-nums text-[var(--text-muted)]">{{ count }}</span>
               }
             </a>
+              }
+            </div>
           }
         </nav>
 
@@ -232,6 +226,21 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
             <span class="lmd-admin-rail-label truncate">Ver site público</span>
           </a>
         </div>
+
+        @if (userDisplayName()) {
+          <div data-testid="admin-user-footer" class="flex items-center gap-3 border-t border-[var(--border-subtle)] p-3">
+            <span
+              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-warm)] text-xs font-extrabold text-[var(--text-primary)]"
+              aria-hidden="true"
+            >
+              {{ userInitials() }}
+            </span>
+            <div class="lmd-admin-rail-label min-w-0">
+              <p class="truncate text-sm font-extrabold text-[var(--text-primary)]">{{ userDisplayName() }}</p>
+              <p class="truncate text-xs text-[var(--text-muted)]">{{ userRoleLabel() }}</p>
+            </div>
+          </div>
+        }
       </aside>
 
       @if (mobileDrawerOpen()) {
@@ -262,17 +271,26 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
             </button>
           </div>
 
-          <nav aria-label="Navegação móvel do painel" class="space-y-1">
-            @for (item of visibleNavItems(); track item.id) {
+          <nav aria-label="Navegação móvel do painel" class="space-y-4">
+            @for (group of navGroups(); track group.id) {
+              <div class="space-y-1">
+                <p class="px-3 pb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">{{ group.label }}</p>
+                @for (item of group.items; track item.id) {
               <a
                 [routerLink]="item.path"
                 routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
                 [routerLinkActiveOptions]="{ exact: item.exact }"
                 (click)="mobileDrawerOpen.set(false)"
-                class="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                class="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
               >
-                {{ item.label }}
+                <lmd-icon [name]="item.icon" [size]="18" />
+                <span class="truncate">{{ item.label }}</span>
+                @if (countFor(item.id); as count) {
+                  <span class="ml-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-2 text-xs font-extrabold tabular-nums text-[var(--text-muted)]">{{ count }}</span>
+                }
               </a>
+                }
+              </div>
             }
           </nav>
         </aside>
@@ -396,6 +414,23 @@ export class AdminShellComponent implements OnInit {
   readonly visibleNavItems = computed(() => {
     const isAdmin = this.adminApi.isAdmin();
     return ADMIN_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  });
+
+  readonly navGroups = computed(() =>
+    [
+      { id: 'editorial', label: 'Editorial', items: this.visibleNavItems().filter((i) => i.group === 'editorial') },
+      { id: 'admin', label: 'Administração', items: this.visibleNavItems().filter((i) => i.group === 'admin') },
+    ].filter((group) => group.items.length > 0),
+  );
+
+  readonly userDisplayName = computed(() => {
+    const user = this.adminApi.sessionUser();
+    return user?.display_name || user?.email || '';
+  });
+
+  readonly userInitials = computed(() => {
+    const parts = this.userDisplayName().split(/[\s@.]+/).filter(Boolean);
+    return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join('') || '?';
   });
 
   readonly userRoleLabel = computed(() => {
