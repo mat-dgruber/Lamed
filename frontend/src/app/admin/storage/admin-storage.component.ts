@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import {
   KpiCardComponent,
+  LmdIconComponent,
+  LmdPageHeaderComponent,
   ModalComponent,
   PillButtonComponent,
   StateViewComponent,
@@ -22,7 +24,14 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
 @Component({
   selector: 'lmd-admin-storage',
   standalone: true,
-  imports: [KpiCardComponent, PillButtonComponent, StateViewComponent, ModalComponent],
+  imports: [
+    KpiCardComponent,
+    PillButtonComponent,
+    StateViewComponent,
+    ModalComponent,
+    LmdIconComponent,
+    LmdPageHeaderComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .admin-table-wrap {
@@ -46,42 +55,35 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
     }
   `,
   template: `
-    <section aria-labelledby="admin-storage-heading" class="space-y-6">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-1">
-          <h1 id="admin-storage-heading" class="text-2xl font-extrabold text-[var(--text-primary)]">
-            Armazenamento, Órfãos &amp; Cache
-          </h1>
-          <p class="text-sm text-[var(--text-muted)]">
-            Inventário Firebase Storage (<code class="font-mono text-xs">covers/</code>,
-            <code class="font-mono text-xs">bundles-zips/</code>,
-            <code class="font-mono text-xs">about/</code>), remoção segura de órfãos e rebuild dos
-            summaries <code class="font-mono text-xs">meta/*</code>.
-          </p>
-        </div>
+    <section aria-label="Armazenamento, órfãos e cache" class="space-y-6">
+      <lmd-page-header
+        title="Armazenamento, Órfãos & Cache"
+        subtitle="Inventário Firebase Storage (covers/, bundles-zips/, about/), remoção segura de órfãos e rebuild dos summaries meta/*."
+      >
+        <lmd-pill-button
+          actions
+          data-testid="invalidate-cache-btn"
+          variant="ghost"
+          size="md"
+          [loading]="invalidating()"
+          (clicked)="onInvalidateCache()"
+        >
+          <lmd-icon name="refresh" [size]="16" />
+          Invalidar Cache In-Memory
+        </lmd-pill-button>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <lmd-pill-button
-            data-testid="invalidate-cache-btn"
-            variant="ghost"
-            size="md"
-            [loading]="invalidating()"
-            (clicked)="onInvalidateCache()"
-          >
-            Invalidar Cache In-Memory
-          </lmd-pill-button>
-
-          <lmd-pill-button
-            data-testid="rebuild-summaries-btn"
-            variant="amber"
-            size="md"
-            [loading]="rebuilding()"
-            (clicked)="onRebuildSummaries()"
-          >
-            Recalcular Cache &amp; Summaries
-          </lmd-pill-button>
-        </div>
-      </header>
+        <lmd-pill-button
+          actions
+          data-testid="rebuild-summaries-btn"
+          variant="amber"
+          size="md"
+          [loading]="rebuilding()"
+          (clicked)="onRebuildSummaries()"
+        >
+          <lmd-icon name="database" [size]="16" />
+          Recalcular Cache &amp; Summaries
+        </lmd-pill-button>
+      </lmd-page-header>
 
       @if (rebuiltSummaries().length > 0) {
         <div

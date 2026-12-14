@@ -250,4 +250,17 @@ describe('AdminStorageComponent', () => {
     expect(toast.toasts().some((t) => t.tone === 'danger')).toBe(true);
     httpMock.verify();
   });
+
+  it('renders page header and an icon on each cache action', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne('/api/admin/storage/inventory').flush(MOCK_INVENTORY);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('lmd-page-header')).not.toBeNull();
+    expect(host.querySelector('[data-testid="invalidate-cache-btn"] lmd-icon')).not.toBeNull();
+    expect(host.querySelector('[data-testid="rebuild-summaries-btn"] lmd-icon')).not.toBeNull();
+    httpMock.verify();
+  });
 });
+
