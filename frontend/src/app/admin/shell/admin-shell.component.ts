@@ -1,11 +1,15 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   HostListener,
   inject,
+  Injector,
   OnInit,
   signal,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -18,6 +22,7 @@ import {
   ThemeSwitcherComponent,
   ToastService,
 } from '../../shared/ui';
+import { trapFocusInContainer } from '../../shared/ui/utils/focus-trap';
 import { AdminApiService } from '../admin-api.service';
 import { AdminCommandPaletteComponent, PaletteItem } from './admin-command-palette.component';
 
@@ -247,10 +252,11 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
         <div
           aria-hidden="true"
           class="lmd-admin-drawer-backdrop md:hidden"
-          (click)="mobileDrawerOpen.set(false)"
+          (click)="closeDrawer()"
         ></div>
 
         <aside
+          #drawerPanel
           role="dialog"
           aria-modal="true"
           aria-label="Menu administrativo móvel"
@@ -261,7 +267,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
             <button
               type="button"
               aria-label="Fechar menu administrativo"
-              (click)="mobileDrawerOpen.set(false)"
+              (click)="closeDrawer()"
               class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-primary)]"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -280,7 +286,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 [routerLink]="item.path"
                 routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
                 [routerLinkActiveOptions]="{ exact: item.exact }"
-                (click)="mobileDrawerOpen.set(false)"
+                (click)="closeDrawer()"
                 class="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon [name]="item.icon" [size]="18" />
@@ -304,7 +310,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 type="button"
                 aria-label="Abrir menu administrativo"
                 [attr.aria-expanded]="mobileDrawerOpen()"
-                (click)="mobileDrawerOpen.set(true)"
+                (click)="openDrawer($event)"
                 class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] md:hidden"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -370,6 +376,10 @@ export class AdminShellComponent implements OnInit {
   private readonly seo = inject(SeoService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+
+  private readonly injector = inject(Injector);
+  private readonly drawerPanel = viewChild<ElementRef<HTMLElement>>('drawerPanel');
+  private drawerTrigger: HTMLElement | null = null;
 
   readonly sidebarCollapsed = signal(false);
   readonly mobileDrawerOpen = signal(false);
@@ -467,9 +477,34 @@ export class AdminShellComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.mobileDrawerOpen()) {
-      this.mobileDrawerOpen.set(false);
+    this.closeDrawer();
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    const panel = this.drawerPanel()?.nativeElement;
+    if (this.mobileDrawerOpen() && panel) {
+      trapFocusInContainer(event, panel);
     }
+  }
+
+  openDrawer(event: Event): void {
+    const trigger = event.currentTarget;
+    this.drawerTrigger = trigger instanceof HTMLElement ? trigger : null;
+    this.mobileDrawerOpen.set(true);
+    afterNextRender(
+      () => this.drawerPanel()?.nativeElement.querySelector<HTMLElement>('button')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  closeDrawer(): void {
+    if (!this.mobileDrawerOpen()) {
+      return;
+    }
+    this.mobileDrawerOpen.set(false);
+    this.drawerTrigger?.focus();
+    this.drawerTrigger = null;
   }
 
   toggleSidebar(): void {

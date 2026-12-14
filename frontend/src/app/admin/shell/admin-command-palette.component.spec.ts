@@ -84,7 +84,7 @@ describe('AdminCommandPaletteComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const options = el.querySelectorAll('[role="option"]');
+    const options = el.querySelectorAll('ul button');
     expect(options.length).toBe(2);
 
     pressKey(input, { key: 'Enter' });
@@ -107,4 +107,51 @@ describe('AdminCommandPaletteComponent', () => {
     expect(document.activeElement).toBe(trigger);
     trigger.remove();
   });
+
+  it('shows a visible focus indicator on the search input', async () => {
+    const { el, palette, fixture } = await setup();
+    pressKey(document, { key: 'k', ctrlKey: true });
+    fixture.detectChanges();
+
+    const input = el.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(input.className).not.toContain('outline-none');
+    expect(palette.open()).toBe(true);
+  });
+
+  it('renders results without invalid listbox or option roles', async () => {
+    const { el, fixture } = await setup();
+    pressKey(document, { key: 'k', ctrlKey: true });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="option"]')).toBeNull();
+    expect(el.querySelectorAll('ul button').length).toBe(ITEMS.length);
+  });
+
+  it('moves focus from the search input to the first result with ArrowDown', async () => {
+    const { el, fixture } = await setup();
+    pressKey(document, { key: 'k', ctrlKey: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input = el.querySelector('input[type="search"]') as HTMLInputElement;
+    pressKey(input, { key: 'ArrowDown' });
+
+    expect(document.activeElement).toBe(el.querySelector('ul button'));
+  });
+
+  it('keeps Tab focus inside the palette dialog', async () => {
+    const { el, fixture } = await setup();
+    pressKey(document, { key: 'k', ctrlKey: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const buttons = Array.from(el.querySelectorAll<HTMLElement>('ul button'));
+    buttons[buttons.length - 1].focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    const notPrevented = document.dispatchEvent(tab);
+
+    expect(notPrevented).toBe(false);
+    expect(document.activeElement).toBe(el.querySelector('input[type="search"]'));
+  });
 });
+

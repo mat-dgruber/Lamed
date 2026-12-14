@@ -221,5 +221,38 @@ describe('AdminShellComponent', () => {
 
     expect(host.querySelectorAll('nav[aria-label="Navegação móvel do painel"] lmd-icon').length).toBe(7);
   });
+
+  it('moves focus into the mobile drawer on open and returns it to the trigger on close', async () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const host = fixture.nativeElement as HTMLElement;
+    const trigger = host.querySelector('button[aria-label="Abrir menu administrativo"]') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const drawer = host.querySelector('aside[aria-label="Menu administrativo móvel"]') as HTMLElement;
+    expect(drawer.contains(document.activeElement)).toBe(true);
+
+    fixture.componentInstance.onEscape();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('keeps Tab focus inside the mobile drawer', async () => {
+    const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
+    const host = fixture.nativeElement as HTMLElement;
+    (host.querySelector('button[aria-label="Abrir menu administrativo"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const drawer = host.querySelector('aside[aria-label="Menu administrativo móvel"]') as HTMLElement;
+    const focusable = Array.from(drawer.querySelectorAll<HTMLElement>('a[href], button'));
+    focusable[focusable.length - 1].focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.dispatchEvent(tab);
+
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(focusable[0]);
+  });
 });
 

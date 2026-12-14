@@ -10,10 +10,12 @@ import {
   input,
   model,
   signal,
+  viewChildren,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { LmdIconComponent } from '../../shared/ui/icon/icon.component';
+import { trapFocusInContainer } from '../../shared/ui/utils/focus-trap';
 
 export interface PaletteItem {
   readonly label: string;
@@ -96,7 +98,7 @@ const isEditable = (target: EventTarget | null): boolean => {
   template: `
     @if (open()) {
       <div class="lmd-palette-backdrop" aria-hidden="true" (click)="close()"></div>
-      <div role="dialog" aria-modal="true" aria-labelledby="palette-title" class="lmd-palette-panel">
+      <div #panel role="dialog" aria-modal="true" aria-labelledby="palette-title" class="lmd-palette-panel">
         <h2 id="palette-title" class="sr-only">Buscar no painel</h2>
         <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
           <lmd-icon name="search" [size]="18" />
@@ -106,16 +108,24 @@ const isEditable = (target: EventTarget | null): boolean => {
             autocomplete="off"
             aria-label="Buscar seção ou ação"
             placeholder="Buscar seção ou ação…"
-            class="min-h-[44px] w-full bg-transparent text-base font-bold text-[var(--text-primary)] outline-none"
+            class="min-h-[44px] w-full bg-transparent text-base font-bold text-[var(--text-primary)]"
             [value]="query()"
             (input)="query.set($any($event.target).value)"
             (keydown.enter)="activateFirst()"
+            (keydown.arrowdown)="moveFocus(-1, 1, $event)"
           />
         </div>
-        <ul role="listbox" aria-label="Resultados" class="max-h-80 space-y-1 overflow-y-auto p-2">
-          @for (item of results(); track item.path; let first = $first) {
-            <li role="option" [attr.aria-selected]="first">
-              <button type="button" class="lmd-palette-option" (click)="activate(item)">
+        <ul aria-label="Resultados" class="max-h-80 space-y-1 overflow-y-auto p-2">
+          @for (item of results(); track item.path; let i = $index) {
+            <li>
+              <button
+                #option
+                type="button"
+                class="lmd-palette-option"
+                (click)="activate(item)"
+                (keydown.arrowdown)="moveFocus(i, 1, $event)"
+                (keydown.arrowup)="moveFocus(i, -1, $event)"
+              >
                 {{ item.label }}
               </button>
             </li>
@@ -136,6 +146,8 @@ export class AdminCommandPaletteComponent {
 
   readonly query = signal('');
   private readonly searchRef = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly optionRefs = viewChildren<ElementRef<HTMLButtonElement>>('option');
   private trigger: HTMLElement | null = null;
 
   readonly results = computed(() => {
@@ -145,6 +157,11 @@ export class AdminCommandPaletteComponent {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    const panel = this.panelRef()?.nativeElement;
+    if (this.open() && panel) {
+      trapFocusInContainer(event, panel);
+    }
+
     if (event.key === 'Escape' && this.open()) {
       event.preventDefault();
       this.close();
@@ -171,6 +188,18 @@ export class AdminCommandPaletteComponent {
     this.query.set('');
     this.open.set(true);
     afterNextRender(() => this.searchRef()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** Move o foco entre o campo de busca e os resultados; `from` = -1 é o campo. */
+  moveFocus(from: number, delta: number, event: Event): void {
+    event.preventDefault();
+    const target = from + delta;
+    const options = this.optionRefs();
+    if (target < 0 || target >= options.length) {
+      if (target < 0) this.searchRef()?.nativeElement.focus();
+      return;
+    }
+    options[target].nativeElement.focus();
   }
 
   close(): void {
