@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize, firstValueFrom } from 'rxjs';
+import { finalize, firstValueFrom, Subscription } from 'rxjs';
 import { ArticlePillar, ArticleSummary } from '../../core/services/article.service';
 import { ARTICLE_PILLARS, getPillarLabel } from '../../features/articles/article-content.utils';
 import { ArticleRichTextComponent } from '../../features/articles/article-rich-text.component';
@@ -807,6 +807,7 @@ export class AdminArticlesComponent implements OnInit {
   readonly viewState = signal<ViewState>('loading');
   readonly articles = signal<readonly ArticleSummary[]>([]);
   readonly searchQuery = signal('');
+  private listSubscription?: Subscription;
   readonly pillarFilter = signal('');
   readonly statusFilter = signal<AdminPublishFilter>('all');
 
@@ -856,7 +857,9 @@ export class AdminArticlesComponent implements OnInit {
 
   loadArticles(): void {
     this.viewState.set('loading');
-    this.adminApi
+    // Cancela a busca anterior para que uma resposta antiga não sobrescreva a lista atual.
+    this.listSubscription?.unsubscribe();
+    this.listSubscription = this.adminApi
       .listArticles({
         q: this.searchQuery().trim() || undefined,
         pillar: this.pillarFilter() || undefined,
@@ -907,7 +910,7 @@ export class AdminArticlesComponent implements OnInit {
       if (failedIds.length === 0) {
         this.toast.success(`${result.ok.length} de ${total} concluídos.`);
       } else {
-        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`);
+        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`, { durationMs: 0 });
       }
     } finally {
       this.bulkBusy = false;
@@ -961,7 +964,7 @@ export class AdminArticlesComponent implements OnInit {
         this.savedSnapshot.set(this.currentSnapshot());
       },
       error: () => {
-        this.toast.danger('Não foi possível carregar o artigo selecionado.');
+        this.toast.danger('Não foi possível carregar o artigo selecionado.', { durationMs: 0 });
         this.backToList();
       },
     });
@@ -1050,7 +1053,7 @@ export class AdminArticlesComponent implements OnInit {
         err instanceof Error && err.message
           ? err.message
           : 'Falha ao converter ou enviar a imagem de capa.';
-      this.toast.danger(message);
+      this.toast.danger(message, { durationMs: 0 });
     } finally {
       this.uploadingCover.set(false);
     }
@@ -1091,7 +1094,7 @@ export class AdminArticlesComponent implements OnInit {
         this.backToList();
       },
       error: () => {
-        this.toast.danger('Erro ao salvar artigo.');
+        this.toast.danger('Erro ao salvar artigo.', { durationMs: 0 });
       },
     });
   }
@@ -1109,7 +1112,7 @@ export class AdminArticlesComponent implements OnInit {
         );
       },
       error: () => {
-        this.toast.danger('Não foi possível alterar o status do artigo.');
+        this.toast.danger('Não foi possível alterar o status do artigo.', { durationMs: 0 });
       },
     });
   }
@@ -1151,7 +1154,7 @@ export class AdminArticlesComponent implements OnInit {
           }
         },
         error: () => {
-          this.toast.danger('Não foi possível excluir o artigo.');
+          this.toast.danger('Não foi possível excluir o artigo.', { durationMs: 0 });
         },
       });
   }

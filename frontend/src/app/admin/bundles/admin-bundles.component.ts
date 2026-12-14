@@ -779,7 +779,7 @@ export class AdminBundlesComponent implements OnInit {
       if (failedIds.length === 0) {
         this.toast.success(`${result.ok.length} de ${total} concluídos.`);
       } else {
-        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`);
+        this.toast.danger(`${result.ok.length} de ${total} concluídos. ${failedIds.length} falharam.`, { durationMs: 0 });
       }
     } finally {
       this.bulkBusy = false;
@@ -825,7 +825,7 @@ export class AdminBundlesComponent implements OnInit {
         this.driveZipStatus.set(detail.zip_url ? 'ready' : null);
       },
       error: () => {
-        this.toast.danger('Não foi possível carregar o bundle selecionado.');
+        this.toast.danger('Não foi possível carregar o bundle selecionado.', { durationMs: 0 });
         this.backToList();
       },
     });
@@ -883,7 +883,7 @@ export class AdminBundlesComponent implements OnInit {
         },
         error: () => {
           this.driveZipStatus.set('error');
-          this.toast.danger('Falha ao importar pasta do Drive. Verifique permissões e limite de 80 MB.');
+          this.toast.danger('Falha ao importar pasta do Drive. Verifique permissões e limite de 80 MB.', { durationMs: 0 });
         },
       });
   }
@@ -930,7 +930,7 @@ export class AdminBundlesComponent implements OnInit {
         this.backToList();
       },
       error: () => {
-        this.toast.danger('Erro ao salvar bundle.');
+        this.toast.danger('Erro ao salvar bundle.', { durationMs: 0 });
       },
     });
   }
@@ -946,7 +946,7 @@ export class AdminBundlesComponent implements OnInit {
         this.toast.success(updated.is_active ? 'Bundle publicado.' : 'Bundle movido para rascunho.');
       },
       error: () => {
-        this.toast.danger('Não foi possível alterar o status do bundle.');
+        this.toast.danger('Não foi possível alterar o status do bundle.', { durationMs: 0 });
       },
     });
   }
@@ -966,7 +966,7 @@ export class AdminBundlesComponent implements OnInit {
           this.toast.success('Arquivo .ZIP regenerado no Firebase Storage.');
         },
         error: () => {
-          this.toast.danger('Falha ao regenerar .ZIP.');
+          this.toast.danger('Falha ao regenerar .ZIP.', { durationMs: 0 });
         },
       });
   }
@@ -998,7 +998,7 @@ export class AdminBundlesComponent implements OnInit {
           this.toast.success('Bundle excluído permanentemente.');
         },
         error: () => {
-          this.toast.danger('Não foi possível excluir o bundle.');
+          this.toast.danger('Não foi possível excluir o bundle.', { durationMs: 0 });
         },
       });
   }

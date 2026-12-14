@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArticleDetail, ArticleSummary } from '../../core/services/article.service';
 import { ToastService } from '../../shared/ui';
@@ -432,6 +432,32 @@ describe('AdminArticlesComponent', () => {
 
       expect(adminApiMock.toggleArticleStatus).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('keeps error toasts on screen until the user dismisses them', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    adminApiMock.getArticle.mockReturnValueOnce(throwError(() => new Error('404')));
+    fixture.componentInstance.openEditForm('missing');
+    fixture.detectChanges();
+
+    const toast = TestBed.inject(ToastService);
+    const errorToast = toast.toasts().find((item) => item.tone === 'danger');
+    expect(errorToast?.durationMs).toBe(0);
+  });
+
+  it('cancels the previous list request when the search changes', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    let cancelled = false;
+    adminApiMock.listArticles.mockReturnValueOnce(
+      new Observable(() => () => {
+        cancelled = true;
+      }),
+    );
+
+    fixture.componentInstance.onSearchChange('ex');
+    fixture.componentInstance.onSearchChange('exe');
+
+    expect(cancelled).toBe(true);
   });
 
   describe('formulário com lmd-form-layout', () => {

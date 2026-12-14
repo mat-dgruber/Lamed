@@ -23,6 +23,7 @@ import {
   ViewState,
 } from '../../shared/ui';
 import { AdminApiService, AdminVideoListParams } from '../admin-api.service';
+import { Subscription } from 'rxjs';
 
 const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 const PAGE_LIMIT = 24;
@@ -371,6 +372,7 @@ export class AdminVideosComponent implements OnInit {
   readonly historyModalOpen = signal<boolean>(false);
 
   readonly searchQuery = signal<string>('');
+  private listSubscription?: Subscription;
   readonly selectedQuarter = signal<string>('');
   readonly typeFilter = signal<VideoTypeFilter>('all');
   readonly cursorStack = signal<readonly string[]>([]);
@@ -415,7 +417,9 @@ export class AdminVideosComponent implements OnInit {
       q: this.searchQuery().trim() || undefined,
     };
 
-    this.adminApi.listVideos(params).subscribe({
+    // Cancela a busca anterior para que uma resposta antiga não sobrescreva a lista atual.
+    this.listSubscription?.unsubscribe();
+    this.listSubscription = this.adminApi.listVideos(params).subscribe({
       next: (res) => {
         const ext = res as VideoListExtendedResponse;
         this.videos.set(ext.items ?? []);
@@ -494,7 +498,7 @@ export class AdminVideosComponent implements OnInit {
       },
       error: () => {
         this.syncing.set(false);
-        this.toast.danger('Falha ao sincronizar vídeos com o YouTube.');
+        this.toast.danger('Falha ao sincronizar vídeos com o YouTube.', { durationMs: 0 });
       },
     });
   }
@@ -510,7 +514,7 @@ export class AdminVideosComponent implements OnInit {
       },
       error: () => {
         this.importingHistory.set(false);
-        this.toast.danger('Erro ao importar o histórico das 27 playlists.');
+        this.toast.danger('Erro ao importar o histórico das 27 playlists.', { durationMs: 0 });
       },
     });
   }
@@ -553,7 +557,7 @@ export class AdminVideosComponent implements OnInit {
       },
       error: () => {
         this.savingId.set(null);
-        this.toast.danger('Não foi possível salvar o vínculo lesson_key.');
+        this.toast.danger('Não foi possível salvar o vínculo lesson_key.', { durationMs: 0 });
       },
     });
   }
@@ -571,7 +575,7 @@ export class AdminVideosComponent implements OnInit {
       },
       error: () => {
         this.savingId.set(null);
-        this.toast.danger('Erro ao alterar status do vídeo.');
+        this.toast.danger('Erro ao alterar status do vídeo.', { durationMs: 0 });
       },
     });
   }

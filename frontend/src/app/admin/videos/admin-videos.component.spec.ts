@@ -361,4 +361,19 @@ describe('AdminVideosComponent', () => {
     expect(toast.toasts().filter((t) => t.tone === 'danger').length).toBeGreaterThanOrEqual(4);
     httpMock.verify();
   });
+
+  it('cancels the previous list request when the search changes', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({ items: MOCK_VIDEOS, total: 2 });
+
+    fixture.componentInstance.onSearchChange('pa');
+    fixture.componentInstance.onSearchChange('pai');
+    const pending = httpMock.match((r) => r.url === '/api/admin/videos');
+
+    expect(pending.length).toBe(2);
+    expect(pending[0].cancelled).toBe(true);
+    pending[1].flush({ items: MOCK_VIDEOS, total: 2 });
+    httpMock.verify();
+  });
 });
+

@@ -357,6 +357,20 @@ describe('AdminAbracosComponent', () => {
       httpMock.verify();
     });
 
+    it('shows an error state with retry when the hug request queue fails to load', async () => {
+      const { fixture, httpMock } = await setup(EDITOR_USER);
+      httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+      httpMock
+        .expectOne((r) => r.url === '/api/admin/hug-requests' && r.params.get('status') === 'pending')
+        .flush({ detail: 'boom' }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[role="alert"]')).not.toBeNull();
+      expect(host.textContent).not.toContain('Nenhum pedido nesta fila');
+      httpMock.verify();
+    });
+
     it('register +1 from the ranking table still calls the increment endpoint', async () => {
       const { fixture, httpMock } = await setup(EDITOR_USER);
       httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });

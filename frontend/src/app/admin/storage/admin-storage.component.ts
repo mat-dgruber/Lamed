@@ -481,7 +481,7 @@ export class AdminStorageComponent implements OnInit {
       },
       error: () => {
         this.deleting.set(false);
-        this.toast.danger('Não foi possível excluir os arquivos órfãos.');
+        this.toast.danger('Não foi possível excluir os arquivos órfãos.', { durationMs: 0 });
       },
     });
   }
@@ -495,7 +495,7 @@ export class AdminStorageComponent implements OnInit {
       },
       error: () => {
         this.invalidating.set(false);
-        this.toast.danger('Erro ao invalidar cache.');
+        this.toast.danger('Erro ao invalidar cache.', { durationMs: 0 });
       },
     });
   }
@@ -511,7 +511,7 @@ export class AdminStorageComponent implements OnInit {
       },
       error: () => {
         this.rebuilding.set(false);
-        this.toast.danger('Falha ao recalcular summaries.');
+        this.toast.danger('Falha ao recalcular summaries.', { durationMs: 0 });
       },
     });
   }

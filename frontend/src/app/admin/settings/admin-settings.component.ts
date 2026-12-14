@@ -407,7 +407,7 @@ export class AdminSettingsComponent implements OnInit {
       },
       error: () => {
         this.savingRole.set(false);
-        this.toast.danger('Não foi possível atribuir o papel.');
+        this.toast.danger('Não foi possível atribuir o papel.', { durationMs: 0 });
       },
     });
   }
@@ -422,7 +422,7 @@ export class AdminSettingsComponent implements OnInit {
       },
       error: () => {
         this.savingRole.set(false);
-        this.toast.danger('Erro ao atualizar papel do usuário.');
+        this.toast.danger('Erro ao atualizar papel do usuário.', { durationMs: 0 });
       },
     });
   }
@@ -446,7 +446,7 @@ export class AdminSettingsComponent implements OnInit {
       },
       error: () => {
         this.savingRole.set(false);
-        this.toast.danger('Não foi possível revogar o acesso.');
+        this.toast.danger('Não foi possível revogar o acesso.', { durationMs: 0 });
       },
     });
   }

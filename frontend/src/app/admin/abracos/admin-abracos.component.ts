@@ -185,6 +185,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           [skeletonCount]="2"
           emptyTitle="Nenhum pedido nesta fila"
           emptyDescription="Quando bases enviarem novos pedidos pelo site, eles aparecerão aqui."
+          [errorCode]="requestsErrorCode()"
           (retry)="loadHugRequests()"
         >
           <div class="grid gap-3">
@@ -520,6 +521,7 @@ export class AdminAbracosComponent implements OnInit {
 
   readonly hugRequests = signal<readonly AdminHugRequestItem[]>([]);
   readonly requestsLoading = signal<boolean>(true);
+  readonly requestsErrorCode = signal<number | string | null>(null);
   readonly requestStatus = signal<RequestStatusTab>('pending');
   readonly updatingReqId = signal<string | null>(null);
 
@@ -557,6 +559,7 @@ export class AdminAbracosComponent implements OnInit {
 
   readonly requestsViewState = computed<ViewState>(() => {
     if (this.requestsLoading()) return 'loading';
+    if (this.requestsErrorCode() !== null) return 'error';
     if (this.hugRequests().length === 0) return 'empty';
     return 'success';
   });
@@ -604,14 +607,16 @@ export class AdminAbracosComponent implements OnInit {
 
   loadHugRequests(): void {
     this.requestsLoading.set(true);
+    this.requestsErrorCode.set(null);
     this.adminApi.listHugRequests(this.requestStatus()).subscribe({
       next: (res) => {
         this.hugRequests.set(res.items ?? []);
         this.requestsLoading.set(false);
       },
-      error: () => {
+      error: (err: { status?: number }) => {
+        this.requestsErrorCode.set(err?.status ?? 'erro');
         this.requestsLoading.set(false);
-        this.toast.danger('Erro ao carregar fila de pedidos de abraço.');
+        this.toast.danger('Erro ao carregar fila de pedidos de abraço.', { durationMs: 0 });
       },
     });
   }
@@ -632,7 +637,7 @@ export class AdminAbracosComponent implements OnInit {
       },
       error: () => {
         this.incrementingId.set(null);
-        this.toast.danger('Não foi possível registrar o incremento.');
+        this.toast.danger('Não foi possível registrar o incremento.', { durationMs: 0 });
       },
     });
   }
@@ -669,7 +674,7 @@ export class AdminAbracosComponent implements OnInit {
       },
       error: () => {
         this.updatingReqId.set(null);
-        this.toast.danger('Falha ao atualizar status do pedido.');
+        this.toast.danger('Falha ao atualizar status do pedido.', { durationMs: 0 });
       },
     });
   }
@@ -753,7 +758,7 @@ export class AdminAbracosComponent implements OnInit {
         error: () => {
           this.importingPreview.set(false);
           this.importingCommit.set(false);
-          this.toast.danger('Erro ao processar importação em lote.');
+          this.toast.danger('Erro ao processar importação em lote.', { durationMs: 0 });
         },
       });
   }
@@ -788,7 +793,7 @@ export class AdminAbracosComponent implements OnInit {
       },
       error: () => {
         this.merging.set(false);
-        this.toast.danger('Erro ao executar merge das bases.');
+        this.toast.danger('Erro ao executar merge das bases.', { durationMs: 0 });
       },
     });
   }
