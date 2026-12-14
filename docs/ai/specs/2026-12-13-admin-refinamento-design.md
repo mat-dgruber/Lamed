@@ -119,6 +119,12 @@ Só transições CSS em `transform`/`opacity` (hover, drawer, ⌘K, colapso do m
 
 Spec em `docs/ai/specs/` (este arquivo); plano virá em `docs/ai/plans/`; mockup de referência em `.superpowers/brainstorm/` (adicionar à `.gitignore`).
 
+## Ajustes feitos no plano (2026-12-14)
+
+- ⌘K busca apenas rotas do menu e dois atalhos ("Novo artigo", "Importar do Drive"); busca em itens carregados fica fora desta entrega.
+- Tabela: seção de grupo (`groupBy`) para Materiais, paginação conta só linhas de dados; página só volta a 1 quando filtro/busca mudam.
+- Coluna "Atualizado" usa `updated_at`, que existe nos tipos de Artigos e Materiais.
+
 ## Fica para o construtor (decisões menores)
 
 - Nome exato dos ícones e do mapa; densidade confortável vs compacta (padrão: confortável, com toggle só se sobrar tempo).
