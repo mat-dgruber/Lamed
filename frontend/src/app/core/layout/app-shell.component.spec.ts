@@ -157,4 +157,25 @@ describe('AppShellComponent', () => {
     expect(institutionalList).not.toBeNull();
     expect(institutionalList.className).toContain('grid-cols-2');
   });
+
+  it('gives admin routes a full-width main, without the public max-width container', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideRouter([
+          { path: 'admin', component: DummyRouteComponent },
+          { path: 'admin/login', component: DummyRouteComponent },
+        ]),
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/admin/login');
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const main = (fixture.nativeElement as HTMLElement).querySelector('main#main-content') as HTMLElement;
+    expect(main.classList).not.toContain('max-w-7xl');
+  });
 });

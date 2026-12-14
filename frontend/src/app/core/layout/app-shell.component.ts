@@ -260,7 +260,7 @@ interface VLibrasWindow extends Window {
       <main
         id="main-content"
         tabindex="-1"
-        [class]="isHomeRoute() ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8'"
+        [class]="isHomeRoute() || isAdminRoute() ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8'"
       >
         <ng-content />
       </main>
@@ -421,6 +421,22 @@ export class AppShellComponent implements OnInit {
         { initialValue: this.checkIsHome(this.router.url) },
       )
     : signal(false);
+
+  readonly isAdminRoute = this.router
+    ? toSignal(
+        this.router.events.pipe(
+          filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+          map((e) => this.checkIsAdmin(e.urlAfterRedirects)),
+          startWith(this.checkIsAdmin(this.router.url)),
+        ),
+        { initialValue: this.checkIsAdmin(this.router.url) },
+      )
+    : signal(false);
+
+  private checkIsAdmin(url: string): boolean {
+    const path = url.split('?')[0]?.split('#')[0] ?? '/';
+    return path === '/admin' || path.startsWith('/admin/');
+  }
 
   private checkIsHome(url: string): boolean {
     const path = url.split('?')[0]?.split('#')[0] ?? '/';
