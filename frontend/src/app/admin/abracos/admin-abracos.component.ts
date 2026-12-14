@@ -15,6 +15,12 @@ import {
   PillButtonComponent,
   StateViewComponent,
   ToastService,
+  DataColumn,
+  LmdCellDirective,
+  LmdDataTableComponent,
+  LmdIconComponent,
+  LmdRowActionsDirective,
+  LmdStatusPillComponent,
   ViewState,
 } from '../../shared/ui';
 import {
@@ -28,7 +34,17 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
 @Component({
   selector: 'lmd-admin-abracos',
   standalone: true,
-  imports: [LmdSelectComponent, PillButtonComponent, StateViewComponent, ModalComponent],
+  imports: [
+    LmdSelectComponent,
+    PillButtonComponent,
+    StateViewComponent,
+    ModalComponent,
+    LmdDataTableComponent,
+    LmdCellDirective,
+    LmdRowActionsDirective,
+    LmdIconComponent,
+    LmdStatusPillComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="admin-abracos-heading" class="space-y-8">
@@ -72,7 +88,6 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             role="combobox"
             aria-autocomplete="list"
             [attr.aria-expanded]="filteredBases().length > 0"
-            aria-controls="autocomplete-base-listbox"
             [value]="baseSearch()"
             (input)="onBaseSearchInput($event)"
             placeholder="Digite nome da base, cidade ou igreja..."
@@ -89,33 +104,40 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           [errorCode]="basesErrorCode()"
           (retry)="loadBases()"
         >
-          <ul id="autocomplete-base-listbox" role="listbox" class="divide-y divide-[var(--border-subtle)]">
-            @for (base of filteredBases().slice(0, 12); track base.id) {
-              <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div class="min-w-0">
-                  <div class="font-bold text-[var(--text-primary)]">{{ base.name }}</div>
-                  <div class="text-xs text-[var(--text-muted)]">
-                    {{ base.church_or_district || 'Igreja não informada' }} · {{ base.city }} /
-                    {{ base.state_code || base.country_code }}
-                  </div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">
-                    {{ base.hugs_count }} abraço(s)
-                  </span>
-                  <button
-                    type="button"
-                    [attr.data-testid]="'quick-inc-' + base.id"
-                    [disabled]="incrementingId() === base.id"
-                    (click)="incrementBase(base)"
-                    class="min-h-[44px] min-w-[56px] rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-sm font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)] disabled:opacity-50"
-                  >
-                    +1
-                  </button>
-                </div>
-              </li>
-            }
-          </ul>
+          <lmd-data-table
+            [rows]="quickBases()"
+            [columns]="baseColumns"
+            [rowId]="baseRowId"
+            state="success"
+            [paginate]="false"
+            emptyTitle="Nenhuma base encontrada"
+            emptyDescription="Tente outro termo de busca ou importe a lista de bases."
+          >
+            <ng-template lmdCell="base" let-base>
+              <div class="font-bold text-[var(--text-primary)]">{{ base.name }}</div>
+              <div class="text-xs text-[var(--text-muted)]">
+                {{ base.church_or_district || 'Igreja não informada' }} · {{ base.city }} /
+                {{ base.state_code || base.country_code }}
+              </div>
+            </ng-template>
+
+            <ng-template lmdCell="hugs" let-base>
+              <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">{{ base.hugs_count }} abraço(s)</span>
+            </ng-template>
+
+            <ng-template lmdRowActions let-base>
+              <button
+                type="button"
+                [attr.data-testid]="'quick-inc-' + base.id"
+                [disabled]="incrementingId() === base.id"
+                (click)="incrementBase(base)"
+                class="inline-flex min-h-[44px] min-w-[56px] items-center justify-center gap-1 rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-sm font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)] disabled:opacity-50"
+              >
+                <lmd-icon name="plus" [size]="16" />
+                +1
+              </button>
+            </ng-template>
+          </lmd-data-table>
         </lmd-state-view>
       </section>
 
@@ -176,9 +198,12 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                       {{ req.state_code || req.country_code }}
                     </p>
                   </div>
-                  <span class="tabular-nums text-xs text-[var(--text-muted)]">
-                    {{ formatDate(req.created_at) }}
-                  </span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <lmd-status-pill [tone]="requestTone(req.status)">{{ requestLabel(req.status) }}</lmd-status-pill>
+                    <span class="tabular-nums text-xs text-[var(--text-muted)]">
+                      {{ formatDate(req.created_at) }}
+                    </span>
+                  </div>
                 </div>
 
                 <p class="text-sm text-[var(--text-body)]">"{{ req.message }}"</p>
@@ -470,6 +495,24 @@ export class AdminAbracosComponent implements OnInit {
   readonly basesLoading = signal<boolean>(true);
   readonly basesErrorCode = signal<number | string | null>(null);
   readonly baseSearch = signal<string>('');
+  readonly quickBases = computed<readonly TeenBaseItem[]>(() => this.filteredBases().slice(0, 12));
+  readonly baseColumns: readonly DataColumn<TeenBaseItem>[] = [
+    { id: 'base', header: 'Base', value: (base) => base.name },
+    { id: 'hugs', header: 'Abraços', align: 'end', value: (base) => base.hugs_count },
+  ];
+  readonly baseRowId = (base: TeenBaseItem): string => base.id;
+
+  requestTone(status: 'pending' | 'used' | 'archived'): 'success' | 'warning' | 'neutral' {
+    if (status === 'used') return 'success';
+    if (status === 'archived') return 'neutral';
+    return 'warning';
+  }
+
+  requestLabel(status: 'pending' | 'used' | 'archived'): string {
+    if (status === 'used') return 'Usado';
+    if (status === 'archived') return 'Arquivado';
+    return 'Pendente';
+  }
   readonly incrementingId = signal<string | null>(null);
 
   readonly hugRequests = signal<readonly AdminHugRequestItem[]>([]);

@@ -329,4 +329,52 @@ describe('AdminAbracosComponent', () => {
     expect(toast.toasts().some((t) => t.tone === 'danger')).toBe(true);
     httpMock.verify();
   });
+
+  describe('ranking em tabela e pílulas de status', () => {
+    it('renders bases ranking in a data table', async () => {
+      const { fixture, httpMock } = await setup(EDITOR_USER);
+      httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+      httpMock
+        .expectOne((r) => r.url === '/api/admin/hug-requests' && r.params.get('status') === 'pending')
+        .flush({ items: MOCK_REQUESTS });
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('lmd-data-table [data-testid="quick-inc-base-1"]')).not.toBeNull();
+      httpMock.verify();
+    });
+
+    it('renders hug requests with status pills', async () => {
+      const { fixture, httpMock } = await setup(EDITOR_USER);
+      httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+      httpMock
+        .expectOne((r) => r.url === '/api/admin/hug-requests' && r.params.get('status') === 'pending')
+        .flush({ items: MOCK_REQUESTS });
+      fixture.detectChanges();
+
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('lmd-status-pill');
+      expect(pill?.textContent?.trim()).toBe('Pendente');
+      httpMock.verify();
+    });
+
+    it('register +1 from the ranking table still calls the increment endpoint', async () => {
+      const { fixture, httpMock } = await setup(EDITOR_USER);
+      httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+      httpMock
+        .expectOne((r) => r.url === '/api/admin/hug-requests' && r.params.get('status') === 'pending')
+        .flush({ items: MOCK_REQUESTS });
+      fixture.detectChanges();
+
+      const btn = (fixture.nativeElement as HTMLElement).querySelector(
+        'lmd-data-table [data-testid="quick-inc-base-1"]',
+      ) as HTMLButtonElement;
+      btn.click();
+
+      const req = httpMock.expectOne('/api/admin/teen-bases/base-1/increment');
+      expect(req.request.body).toEqual({ delta: 1 });
+      req.flush({ ...MOCK_BASES[0], hugs_count: 15 });
+      httpMock.verify();
+    });
+  });
 });
+
