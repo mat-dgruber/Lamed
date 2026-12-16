@@ -54,7 +54,7 @@ Logs em texto puro ou strings não estruturadas são proibidos em produção. To
 > Nomes de campos conforme as OpenTelemetry Semantic Conventions estáveis (https://opentelemetry.io/docs/specs/semconv/http/http-spans/ e https://opentelemetry.io/docs/specs/semconv/resource/deployment-environment/, acesso em 2026-12-07).
 
 ### Regras de Ouro de Logging:
-1. **Zero Segredos:** Nunca registre senhas, números de cartão de crédito (PAN), CVVs, tokens JWT ou CPF em logs.
+1. **Zero Segredos (Logs, Traces & Error Trackers):** Nunca registre senhas, números de cartão de crédito (PAN), CVVs, tokens JWT, Bearer tokens ou CPF em logs, spans OpenTelemetry ou payloads enviados a Error Trackers (Sentry/Bugsnag/Crashpad). Configure `send_default_pii=False` e filtre headers (`Authorization`, `Cookie`) e corpo bruto (`dontFlash` / `before_send`) antes de enviar eventos externos.
 2. **Contexto Correlacionado:** Todo log emitido dentro do ciclo de vida de uma requisição deve herdar o `trace_id` e o `span_id` ativos.
 3. **Nível Correto:** Use `ERROR` apenas para falhas que demandam ação humana ou que causaram interrupção parcial para o usuário. Erros esperados de validação de input (HTTP 400/422) devem ser logados como `WARN` ou `INFO`.
 
@@ -62,7 +62,7 @@ Logs em texto puro ou strings não estruturadas são proibidos em produção. To
 
 ## 3. Métricas RED & USE com Prometheus
 
-Todo serviço HTTP ou gRPC corporativo deve expor um endpoint `/metrics` protegido no formato Prometheus contendo as métricas do modelo **RED**:
+Todo serviço HTTP ou gRPC corporativo deve expor um endpoint `/metrics` protegido no formato Prometheus contendo as métricas do modelo **RED** (e nunca expor endpoints de telemetria detalhada, rotas internas, IPs RFC1918 ou tokens em rotas públicas como `/health/traffic` ou `/health/ldap`; restrinja-os a rede interna, mTLS ou allowlist de IP):
 - **Rate:** Número de requisições por segundo (ex.: `http_requests_total`).
 - **Errors:** Quantidade de requisições que resultaram em falha (ex.: `http_requests_total{status=~"5.."}`).
 - **Duration:** Latência e tempo de resposta medido em histograma de percentis (ex.: `http_request_duration_seconds_bucket`).

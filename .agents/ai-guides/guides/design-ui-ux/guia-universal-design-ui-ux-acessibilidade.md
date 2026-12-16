@@ -1,8 +1,8 @@
 ---
 title: Guia Universal de Design de Interface (UI), Experiência do Usuário (UX) e Acessibilidade Digital (a11y)
 description: Manual e framework técnico definitivo de diretrizes visuais, usabilidade, acessibilidade WCAG 2.2, tipografia fluida, responsividade com Container Queries, animações modernas, gestão de Z-Index e stacking contexts, padrão anti-slop e zero hex hardcoded para projetos modernos de software.
-version: 2.3.1
-date: 2026-11-17
+version: 2.3.3
+date: 2026-12-14
 author: Matheus Diniz (Engenharia de Software & Design Systems)
 ---
 
@@ -45,6 +45,8 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 | 2026-10-14    | Eduardo Batista                                        | AGENTS.md como instrução única: referência UI-07 passa a ser verificada no AGENTS.md. Bloco na versão 2. |
 | 2026-11-12    | Matheus Diniz                                          | Inclusão na §6.2, §10.4 e §12 dos padrões obrigatórios de formulários: máscaras e validadores semânticos (CPF, celular, e-mail etc.), indicador `*` em obrigatórios, estado vermelho + shake no envio inválido, Toast nominando o campo faltante e scroll/foco automático até o campo. |
 | 2026-11-17    | Matheus Diniz (OpenClaude)                             | Inclusão na §3.4 e §12 da regra de imunidade a tradutores automáticos para ícones Material Symbols / Material Icons via `data-icon` + CSS `::before` (`content: attr(data-icon)`), nó de texto vazio, regra CSS em `templates/design/tokens.css` e trava estática AST. |
+| 2026-12-07    | Matheus Diniz                                          | v2.3.2 — `text-secondary` escuro sobe de `#94a3b8` (4.04:1 sobre `surface-subtle`) para `#cbd5e1`; `text-muted` recalibrado: claro `#56647a` (5.48–6.00:1), escuro `#aab5c6` (5.00–8.62:1), mantendo muted abaixo de secondary na hierarquia. Razões na §4.2 (RISK-03 da revisão do PR #41). |
+| 2026-12-14    | Matheus Diniz                                          | v2.3.3 — Heurística UI-08 (gate manual de a11y para UI gerada por IA: `accessibility_checker.py` e `ux_audit.py`, documentado no AGENTS.md). Bloco na versão 5. |
 
 =================================================================================
 -->
@@ -65,7 +67,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: design-universal-acessibilidade
-version: 4
+version: 5
 requires: []
 heuristics:
   - id: UI-01
@@ -149,6 +151,16 @@ heuristics:
       "- **Design & UI/UX:** Siga os guias em `.agents/ai-guides/guides/design-ui-ux/` — `guia-universal-design-ui-ux-acessibilidade.md` (5 Lentes, WCAG 2.2, tokens dos 3 temas, `--z-*`, `prefers-reduced-motion`); checklists em `.agents/rules/`." Se a linha da categoria já existir, complete-a com este guia em vez de duplicá-la.
       Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'guia-universal-design-ui-ux-acessibilidade' AGENTS.md"
+
+  - id: UI-08
+    title: Gate manual de a11y para UI gerada por IA (accessibility_checker.py e ux_audit.py) documentado no AGENTS.md (rules/frontend-web/guidelines.md)
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && ! grep -q 'accessibility_checker' AGENTS.md 2>/dev/null
+    do: |
+      agent: Acrescente ao AGENTS.md, na seção de regras de frontend, a linha:
+      "- **Gate de UI gerada por IA:** antes de aceitar código de UI gerado por agente, rode `skills/design-ui-ux/design-review/scripts/accessibility_checker.py` e `ux_audit.py` sobre os arquivos alterados; achados de foco, semântica de botão, `alt` e label de inputs bloqueiam o merge. Contraste é revisado manualmente com `design-review`." A execução é manual (sem gate automático em CI). Se a linha já existir, complete-a em vez de duplicá-la.
+    verify: "grep -q 'accessibility_checker' AGENTS.md"
+    optional: true
 ```
 
 ---
@@ -614,8 +626,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
 
   /* Textos & Conteúdo */
   --text-primary: #0f172a; /* Contraste ≥ 12:1 */
-  --text-secondary: #475569; /* Contraste ≥ 4.5:1 */
-  --text-muted: #64748b;
+  --text-secondary: #475569; /* Contraste ≥ 6.92:1 (AA) */
+  --text-muted: #56647a; /* Contraste ≥ 5.48:1 (AA) */
   --text-inverse: #ffffff;
   --text-on-primary: #ffffff;
 
@@ -657,8 +669,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
     --surface-overlay: rgba(0, 0, 0, 0.6);
 
     --text-primary: #f8fafc; /* Contraste ≥ 13:1 */
-    --text-secondary: #94a3b8; /* Contraste ≥ 5.2:1 */
-    --text-muted: #64748b;
+    --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+    --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
     --text-inverse: #0f172a;
     --text-on-primary: #ffffff;
 
@@ -696,8 +708,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
   --surface-overlay: rgba(0, 0, 0, 0.6);
 
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+  --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
   --text-inverse: #0f172a;
   --text-on-primary: #ffffff;
 
@@ -822,6 +834,17 @@ Cores constroem significado e direcionam a atenção para o que realmente import
 }
 ```
 
+**Razões de contraste de `text-secondary` e `text-muted` (WCAG 2.2, luminância relativa, calculadas em 2026-12-07 sobre os tokens de `templates/design/tokens.json`):**
+
+| Tema | Token | Cor do texto | Sobre `surface-canvas` | Sobre `surface-card` | Sobre `surface-subtle` | Conformidade |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Claro | `text-secondary` | `#475569` | 7.24:1 | 7.58:1 | 6.92:1 | AA em todas as superfícies |
+| Claro | `text-muted` | `#56647a` | 5.74:1 | 6.00:1 | 5.48:1 | AA em todas as superfícies |
+| Escuro | `text-secondary` | `#cbd5e1` | 12.02:1 | 9.85:1 | 6.97:1 | AA em todas as superfícies |
+| Escuro | `text-muted` | `#aab5c6` | 8.62:1 | 7.06:1 | 5.00:1 | AA em todas as superfícies |
+
+- No escuro, `text-secondary` sobe para `#cbd5e1` porque `#94a3b8` reprova sobre `surface-subtle` (4.04:1); `text-muted` (`#aab5c6`) fica abaixo dele na hierarquia e passa AA em todas as superfícies.
+- **Uso permitido de `text-muted`:** apenas texto secundário (legendas, metadados, rótulos auxiliares). Como nenhuma combinação atinge 7:1 em `surface-subtle`, **não** use `text-muted` para corpo de texto nem para conteúdo que o usuário precisa ler para concluir uma tarefa; use `text-secondary` ou `text-primary` nesses casos.
 #### 4.3. Diretrizes de Planejamento para Dark Mode e Alto Contraste
 
 O suporte a múltiplos temas deve ser estrutural e não um ajuste cosmético tardio:

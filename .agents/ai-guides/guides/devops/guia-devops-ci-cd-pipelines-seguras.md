@@ -196,3 +196,13 @@ Utilize este checklist em sessões de code review antes de aprovar novos workflo
 - [ ] Etapas de build geram SBOM no padrão CycloneDX e atestam proveniência?
 - [ ] Imagens de contêiner geradas são assinadas via Cosign e referenciadas por digest (`@sha256:...`) em produção?
 - [ ] A estratégia de deploy prevê rollback automático, protocolo de quarentena/revogação de tags defeituosas no registry e observabilidade em tempo real?
+- [ ] Pipelines de deploy estático/storage excluem explicitamente `.git/`, `.env*` e backups (`gcloud storage rsync -x`, `aws s3 sync --exclude`)?
+
+---
+
+## 7. Higiene de Deploy Estático e Cloud Storage (GCS / S3)
+
+Pipelines que sincronizam builds web para buckets de armazenamento ou docroots nunca devem publicar metadados de repositório ou arquivos de configuração:
+- **Exclusão Obrigatória de `.git/` e `.env*`:** Utilize flags explícitas de exclusão no sync (`gcloud storage rsync -x "^\.git/|^\.env"` ou `aws s3 sync --exclude ".git/*" --exclude ".env*" --exclude "bkp/*"`).
+- **Zero Listagem Pública (`allUsers` / `allAuthenticatedUsers`):** Buckets não podem conceder `storage.objects.list` público; documentos sensíveis (NFs, PDFs, contratos) devem residir em buckets privados servidos via Signed URLs de curta duração.
+- **Transporte Edge/TLS:** O Load Balancer/Ingress deve forçar redirect `HTTP → HTTPS` e possuir certificado com SAN validado para cada domínio atendido.

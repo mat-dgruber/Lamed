@@ -17,6 +17,7 @@
 
 ```text
 guides/essentials/
+├── guia-backlog-executivo.md              ──> Backlog versionado (BACKLOG.md) e validador backlog_tool.py
 ├── guia-completo-harness-commit-memoria.md──> Micro-commits em 6 fases, ADRs e memória persistente
 ├── guia-graph-engineering.md              ──> Navegação por Knowledge Graph via AST (-70% tokens)
 ├── guia-padrao-criacao-adrs.md            ──> Padrão canônico de ADRs com 7 gatilhos determinísticos
@@ -36,3 +37,4 @@ guides/essentials/
 | [`guia-graph-engineering.md`](guia-graph-engineering.md) ⚙️ `graph-engineering` | Manual canônico de Graph Engineering com Graphify: navegação relacional por AST, exclusão estrita de `docs/`, recálculo forçado do zero em mudanças estruturais e hook-guards determinísticos, com sincronização assíncrona via `graphify_sync.py` (sem `update` manual dentro da sessão). |
 | [`guia-padrao-criacao-adrs.md`](guia-padrao-criacao-adrs.md) ⚙️ `padrao-criacao-adrs` | Padrão canônico para criação de Architecture Decision Records (ADRs), definindo os 7 gatilhos objetivos de decisão arquitetural e o template formal em 8 seções em `docs/adrs/`. **v2.1.1:** templates legados (`template-adr.md`) nunca são reprovados, renomeados ou apagados pelo `/setup`. **v2.1.2:** o `/setup` só cria `docs/adrs/TEMPLATE.md` quando o projeto não tem template próprio. **v2.3.0:** diretório canônico `docs/adrs/` (legado `docs/adr/` mantido ou migrado via ADR-08), 7 gatilhos (inclui IA/Agentes) e ADRs legadas congeladas em `adrs-legadas.txt`. |
 | [`semver-versioning-guide.md`](semver-versioning-guide.md) ⚙️ `semver-versioning` | Especificação técnica de versionamento semântico (SemVer 2.0.0), fluxo de tags Git, mapeamento com Conventional Commits e padronização do arquivo `CHANGELOG.md` (*Keep a Changelog*). |
+| [`guia-backlog-executivo.md`](guia-backlog-executivo.md) ⚙️ `backlog-executivo` | Convenção canônica de `BACKLOG.md` na raiz do projeto (5 seções fixas, prioridades `P0–P3`, severidades `SEV1–4`) e distribuição do utilitário stdlib `backlog_tool.py` (`check`, `next-id`) via heurísticas `BACKLOG-01` (create-only) e `BACKLOG-02` (atualização gerenciada). |

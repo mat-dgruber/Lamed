@@ -40,7 +40,7 @@ guides/
 graph TD
     Start([🚀 Novo Projeto / Manutenção]) --> Stack{Qual a stack e escopo do projeto?}
 
-    Stack -->|Orquestração End-to-End com IA| AIOrch[0. /setup — harness e guias verificados<br/>1. guides/ai-engineering/guia-orquestracao-ciclo-de-vida-skills.md<br/>2. guides/ai-engineering/guia-orquestracao-ciclo-de-vida-agentes.md<br/>3. Execução das 88 Skills & 43 Subagentes<br/>4. Gestão contínua de Token Economy]
+    Stack -->|Orquestração End-to-End com IA| AIOrch[0. /setup — harness e guias verificados<br/>1. guides/ai-engineering/guia-orquestracao-ciclo-de-vida-skills.md<br/>2. guides/ai-engineering/guia-orquestracao-ciclo-de-vida-agentes.md<br/>3. Execução das 90 Skills & 43 Subagentes<br/>4. Gestão contínua de Token Economy]
     Stack -->|Machine Learning & MLOps| MLE[1. guides/machine-learning/<br/>2. Tríade Git+DVC+MLflow, FastAPI & vLLM<br/>3. Observabilidade de Drift & OWASP ML]
     Stack -->|DevOps, CI/CD, K8s & SRE| DevOps[1. guides/devops/<br/>2. guia-devops-ci-cd-pipelines-seguras.md<br/>3. OIDC, PSS Restricted & ArgoCD Canary]
     Stack -->|Banco de Dados & Caching| DBData[1. guides/database/<br/>2. guia-engenharia-banco-dados-schemas-resilientes.md<br/>3. SQL Server RCSI, Temporal Tables & Redis/Garnet]

@@ -221,7 +221,7 @@ spec:
 O tráfego de entrada é aberto **exclusivamente** para o namespace do **Gateway** corporativo (Gateway API: `Gateway` + `HTTPRoute`), e a saída é restrita para o DNS do cluster (`kube-dns`) e para os serviços explicitamente autorizados. O `ingress-nginx` da comunidade está aposentado desde março/2026, sem releases nem correções de segurança; não o use em clusters novos e migre as annotations `nginx.ingress.kubernetes.io/*` existentes (https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/, acesso em 2026-12-07).
 
 ### 2.4. Admission Policy: Digest Obrigatório no Cluster
-O checklist de CI não protege contra `kubectl apply` manual. Imponha no próprio API server com **ValidatingAdmissionPolicy** (CEL nativo, estável desde a v1.30; Kyverno/OPA Gatekeeper se precisar de mutação ou de políticas mais ricas — https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/, acesso em 2026-12-07):
+O checklist de CI não protege contra `kubectl apply` manual. Imponha no próprio API server com **ValidatingAdmissionPolicy** (CEL nativo, estável desde a v1.30; Kyverno/OPA Gatekeeper se precisar de mutação ou de políticas mais ricas — https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/, acesso em 2026-12-07). A política casa `pods` no grupo core (`""`), e não só `deployments`: Deployments, StatefulSets, DaemonSets, Jobs e CronJobs criam Pods, e uma regra só em `deployments` deixa essas cargas sem checagem. Como o objeto é o Pod, as expressões leem `object.spec` diretamente e checam também `initContainers` e `ephemeralContainers`, com `has()` para os campos opcionais:
 
 ```yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -232,15 +232,17 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-      - apiGroups: ["apps"]
+      - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["deployments"]
+        resources: ["pods"]
   validations:
     - expression: >-
-        object.spec.template.spec.containers.all(c, c.image.contains('@sha256:')) &&
-        (!has(object.spec.template.spec.initContainers) ||
-         object.spec.template.spec.initContainers.all(c, c.image.contains('@sha256:')))
+        object.spec.containers.all(c, c.image.contains('@sha256:')) &&
+        (!has(object.spec.initContainers) ||
+         object.spec.initContainers.all(c, c.image.contains('@sha256:'))) &&
+        (!has(object.spec.ephemeralContainers) ||
+         object.spec.ephemeralContainers.all(c, c.image.contains('@sha256:')))
       message: "Imagens devem ser fixadas por digest (@sha256:...)."
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -338,3 +340,5 @@ O pipeline de infraestrutura deve executar rigorosamente três estágios:
 - [ ] As imagens em produção utilizam pinning por digest imutável (`@sha256:...`) sem tags mutáveis (`:latest`)?
 - [ ] Alterações em CRDs de cluster foram validadas em staging contra autoscalers de node pools legados?
 - [ ] O estado remoto do OpenTofu/Terraform possui criptografia e locking habilitados?
+- [ ] Buckets GCS/S3 em IaC definem `uniform_bucket_level_access = true`, `public_access_prevention = "enforced"` (para privados) e zero bindings para `allUsers`/`allAuthenticatedUsers`?
+- [ ] Ingress/Load Balancers forçam redirect `HTTP → HTTPS` (zero downgrade) e utilizam certificados com SAN válido para todos os domínios registráveis?

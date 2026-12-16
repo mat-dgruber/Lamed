@@ -29,8 +29,8 @@
 
   /* Textos & Conteúdo */
   --text-primary: #0f172a; /* Contraste ≥ 12:1 */
-  --text-secondary: #475569; /* Contraste ≥ 4.5:1 */
-  --text-muted: #64748b;
+  --text-secondary: #475569; /* Contraste ≥ 6.92:1 (AA) */
+  --text-muted: #56647a; /* Contraste ≥ 5.48:1 (AA) */
   --text-inverse: #ffffff;
   --text-on-primary: #ffffff;
 
@@ -72,8 +72,8 @@
     --surface-overlay: rgba(0, 0, 0, 0.6);
 
     --text-primary: #f8fafc; /* Contraste ≥ 13:1 */
-    --text-secondary: #94a3b8; /* Contraste ≥ 5.2:1 */
-    --text-muted: #64748b;
+    --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+    --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
     --text-inverse: #0f172a;
     --text-on-primary: #ffffff;
 
@@ -111,8 +111,8 @@
   --surface-overlay: rgba(0, 0, 0, 0.6);
 
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+  --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
   --text-inverse: #0f172a;
   --text-on-primary: #ffffff;
 

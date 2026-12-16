@@ -1,8 +1,8 @@
 ---
 title: Guia Corporativo de Engenharia de Banco de Dados, Schemas Resilientes e Caching
 description: Diretriz normativa corporativa para modelagem relacional e NoSQL, integridade soberana no storage engine, concorrência não bloqueante (RCSI), migrações zero-downtime (Expand and Contract), temporal tables e caching in-memory de alta performance (Redis / Microsoft Garnet).
-version: 1.2.0
-date: 2026-11-30
+version: 1.2.1
+date: 2026-12-07
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -18,6 +18,9 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 |               |                                                            | Postgres, MySQL, Firestore e integração com roadmaps da indústria (roadmap.sh).       |
 | 2026-11-05    | Matheus Diniz                                              | v1.1.0 — DBENG-03 usa classes POSIX no when e exige ALGORITHM=INPLACE/INSTANT;        |
 |               |                                                            | DBENG-04 avalia defesa anti-stampede por repositório (não por linha). Bloco v2.        |
+
+| 2026-12-07    | Matheus Diniz                                              | v1.2.1 — Ressalva de MVCC e ACCESS EXCLUSIVE no REPACK (CONCURRENTLY) do PG 19; nota    |
+|               |                                                            | de PG 18+ para uuidv7() no AlloyDB (RISK-02 e NIT-03 da revisão do PR #41).           |
 
 =================================================================================
 -->
@@ -162,6 +165,8 @@ CREATE TABLE app.registros (
     criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
+
+> **Compatibilidade:** `uuidv7()` exige PostgreSQL 18+ (no AlloyDB, uma versão com motor PG 18+). Em PG 16/17, gere o UUIDv7 na aplicação ou use `gen_random_uuid()` (UUIDv4) apenas em tabelas de baixo volume.
 
 ---
 
@@ -455,7 +460,7 @@ Embora o SQL Server e o Redis representem o padrão primário da organização, 
 - Fonte: https://www.postgresql.org/docs/release/18.0/ (acesso em 2026-12-07).
 
 #### PostgreSQL 19 (lançado em 2026-11-19)
-- **`REPACK (CONCURRENTLY)`:** substitui `VACUUM FULL`/`CLUSTER` e reconstrói tabelas sem bloquear leituras e escritas; prefira-o para recuperar espaço em produção.
+- **`REPACK (CONCURRENTLY)`:** substitui `VACUUM FULL`/`CLUSTER` e reconstrói tabelas com leituras e escritas liberadas durante a cópia, mas **não é MVCC-safe**: transações iniciadas antes da troca podem enxergar a tabela vazia. Na troca final adquire `ACCESS EXCLUSIVE`, bloqueio curto porém real. Rode fora de `pg_dump` e de transações longas, dimensione `max_repack_replication_slots` para a reconstrução e agende em janela controlada.
 - **MD5 em fim de vida:** o servidor passa a emitir aviso após autenticação MD5 (depreciada desde o 18); migre todas as roles para `scram-sha-256`.
 - Fonte: https://www.postgresql.org/docs/19/release-19.html (acesso em 2026-12-07).
 

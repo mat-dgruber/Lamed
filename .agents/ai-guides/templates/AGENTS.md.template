@@ -88,7 +88,7 @@ Todo artefato gerado por agente vai em `docs/ai/` — padrão único. Nomes: `YY
 
 - **NUNCA** crie `docs/superpowers/`, `docs/plans/`, `plans/`, `reports/` ou arquivos soltos na raiz: quando uma skill (ex.: `brainstorming`, `writing-plans`) sugerir outro caminho, sobrescreva-o pelo de `docs/ai/`.
 - Exceção de nome: `docs/ai/setup-manifest.yaml` é o estado do `/setup` (lido pelo `verify_setup.py`), não um artefato de sessão; não o renomeie.
-- Fora de `docs/ai/`: ADRs em `docs/adrs/` (ou `docs/adr/`, se o projeto já o usa) e relatórios de commit/sessão do `/commit-e-documentar` em `docs/commits/`.
+- Fora de `docs/ai/`: ADRs em `docs/adrs/` (ou `docs/adr/`, se o projeto já o usa), relatórios de commit/sessão do `/commit-e-documentar` em `docs/commits/` e snapshots versionados de métricas em `docs/metrics/` (ex.: `docs/metrics/cost-delivery/`, sob demanda).
 - `docs/ai/` fica fora do grafo (`.graphifyignore`): é contexto, não código.
 
 ---

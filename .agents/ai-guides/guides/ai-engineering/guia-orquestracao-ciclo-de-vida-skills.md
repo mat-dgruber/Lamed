@@ -108,6 +108,8 @@ flowchart TD
     subgraph FASE6["Fase 6: Fechamento & Release"]
         direction TB
         F6A["18. commit-e-documentar<br/><i>(Micro-commits & Changelog)</i>"]
+        F6B["19. report-executive<br/><i>(Status Executivo Opcional)</i>"]
+        F6A -.->|Sob demanda| F6B
     end
 
     subgraph TRANSVERSAL["⚡ Camada Transversal Contínua (Token Economy)"]
@@ -151,6 +153,7 @@ flowchart TD
 | **16** | **Revisão**     | [`review`](../../skills/software-engineering/review/SKILL.md)                                                                                        | _"Faça um /review no código ou na PR"_          | Auditoria técnica 360° nos 8 eixos com blast radius Graphify |
 | **17** | **SEO/AEO**     | [`seo-aeo-geo`](../../skills/seo-marketing/seo-aeo-geo/SKILL.md)                                                                                    | _Se for aplicação web/pública_                  | Schema.org, metadados semânticos e otimização para IA        |
 | **18** | **Release**     | [`commit-e-documentar`](../../skills/software-engineering/commit-e-documentar/SKILL.md)                                                             | _"Finalize e comite a entrega"_                 | Commits atômicos (Conventional Commits) e "Novidades" do README |
+| **19** | **Release**     | [`report-executive`](../../skills/software-engineering/report-executive/SKILL.md)                                                                   | _"Gere o relatório executivo do projeto"_       | Relatório executivo BLUF com semáforo determinístico (chat, WhatsApp ou `docs/ai/reports/`) |
 
 ---
 
@@ -296,6 +299,12 @@ flowchart TD
 - **Quando usar:** No encerramento da demanda.
 - **Ação do agente:** Audita o workspace, separa alterações em micro-commits lógicos e atômicos seguindo **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`), atualiza a seção "Novidades" do `README.md` e a versão SemVer (sem `CHANGELOG.md` na raiz, ver AGENTS.md) e prepara o branch para Pull Request.
 - **Alternativa:** Caso a sessão esteja restrita por tokens, utilizar `stoneage-commit` para uma versão ultracompacta.
+
+##### 19. `report-executive` _(Opcional / Sob Demanda)_
+
+- **Quando usar:** Ao consolidar o status executivo do projeto para stakeholders (semanal, pós-release ou antes de reuniões de alinhamento).
+- **Ação do agente:** Coleta evidências reais via `collect_report.py` (`BACKLOG.md`, git, docs, PRs/CI), calcula o semáforo determinístico sem inventar dados ausentes (`n/d`) e entrega em chat, WhatsApp (clipboard) ou Markdown em `docs/ai/reports/`.
+- **Critério de Saída:** Relatório BLUF auditável, sem segredos vazados e com cada afirmação lastreada nas evidências coletadas.
 
 ---
 

@@ -15,23 +15,43 @@ REQUIRED = {
     "overview.md": [
         "## 1. Propósito e Contexto de Negócio",
         "## 2. Entidades Principais e Relacionamentos",
-        "## 3. Fluxo de Trabalho Geral",
+        "## 3. Fluxo de Trabalho Geral (Workflow)",
     ],
     "business-rules.md": [
         "## 1. Regras de Validação e Formatação",
         "## 2. Máquina de Estados e Ciclo de Vida",
-        "## 3. Matriz de Permissões e Acessos",
-        "## 4. Auditoria, Rastreabilidade e Privacidade",
+        "## 3. Matriz de Permissões e Acessos (RBAC / ABAC)",
+        "## 4. Auditoria, Rastreabilidade e Privacidade (LGPD / GDPR)",
     ],
     "tech-design.md": [
-        "## 1. Camada Frontend",
-        "## 2. Camada Backend",
+        "## 1. Camada Frontend (Agnóstica de Framework)",
+        "## 2. Camada Backend (Agnóstica de Stack)",
         "## 3. Acesso a Dados, Persistência e Transacionalidade",
-        "## 4. Assinatura de Endpoints",
+        "## 4. Assinatura de Endpoints (API Layer)",
         "## 5. Resiliência, Filas e Eventos Assíncronos",
     ],
 }
-STRICT_TECH_HEADING = "## 6. Contratos de Dados"
+STRICT_TECH_HEADING = "## 6. Contratos de Dados (Datasets & Consumo Analítico/IA)"
+# Alias legado (títulos curtos aceitos em origin/main): PATCH 2.16.1 não quebra domínios existentes.
+ALIAS_LEGADO = {
+    "## 3. Fluxo de Trabalho Geral (Workflow)": "## 3. Fluxo de Trabalho Geral",
+    "## 3. Matriz de Permissões e Acessos (RBAC / ABAC)": "## 3. Matriz de Permissões e Acessos",
+    "## 4. Auditoria, Rastreabilidade e Privacidade (LGPD / GDPR)": "## 4. Auditoria, Rastreabilidade e Privacidade",
+    "## 1. Camada Frontend (Agnóstica de Framework)": "## 1. Camada Frontend",
+    "## 2. Camada Backend (Agnóstica de Stack)": "## 2. Camada Backend",
+    "## 4. Assinatura de Endpoints (API Layer)": "## 4. Assinatura de Endpoints",
+    STRICT_TECH_HEADING: "## 6. Contratos de Dados",
+}
+
+
+def _tem_secao(text: str, heading: str) -> bool:
+    """Casa a linha inteira do cabeçalho com o título canônico ou com seu alias legado.
+
+    Substring em parágrafo, título com sufixo extra (ex.: '(rascunho)') ou título
+    truncado não casam.
+    """
+    aceitos = {heading, ALIAS_LEGADO.get(heading, heading)}
+    return any(linha.rstrip() in aceitos for linha in text.splitlines())
 
 
 def main() -> int:
@@ -68,9 +88,9 @@ def main() -> int:
                 continue
             text = f.read_text(encoding="utf-8")
             for h in headings:
-                if h not in text:
+                if not _tem_secao(text, h):
                     errors.append(f"{f}: falta a seção '{h}'")
-            if name == "tech-design.md" and STRICT_TECH_HEADING not in text:
+            if name == "tech-design.md" and not _tem_secao(text, STRICT_TECH_HEADING):
                 if args.strict:
                     errors.append(f"{f}: falta a seção '{STRICT_TECH_HEADING}' (obrigatória em modo --strict)")
                 else:

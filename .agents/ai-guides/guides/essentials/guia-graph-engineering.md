@@ -1,8 +1,8 @@
 ---
 title: Guia Oficial de Graph Engineering e Knowledge Graphs para Agentes de IA
 description: Manual essencial e universal para transformar repositórios de código em Knowledge Graphs operacionais com Graphify, viabilizando navegação determinística por AST, redução mensurável de tokens de navegação (`graphify benchmark`) e menos alucinações de contexto.
-version: 2.3.0
-date: 2026-11-05
+version: 2.4.0
+date: 2026-12-07
 ---
 
 <!-- 
@@ -31,6 +31,9 @@ Data       | Autor          | Descrição da Alteração
            |                | Grafo Global multi-repo (global add/list), consultas --dfs e --budget,
            |                | modo profundo (--mode deep), grafo direcionado (--directed), watcher em tempo real
            |                | e diagnóstico de multígrafos (diagnose multigraph).
+2026-12-07 | Matheus Diniz  | v2.4.0 — Instalação do uv na Seção 1 (Passo 1): gerenciador de pacotes
+           |                | primeiro (brew, winget) e instalador versionado (0.13.13) baixado para
+           |                | arquivo antes de executar, sem curl | sh. Heurísticas na versão 5, inalteradas.
 =================================================================================
 -->
 
@@ -253,18 +256,25 @@ command -v uv
 
 Se o comando não retornar o caminho do binário, instale o `uv`:
 
-- **macOS e Linux (Recomendado via instalador oficial da Astral):**
+- **macOS e Linux (gerenciador de pacotes primeiro):**
   ```bash
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  # Recarregue o ambiente do shell para disponibilizar o comando uv:
-  source $HOME/.cargo/env 2>/dev/null || source $HOME/.local/bin/env 2>/dev/null || exec $SHELL
+  brew install uv    # Homebrew
   ```
-  *(Alternativa no macOS via Homebrew: `brew install uv`)*
+  *(Sem Homebrew, use o instalador versionado abaixo. `pipx install uv` também funciona, mas exige Python já instalado.)*
 
-- **Windows (PowerShell):**
+- **Windows (PowerShell, gerenciador de pacotes primeiro):**
   ```powershell
-  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+  winget install --id astral-sh.uv -e
   ```
+
+- **Instalador versionado (somente se nenhum gerenciador estiver disponível):** baixe o script para arquivo antes de executar.
+  ```bash
+  t=$(mktemp) && curl -LsSf https://astral.sh/uv/0.13.13/install.sh -o "$t" && sh "$t"; rm -f "$t"
+  ```
+  ```powershell
+  $t = "$env:TEMP\uv-install.ps1"; Invoke-WebRequest -Uri https://astral.sh/uv/0.13.13/install.ps1 -OutFile $t; & $t
+  ```
+  Depois, recarregue o shell: `source $HOME/.local/bin/env 2>/dev/null || exec $SHELL`.
 
 Confirme que o `uv` está operacional:
 ```bash

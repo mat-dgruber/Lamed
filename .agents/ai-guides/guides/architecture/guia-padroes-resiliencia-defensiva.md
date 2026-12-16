@@ -1,8 +1,8 @@
 ---
 title: Guia Corporativo de Padrões de Resiliência Defensiva: Frontend e Backend
 description: Diretriz normativa corporativa de resiliência e estabilidade defensiva, estabelecendo separação canônica entre Frontend e Backend, tolerância a falhas, Circuit Breaker, Retry com Jitter, Idempotência e observabilidade.
-version: 1.3.0
-date: 2026-10-27
+version: 1.4.0
+date: 2026-12-14
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -30,6 +30,10 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 |               |                                                            | baseline, não liga a regra (⚠️ com motivo): o setup não quebra CI que passava.         |
 | 2026-10-14    | Eduardo Batista                                            | AGENTS.md como instrução única: referência RESIL-05 passa a ser verificada no AGENTS.md. Bloco na versão 5. |
 | 2026-10-27    | Matheus Diniz                                              | v1.3.0 — RESIL-06 e §4.2 estabelecem RFC 9457 (sucessora oficial da RFC 7807) por padrão em projetos novos/sem RFC e sugerem evolução não-destrutiva quando já existir RFC 7807 ou contrato próprio. Bloco na versão 6. |
+| 2026-12-07    | Matheus Diniz                                              | v1.3.1 — Exemplo PHP de Full Jitter aplica o teto antes do sorteio (`random_int(0, min(cap, ...))`), NIT-01 da revisão do PR #41. |
+| 2026-12-14    | Matheus Diniz                                              | v1.3.2 — Exemplo de idempotência libera a reserva `PROCESSING` na falha (`delete` + commit antes do `raise`), importa `hashlib`/`delete` e documenta índice único e TTL da reserva órfã. Heurística versão 9. |
+| 2026-12-14    | Matheus Diniz                                              | v1.3.3 — Exemplo de idempotência libera a reserva só se o efeito não ocorreu (sem reexecução após falha do `DONE`), repassa a chave ao provedor externo, usa `raise` sem `exc` e corrige a ordem das barreiras. Sem mudança de heurística. |
+| 2026-12-14    | Matheus Diniz                                              | v1.4.0 — Heurísticas RESIL-07 (idempotência escopada com hash do payload) e RESIL-08 (concorrência em aprovações) para os pontos normativos novos. Heurística versão 10. |
 
 =================================================================================
 -->
@@ -48,7 +52,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: resiliencia-defensiva
-version: 8
+version: 10
 requires: []
 heuristics:
   - id: RESIL-01
@@ -143,6 +147,32 @@ heuristics:
       3. Se a API usa envelope legado consumido em produção que não pode mudar agora, documente a diretriz `RFC 9457`
          para novas rotas no handler central sem quebrar os consumidores atuais.
     verify: "git grep -Eq --untracked 'application/problem\\+json|RFC[ -]?9457|ProblemDetails?|APPLICATION_PROBLEM_JSON|problem_details' -- ':!.agents' ':!docs' ':!*.md'"
+    optional: true
+
+  - id: RESIL-07
+    title: Idempotência escopada por tenant + usuário + rota, com hash do payload (422 se divergir)
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -q --untracked -e 'Idempotency-Key' -- ':!.agents' ':!docs' ':!*.md'
+    do: |
+      agent: Nas rotas que criam ou alteram recursos com efeito colateral (cobrança, envio, escrita em provedor externo), implemente a
+      Idempotency-Key conforme o guia: chave escopada por tenant + usuário + rota, hash canônico do payload gravado junto (mesma chave
+      com payload divergente responde 422), autorização antes da reserva, reserva PROCESSING com índice único na chave, e liberação
+      da reserva só se o efeito não ocorreu. Escreva teste que prove a resposta cacheada para a mesma chave e o 422 para payload divergente.
+    verify: |
+      git grep -q --untracked -e 'Idempotency-Key' -- ':!.agents' ':!docs' ':!*.md' && git grep -Eq --untracked -e 'hash_payload' -e 'payload_hash' -e 'request_hash' -e 'requestHash' -e 'hashPayload' -- ':!.agents' ':!docs' ':!*.md'
+    optional: true
+
+  - id: RESIL-08
+    title: Concorrência em aprovações com transição condicional (WHERE status) e lock otimista
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && git grep -Eqi --untracked -e 'aprova' -e 'approv' -- ':!.agents' ':!docs' ':!*.md' && ! git grep -Eq --untracked -e 'If-Match' -e 'OptimisticLock' -e '@Version' -e 'version_id' -e 'rowversion' -- ':!.agents' ':!docs' ':!*.md'
+    do: |
+      agent: Nas transições de estado de aprovação, grave a mudança com UPDATE condicionado ao estado atual (`UPDATE ... WHERE status = :esperado`)
+      e verifique o número de linhas afetadas; zero linhas responde 409. Adicione lock otimista (coluna `version` ou `If-Match`, 412/409)
+      quando o recurso for editado por mais de um ator. Segregue funções: quem solicita não aprova o próprio pedido. Escreva teste
+      de concorrência com duas aprovações simultâneas, em que apenas uma vence.
+    verify: |
+      git grep -Eq --untracked -e 'If-Match' -e 'OptimisticLock' -e '@Version' -e 'version_id' -e 'rowversion' -e 'WHERE.*status' -- ':!.agents' ':!docs' ':!*.md'
     optional: true
 ```
 
@@ -586,10 +616,11 @@ class WebhookDispatcherService
         return Http::retry(
             3, // Máximo de 3 tentativas
             function (int $attempt, \Exception $exception) {
-                // Backoff exponencial com Full Jitter: random(0, 150ms * 2^(attempt-1)), teto de 3s
+                // Backoff exponencial com Full Jitter: random(0, min(teto, 150ms * 2^(attempt-1))), teto de 3s
+                // O teto é aplicado antes do sorteio, para que o intervalo nunca ultrapasse 3s.
+                $cap = 3000;
                 $exponential = 150 * (2 ** ($attempt - 1));
-                $jitter = rand(0, $exponential);
-                $delayMs = min($jitter, 3000); // Teto de 3s
+                $delayMs = random_int(0, min($cap, $exponential));
 
                 Log::warning("[HttpRetry] Tentativa {$attempt} falhou. Novo retry em {$delayMs}ms");
                 return $delayMs;
@@ -1344,31 +1375,53 @@ O usuário clica no botão "Aprovar Transação". O backend processa o débito c
 ###### Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota): Reserva Atômica de Idempotência no Banco de Dados (Referência em Python)
 
 ```python
-from fastapi import APIRouter, Header, HTTPException, status, Depends
+import hashlib
+import json
+
+from fastapi import APIRouter, Header, HTTPException, Request, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select, insert, update
+from sqlalchemy import select, insert, update, delete
 
 router = APIRouter(prefix="/transacoes", tags=["Transacoes"])
 
 @router.post("")
 async def processar_transacao_idempotente(
     payload: dict,
+    request: Request,
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    # 0. AuthN/AuthZ (RBAC + posse/tenant) resolvidos ANTES de tocar na chave:
+    #    um 401/403 nunca "queima" a Idempotency-Key.
+    usuario: Usuario = Depends(exigir_permissao("TRANSACAO_APROVAR")),
     db: AsyncSession = Depends(get_db_session)
 ):
+    # Chave escopada por tenant + usuário + rota: a mesma Idempotency-Key enviada
+    # por outro tenant/usuário NUNCA colide nem devolve resposta cacheada alheia.
+    chave = f"{usuario.tenant_id}:{usuario.id}:{request.url.path}:{idempotency_key}"
+    # Hash canônico do payload: mesma chave com corpo diferente é erro de cliente.
+    hash_payload = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
     # 1. Reserva atomicamente a chave no banco ANTES de executar o efeito
     try:
         stmt_reserva = insert(IdempotencyRecord).values(
-            chave=idempotency_key,
+            chave=chave,
+            hash_payload=hash_payload,
             status="PROCESSING"
         )
         await db.execute(stmt_reserva)
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        stmt_consulta = select(IdempotencyRecord).where(IdempotencyRecord.chave == idempotency_key)
+        stmt_consulta = select(IdempotencyRecord).where(IdempotencyRecord.chave == chave)
         registro = (await db.execute(stmt_consulta)).scalar_one_or_none()
+
+        if registro and registro.hash_payload != hash_payload:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Idempotency-Key reutilizada com payload diferente."
+            )
 
         if registro and registro.status == "DONE":
             # Retorna exatamente o resultado gravado previamente
@@ -1380,20 +1433,29 @@ async def processar_transacao_idempotente(
         )
 
     # 2. Executa o efeito colateral UMA ÚNICA VEZ
+    efeito_executado = False
     try:
-        resultado = await executar_transacao_externa(payload)
+        # A mesma chave é repassada ao provedor externo para deduplicação do lado dele
+        resultado = await executar_transacao_externa(payload, idempotency_key=chave)
+        efeito_executado = True
 
         # 3. Atualiza o registro para DONE
         stmt_update = update(IdempotencyRecord).where(
-            IdempotencyRecord.chave == idempotency_key
+            IdempotencyRecord.chave == chave
         ).values(status="DONE", response_payload=resultado)
         await db.execute(stmt_update)
         await db.commit()
         return resultado
-    except Exception as exc:
+    except Exception:
         await db.rollback()
-        raise exc
+        # Libera a reserva só se o efeito NÃO ocorreu: sem isso a retentativa veria PROCESSING indefinidamente
+        if not efeito_executado:
+            await db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.chave == chave))
+            await db.commit()
+        raise
 ```
+
+> **Notas do exemplo:** `chave` já contém tenant, usuário e rota, por isso a coluna `chave` deve ter índice único; `hash_payload` é gravado junto para a comparação que devolve `422`. Se o efeito ocorreu e o `DONE` falhou, a reserva **não** é liberada: reexecutar o efeito duplicaria o débito, nem mesmo após TTL. Nesse caso, reconcilie pelo provedor externo (que recebe a mesma chave) ou pelo resultado gravado. Um `PROCESSING` órfão por crash antes do efeito pode expirar por TTL com segurança, para que a retentativa após o prazo reassuma a chave em vez de receber `409` indefinidamente.
 
 ###### Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota): Middleware de Idempotência com Lock Distribuído e Cache (Referência em PHP)
 
@@ -1496,6 +1558,15 @@ export class TransacaoService {
   }
 }
 ```
+
+##### Idempotência não basta: Concorrência em Aprovações e Mutações de Estado
+
+A `Idempotency-Key` protege o **retry do mesmo clique**. Ela não impede que **dois aprovadores distintos** (ou duas abas) decidam o mesmo registro ao mesmo tempo, cada um com sua própria chave. Fluxos financeiros e de aprovação exigem, além da idempotência:
+
+1. **Máquina de Estados no Servidor:** a transição só é válida a partir do estado de origem esperado (`PENDING → APPROVED`). Implemente como `UPDATE ... SET status='APPROVED' WHERE id = :id AND status = 'PENDING'` e trate `rowcount == 0` como conflito (`409`), nunca como sucesso silencioso.
+2. **Lock Otimista (`version` / `ETag`):** o cliente envia `If-Match` (ou `version`) lido na tela; o servidor compara na escrita (`WHERE id = :id AND version = :version`) e responde `412`/`409` se o registro mudou. Use `SELECT ... FOR UPDATE` apenas quando a decisão depender de múltiplas linhas (ex.: saldo e limite).
+3. **Segregação de Funções (SoD):** quem criou ou solicitou a operação não pode aprová-la; a regra é validada no backend junto do RBAC, não na visibilidade do botão.
+4. **Ordem das Barreiras:** AuthN → RBAC/ownership/tenant → validação de payload → reserva da `Idempotency-Key` → transição de estado com lock otimista (itens 1 e 2, não ilustrados no exemplo acima) → efeito colateral. Falhas de autorização nunca consomem a chave.
 
 ---
 
@@ -1716,6 +1787,7 @@ async def readiness_probe(response: Response):
 ```
 
 > **Regra de Ouro:** Se o Circuit Breaker para a API de SMS abrir, o `/readyz` **NÃO deve retornar 503**. A aplicação continua pronta para atender checkout e login; apenas o envio de SMS operará em contingência.
+> **Higiene de Segurança em Probes (`/livez`, `/readyz`, `/health/*`):** Endpoints públicos de saúde devem retornar **exclusivamente status booleano ou código fixo** (e erros em RFC 9457 sem detalhes internos). É estritamente proibido expor endereços internos RFC 1918 (LDAP, banco de dados, serviços internos), rotas administrativas, IDs de objetos ou tokens de validação em respostas de health check ou telemetria pública.
 
 ---
 
@@ -1875,7 +1947,8 @@ Antes de aprovar Pull Requests ou subir novas rotas de integração para produç
 
 - [ ] **Timeouts Granulares:** Todos os clientes HTTP externos (SDKs de rede, HTTP clients) e conexões de persistência possuem limites rígidos de socket, conexão e leitura explicitamente configurados?
 - [ ] **Tratamento de 5xx:** Os retries automáticos filtram estritamente erros $\ge 500$ e utilizam _Backoff Exponencial_ com _Jitter_?
-- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`?
+- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`, escopada por tenant + usuário + rota, com hash do payload (`422` se divergir) e reservada só depois da autorização?
+- [ ] **Concorrência em Aprovações:** Transições de estado usam `WHERE status = <origem>` ou lock otimista (`version`/`If-Match`), tratam conflito como `409`/`412` e aplicam segregação de funções (quem solicita não aprova)?
 - [ ] **Isolamento:** Endpoints de relatórios pesados ou exportações possuem limites estritos de concorrência (_Bulkhead_)?
 - [ ] **Outbox Pattern:** Eventos de mensageria críticos são persistidos na mesma transação atômica do banco de dados?
 - [ ] **Graceful Shutdown:** Servidores web e workers escutam `SIGTERM` e drenam tarefas pendentes antes do término?

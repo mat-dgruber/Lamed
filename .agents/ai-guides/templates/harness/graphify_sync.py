@@ -368,13 +368,7 @@ def mark_pending(repo_root: Path, file_path: str, auto_flush_debounce_s: int = 0
     # lock curto e próprio do pendente (não o .sync.lock do flush, que dura o graphify inteiro):
     # sem ele, PostToolUse paralelos fazem read-modify-write concorrente e perdem arquivos marcados
     pending_lock = cache_dir / ".pending.lock"
-    locked = False
-    deadline = time.monotonic() + 5.0
-    while not locked:
-        locked = _acquire_sync_lock(pending_lock, max_age_s=2.0)
-        if locked or time.monotonic() >= deadline:
-            break
-        time.sleep(0.01)
+    locked = _wait_sync_lock(pending_lock, timeout=5.0)
     try:
         existing: dict | None = None
         if pending_path.is_file():
@@ -392,7 +386,7 @@ def mark_pending(repo_root: Path, file_path: str, auto_flush_debounce_s: int = 0
         except OSError:
             return 0
     finally:
-        if locked:  # ponytail: sem lock após ~140 ms segue sem ele (degrada para o comportamento antigo)
+        if locked:  # ponytail: sem lock após 5 s segue sem ele (degrada para o comportamento antigo)
             _release_sync_lock(pending_lock)
 
     if auto_flush_debounce_s > 0:
@@ -415,11 +409,10 @@ def _acquire_sync_lock(lock_path: Path, max_age_s: float = LOCK_MAX_AGE_SECONDS)
                 os.close(fd)
             return True
         except FileExistsError:
+            _, judged_ts, _ = _read_lock_info(lock_path)  # ts do lock que está sendo julgado vencido
             if _is_lock_active(lock_path, max_age_s=max_age_s):
                 return False
-            try:
-                lock_path.unlink(missing_ok=True)
-            except OSError:
+            if not _break_stale_lock(lock_path, judged_ts):
                 return False
         except OSError:
             return False
@@ -433,6 +426,43 @@ def _release_sync_lock(lock_path: Path) -> None:
             lock_path.unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def _wait_sync_lock(lock_path: Path, timeout: float = 5.0) -> bool:
+    """Tenta o lock por até `timeout` s. Não é reentrante: quem chama não pode já segurá-lo."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if _acquire_sync_lock(lock_path, max_age_s=2.0):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.01)
+
+
+def _break_stale_lock(lock_path: Path, judged_ts: float) -> bool:
+    """Remove um lock vencido sem apagar um lock novo que outro processo criou no intervalo.
+
+    `judged_ts` é o ts lido ANTES da decisão de vencimento. Renomeia o lock para `*.stale.<pid>`
+    e confere o `ts`: se for o mesmo que foi julgado vencido, apaga o renomeado; se não for
+    (outro processo já recriou o lock), devolve-o ao nome original e informa que não houve quebra.
+    """
+    stale = lock_path.with_name(f"{lock_path.name}.stale.{os.getpid()}")
+    try:
+        os.replace(str(lock_path), str(stale))
+    except OSError:
+        return False
+    _, moved_ts, _ = _read_lock_info(stale)
+    if moved_ts != judged_ts:
+        try:
+            os.replace(str(stale), str(lock_path))
+        except OSError:
+            pass
+        return False
+    try:
+        stale.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return True
 
 
 def _extended_path() -> str:
@@ -467,29 +497,74 @@ def _refresh_fact_force_index(repo_root: Path) -> None:
                 pass
 
 
+def _promote_pending_to_inflight(pending_path: Path, inflight_path: Path) -> bool:
+    """Move o pendente para o inflight sob o .pending.lock. False = nada consumido (sem lock ou sem pendente)."""
+    pending_lock = pending_path.with_name(".pending.lock")
+    if not _wait_sync_lock(pending_lock, timeout=5.0):
+        return False
+    try:
+        if inflight_path.is_file():
+            if pending_path.is_file():
+                try:
+                    inf_loaded = json.loads(inflight_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    inf_loaded = {}
+                try:
+                    pend_loaded = json.loads(pending_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pend_loaded = {}
+                pend_mode = pend_loaded.get("mode", "update") if isinstance(pend_loaded, dict) else "update"
+                pend_files = pend_loaded.get("files", []) if isinstance(pend_loaded, dict) else []
+                merged = _merge_pending_payload(
+                    inf_loaded if isinstance(inf_loaded, dict) else None,
+                    pend_mode,
+                    pend_files if isinstance(pend_files, list) else [],
+                    time.time(),
+                )
+                _atomic_write_json(inflight_path, merged)
+                pending_path.unlink(missing_ok=True)
+            return True
+        if pending_path.is_file():
+            try:
+                os.replace(str(pending_path), str(inflight_path))
+            except OSError:
+                return False
+            return True
+        return False
+    finally:
+        _release_sync_lock(pending_lock)
+
+
 def _rollback_inflight(inflight_path: Path, pending_path: Path) -> None:
     if not inflight_path.is_file():
         return
+    pending_lock = pending_path.with_name(".pending.lock")
+    # Sem o lock não reescreve o pendente: o inflight fica no disco e o próximo flush retoma
+    if not _wait_sync_lock(pending_lock, timeout=5.0):
+        return
     try:
-        inflight_data = json.loads(inflight_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        inflight_data = {}
-    current_data: dict | None = None
-    if pending_path.is_file():
         try:
-            loaded = json.loads(pending_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                current_data = loaded
+            inflight_data = json.loads(inflight_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            current_data = None
-    inf_mode = inflight_data.get("mode", "update") if isinstance(inflight_data, dict) else "update"
-    inf_files = inflight_data.get("files", []) if isinstance(inflight_data, dict) else []
-    merged = _merge_pending_payload(current_data, inf_mode, inf_files if isinstance(inf_files, list) else [], time.time())
-    try:
-        _atomic_write_json(pending_path, merged)
-        inflight_path.unlink(missing_ok=True)
-    except OSError:
-        pass
+            inflight_data = {}
+        current_data: dict | None = None
+        if pending_path.is_file():
+            try:
+                loaded = json.loads(pending_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    current_data = loaded
+            except (OSError, ValueError):
+                current_data = None
+        inf_mode = inflight_data.get("mode", "update") if isinstance(inflight_data, dict) else "update"
+        inf_files = inflight_data.get("files", []) if isinstance(inflight_data, dict) else []
+        merged = _merge_pending_payload(current_data, inf_mode, inf_files if isinstance(inf_files, list) else [], time.time())
+        try:
+            _atomic_write_json(pending_path, merged)
+            inflight_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    finally:
+        _release_sync_lock(pending_lock)
 
 
 def flush_pending(
@@ -541,32 +616,7 @@ def flush_pending(
         return 0
 
     try:
-        if inflight_path.is_file():
-            if pending_path.is_file():
-                try:
-                    inf_loaded = json.loads(inflight_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    inf_loaded = {}
-                try:
-                    pend_loaded = json.loads(pending_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    pend_loaded = {}
-                pend_mode = pend_loaded.get("mode", "update") if isinstance(pend_loaded, dict) else "update"
-                pend_files = pend_loaded.get("files", []) if isinstance(pend_loaded, dict) else []
-                merged = _merge_pending_payload(
-                    inf_loaded if isinstance(inf_loaded, dict) else None,
-                    pend_mode,
-                    pend_files if isinstance(pend_files, list) else [],
-                    time.time(),
-                )
-                _atomic_write_json(inflight_path, merged)
-                pending_path.unlink(missing_ok=True)
-        elif pending_path.is_file():
-            try:
-                os.replace(str(pending_path), str(inflight_path))
-            except OSError:
-                return 0
-        else:
+        if not _promote_pending_to_inflight(pending_path, inflight_path):
             return 0
 
         try:

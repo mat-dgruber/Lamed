@@ -56,6 +56,7 @@ LEGACY_SYNC_GRAPHIFY_RE = re.compile(
 )
 CUSTOM_SYNC_GRAPHIFY_RE = re.compile(r"\bgraphify\s+(?:update|extract)\b")
 WORKTREE_FALLBACK_RE = re.compile(r"--git-common-dir\b")
+FOR_LOOP_RE = re.compile(r"\bfor\s+\w+\s+in\s+(.+?)\s*;\s*do\b")
 MODS_SCRIPT_RE = re.compile(r"(?:^|[\s\"'./])mods/[^\s\"';&|]+\.js\b")
 MODS_GUARD_RE = re.compile(r"(?:\[\s*-[efr]\b|test\s+-[efr]\b|--git-common-dir\b)")
 
@@ -280,10 +281,9 @@ def check(cmd: str, root: Path, event: str = "") -> list[str]:
             errs.append(f"{name}: executável ausente ou sem permissão" if "/" in name else f"{name}: não encontrado no PATH")
     uses_common_dir = bool(WORKTREE_FALLBACK_RE.search(cmd))
     common_root = _git_common_root(root) if uses_common_dir else None
-    for ref in sorted(set(SCRIPT_RE.findall(norm_cmd))):
+
+    def resolve(ref: str) -> tuple[str, Path]:
         rel = re.sub(r"^(\./)+", "", ref)  # ./… (e $ROOT/…, já normalizado) parte da raiz
-        if rel.startswith("$"):
-            continue
         path = Path(expand(rel)) if rel.startswith(("/", "~")) else root / rel
         if not path.exists() and rel.startswith(".agents/ai-guides/"):
             alt = root / rel[len(".agents/ai-guides/"):]
@@ -293,7 +293,21 @@ def check(cmd: str, root: Path, event: str = "") -> list[str]:
             alt = common_root / rel
             if alt.exists():
                 path = alt
+        return rel, path
+
+    # `for f in "a.py" "b.py"; do [ -f "$f" ] && exec …; done` lista caminhos ALTERNATIVOS: basta um existir
+    alternatives = [
+        {r for r in SCRIPT_RE.findall(m.group(1)) if not r.startswith("$")}
+        for m in FOR_LOOP_RE.finditer(norm_cmd)
+    ]
+    for ref in sorted(set(SCRIPT_RE.findall(norm_cmd))):
+        rel, path = resolve(ref)
+        if rel.startswith("$"):
+            continue
         if not path.exists():
+            group = next((g for g in alternatives if ref in g), None)
+            if group and any(resolve(other)[1].exists() for other in group if other != ref):
+                continue  # outro caminho do mesmo laço existe (e é validado na própria volta)
             errs.append(f"{ref}: script referenciado ausente")
             continue
         if path.suffix == ".sh":

@@ -2,8 +2,8 @@
 
 title: Guia Definitivo de Arquitetura de Software, Design Patterns e Clean Code
 description: Manual técnico e framework de engenharia de software para arquiteturas resilientes, Clean Architecture, Hexagonal, Monólitos Modulares, princípios SOLID rigorosos, Clean Code e padrões de refatoração contínua.
-version: 1.3.0
-date: 2026-10-28
+version: 1.4.0
+date: 2026-12-07
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -35,6 +35,7 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 | 2026-10-28    | Eduardo Batista                                            | v1.3.0 — Reconhece a variante enxuta `ddd-pragmatico`: callout na §5.3.1, ressalvas no |
 |               |                                                            | Anemic (§10.6) e nos itens A.1/A.3 (§12), linha de UoW/Outbox na §11 e ARCH-03 com      |
 |               |                                                            | `containers` quando `ddd_detect.sh adotado`. Bloco na versão 7.                         |
+| 2026-12-07    | Matheus Diniz                                              | v1.4.0 — ARCH-07: checador de tipos declarado (ty por padrão; mypy/pyright aceitos) via `check_typechecker.py`, com pre-flight `ty check --exit-zero` e `ty check --add-ignore` só com aprovação. Bloco na versão 10. |
 
 =================================================================================
 -->
@@ -49,7 +50,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: arquitetura-clean-code
-version: 9
+version: 10
 requires: [padrao-criacao-adrs]
 heuristics:
   - id: ARCH-01
@@ -186,6 +187,25 @@ heuristics:
       cada linha `a -> b (l.N)` que o lint-imports imprimiu.
     verify: |
       sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all python "grep -q '^\\[tool.importlinter\\]' pyproject.toml || test -f .importlinter" || grep -Eq -e '-> [A-Za-z_][A-Za-z0-9_.]* \(l\.([0-9]+|\?)' docs/adr/*-debito-contrato-camadas-python.md docs/adrs/*-debito-contrato-camadas-python.md 2>/dev/null
+
+  - id: ARCH-07
+    title: "Checador de tipos declarado (ty por padrão; mypy e pyright também valem) para a regra de tipagem estrita"
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --any python "! python3 "$AI_GUIDES_RUNTIME/templates/architecture/check_typechecker.py" >/dev/null 2>&1"
+    do: |
+      agent: Pre-flight antes de declarar, pelo runner do projeto (`uv run --frozen ty`, `poetry run ty` ou `uvx ty`):
+      `uvx ty check --exit-zero` conta os diagnósticos atuais sem falhar. Sem diagnóstico, declare ty no grupo de desenvolvimento
+      (`uv add --dev ty`, ou `poetry add --group dev ty`), crie o alvo `typecheck` (`ty check`) no Makefile ou no task runner do
+      projeto e acrescente ao CI o passo que roda `ty check` com o mesmo runner do lint.
+      Com diagnósticos e nenhum checador declarado, não ligue o checador em silêncio. O id fica ⚠️ com o relatório
+      `⚠️ ARCH-07: N diagnósticos pré-existentes do ty; ligar quebraria o CI que passava`. Só com aprovação explícita do
+      usuário: `uv add --dev ty` e `ty check --add-ignore` (suprime os diagnósticos atuais com comentários `# ty: ignore`,
+      dívida visível e rastreável no código). Sem aprovação, fica ⚠️. Não use `ty --baseline` (preview).
+      Mypy ou pyright já declarados atendem a heurística: não migre para ty só para zerar o aviso.
+      Valide o TOML com: python3 "$AI_GUIDES_RUNTIME/templates/testing/check_toml.py" pyproject.toml
+    verify: |
+      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all python "python3 "$AI_GUIDES_RUNTIME/templates/architecture/check_typechecker.py""
+    optional: true
 ```
 
 ---
@@ -1641,6 +1661,15 @@ O princípio estabelece que todo método deve se enquadrar em uma de duas catego
 - **Commands (Comandos):** Alteram o estado interno do sistema e **não retornam valor** (retorno `void`).
 
 A violação clássica ocorre quando uma função `getUser()` altera silenciosamente a data do último login ou incrementa contadores de acesso, gerando efeitos colaterais surpresa que tornam testes concorrentes impossíveis.
+
+#### 7.9. Checagem Estática de Tipos (Tipagem Estrita)
+
+A regra "tipagem estrita" só vale se um checador a fiscaliza. Revisão humana não pega `None` onde se esperava valor, nem assinatura quebrada em um refactor.
+
+- **Checador declarado:** o projeto Python declara um checador de tipos como dependência de desenvolvimento (pyproject, requirements ou hook do pre-commit). O padrão para projetos novos é o **`ty`** (Astral, mesma cadeia do uv e do Ruff). **mypy** e **pyright** são aceitos quando já estão no projeto: não se migra só para trocar de checador.
+- **Verificação no CI:** `ty check` (ou o checador já adotado) roda no mesmo lint do projeto. Checador declarado e não executado no CI não fiscaliza nada.
+- **Supressões com justificativa:** suprima o diagnóstico com código e motivo (`# ty: ignore[código]  # motivo`), nunca com supressão genérica. Supressão sem motivo é dívida invisível.
+- **Heurística:** a ARCH-07 verifica a declaração do checador e propõe o pre-flight (`ty check --exit-zero`) antes de ligá-lo, para não quebrar um CI que já passava.
 
 ---
 

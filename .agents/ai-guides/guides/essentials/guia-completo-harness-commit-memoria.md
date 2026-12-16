@@ -1,8 +1,8 @@
 ---
 title: Guia Completo do Fluxo de Desenvolvimento, Commit, Documentação e Sincronização de Memórias
 description: Manual autossuficiente do ciclo determinístico de desenvolvimento, micro-commits, governança de ADRs, navegação por Graphify e sincronização de memória persistente entre Claude Code e Gemini CLI para projetos modernos.
-version: 1.7.0
-date: 2026-10-27
+version: 1.8.1
+date: 2026-12-10
 ---
 
 <!--
@@ -72,6 +72,16 @@ Data       | Autor          | Descrição da Alteração
            |                | repete o AGENTS.md, e o --migrate a remove (seções com linha
            |                | exclusiva do Claude ficam inteiras). Bloco segue na versão 7.
 2026-10-27 | Matheus Diniz  | v1.7.0 — Incorpora git_branch_ci_radar.py e convergência reversa-sync.
+2026-12-07 | Matheus Diniz  | v1.8.0 — HARNESS-12 instala o uv por winget (ramo Windows, em PowerShell)
+           |                | ou por install_dep.sh (brew) e, só se falhar, baixa o instalador versionado
+           |                | (0.13.13) para arquivo antes de executar, sem curl | sh nem install.ps1 sem
+           |                | versão. pipx saiu da ordem principal. Seção 0.1 e nota da seção 3 seguem a
+           |                | mesma ordem. Bloco na versão 8.
+2026-12-10 | Eduardo Batista| v1.8.1 — sync-claude-memory.sh pull não falha mais com rc 1 quando
+           |                | .claude/memory/ cai num .gitignore (add -f se rastreada; aviso e rc 0 se
+           |                | ignorada e não rastreada). HARNESS-09 dispara também com a cópia diferente
+           |                | do template e HARNESS-10 com o sync sem || true, ambos só com confirmação e
+           |                | com backup (.bak). Seção 4.3 documenta o caso. Bloco na versão 9.
 ================================================================================
 -->
 
@@ -85,7 +95,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: harness-commit-memoria
-version: 7
+version: 9
 requires: []
 heuristics:
   - id: HARNESS-01
@@ -178,23 +188,40 @@ heuristics:
 
   - id: HARNESS-09
     title: Scripts de sincronização de memória executáveis
-    when: "! test -x .claude/sync-claude-memory.sh || ! test -x .gemini/sync-memory.sh"
+    when: '! test -x .claude/sync-claude-memory.sh || ! test -x .gemini/sync-memory.sh || ! cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh'
     do: |
+      if test -f .claude/sync-claude-memory.sh && ! cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh; then
+        if test "$AI_GUIDES_CONFIRMA" != 1; then
+          echo "HARNESS-09: .claude/sync-claude-memory.sh difere do template. Nenhum arquivo foi alterado. Pergunte ao usuário (AskUserQuestion); com o sim rode de novo com AI_GUIDES_CONFIRMA=1 (o antigo fica em .claude/sync-claude-memory.sh.bak); sem o sim use --skip HARNESS-09." >&2
+          exit 1
+        fi
+        cp .claude/sync-claude-memory.sh .claude/sync-claude-memory.sh.bak
+      fi
       cp "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh
       cp "$AI_GUIDES_RUNTIME/templates/sync-memory.sh" .gemini/sync-memory.sh
       chmod +x .claude/sync-claude-memory.sh .gemini/sync-memory.sh
-    verify: "test -x .claude/sync-claude-memory.sh && test -x .gemini/sync-memory.sh && grep -q GLOBAL_MEM_PATH .claude/sync-claude-memory.sh"
+    verify: 'test -x .claude/sync-claude-memory.sh && test -x .gemini/sync-memory.sh && grep -q GLOBAL_MEM_PATH .claude/sync-claude-memory.sh && cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh'
     depends_on: [HARNESS-02]
 
   - id: HARNESS-10
-    title: Pre-commit hook faz auto-staging das memórias
-    when: 'git rev-parse --git-path hooks >/dev/null 2>&1 && ! grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" 2>/dev/null'
+    title: Pre-commit hook faz auto-staging das memórias (e chama o sync com || true)
+    when: |-
+      git rev-parse --git-path hooks >/dev/null 2>&1 && { ! grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" 2>/dev/null || grep -F sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" | grep -v '^[[:space:]]*#' | grep pull | grep -qvF '|| true'; }
     do: |
       H="$(git rev-parse --git-path hooks)"; mkdir -p "$H"
-      if test -f "$H/pre-commit"; then tail -n +2 "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" >> "$H/pre-commit"
+      if test -f "$H/pre-commit" && grep -q sync-claude-memory "$H/pre-commit"; then
+        if test "$AI_GUIDES_CONFIRMA" != 1; then
+          echo "HARNESS-10: o pre-commit chama o sync sem || true. Nenhum arquivo foi alterado. Pergunte ao usuário (AskUserQuestion); com o sim rode de novo com AI_GUIDES_CONFIRMA=1 (troca só a linha do sync; o hook antigo fica em pre-commit.bak); sem o sim use --skip HARNESS-10." >&2
+          exit 1
+        fi
+        cp "$H/pre-commit" "$H/pre-commit.bak"
+        awk '/sync-claude-memory/ && /pull/ && !/^[ \t]*#/ && !/\|\| true/ { print "if [ -f \"./.claude/sync-claude-memory.sh\" ]; then ./.claude/sync-claude-memory.sh pull >/dev/null 2>&1 || true; fi"; next } { print }' "$H/pre-commit.bak" > "$H/pre-commit.new"
+        cat "$H/pre-commit.new" > "$H/pre-commit"; rm -f "$H/pre-commit.new"
+      elif test -f "$H/pre-commit"; then tail -n +2 "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" >> "$H/pre-commit"
       else cp "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" "$H/pre-commit"; fi
       chmod +x "$H/pre-commit"
-    verify: 'test -x "$(git rev-parse --git-path hooks)/pre-commit" && grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit"'
+    verify: |-
+      test -x "$(git rev-parse --git-path hooks)/pre-commit" && grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" && ! grep -F sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" | grep -v '^[[:space:]]*#' | grep pull | grep -qvF '|| true'
     depends_on: [HARNESS-09]
 
   - id: HARNESS-11
@@ -208,9 +235,9 @@ heuristics:
     when: '! command -v uv >/dev/null 2>&1 && ! test -x "$HOME/.local/bin/uv"'
     do: |
       if [ "${OS:-}" = "Windows_NT" ]; then
-        powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+        powershell -NoProfile -ExecutionPolicy Bypass -c "winget install --id astral-sh.uv -e; if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { \$t = Join-Path \$env:TEMP 'uv-install.ps1'; Invoke-WebRequest -Uri https://astral.sh/uv/0.13.13/install.ps1 -OutFile \$t; & \$t }"
       else
-        curl -LsSf https://astral.sh/uv/install.sh | sh || sh "$AI_GUIDES_RUNTIME/templates/install_dep.sh" uv
+        sh "$AI_GUIDES_RUNTIME/templates/install_dep.sh" uv winget:astral-sh.uv || { t=$(mktemp) && curl -LsSf https://astral.sh/uv/0.13.13/install.sh -o "$t" && sh "$t"; rm -f "$t"; }
       fi
     verify: 'command -v uv >/dev/null 2>&1 || test -x "$HOME/.local/bin/uv"'
 
@@ -304,13 +331,14 @@ projeto-raiz/                            # Repositório Raiz (Governança, Códi
 │   │   ├── specs/                       # Especificações técnicas e critérios de aceite
 │   │   └── setup-manifest.yaml          # Manifesto gravado pelo /setup (verify --manifest)
 │   ├── commits/                         # Relatórios consolidados por sessão de trabalho
-│   └── guides/                          # Guias de engenharia e padrões
+│   ├── guides/                          # Guias de engenharia e padrões
+│   └── metrics/                         # Snapshots versionados de custo/entrega (ex.: cost-delivery/, sob demanda)
 ├── graphify-out/                        # Grafo de Conhecimento AST (graph.json, graph.html)
 └── sync-repos.sh                        # Script de sincronização multi-repo via git subtree (opcional)
 ```
 
 > 📂 **Regra de Ouro para Artefatos de IA (`docs/ai/`)**:  
-> Todo artefato gerado por agente vai em `docs/ai/`, com nome `YYYY-MM-DD-<topico>.md`: specs de design em `docs/ai/specs/` (`-design.md`), planos em `docs/ai/plans/`, relatórios (auditorias, reviews, análises, investigações) em `docs/ai/reports/`, checkpoints de sessão em `docs/ai/sessions/` e transcrições em `docs/ai/chats/`. **Nunca** crie `docs/superpowers/`, `docs/plans/`, `plans/`, `reports/` ou arquivos soltos na raiz — quando uma skill sugerir outro caminho (ex.: `brainstorming`, `writing-plans`), sobrescreva-o. Ficam fora de `docs/ai/` apenas os ADRs (`docs/adrs/`) e os relatórios do `/commit-e-documentar` (`docs/commits/`). A regra é instalada na seção ``## 📂 Artefatos de IA em `docs/ai/` `` do `AGENTS.md` (HARNESS-05) e as pastas por HARNESS-11.
+> Todo artefato gerado por agente vai em `docs/ai/`, com nome `YYYY-MM-DD-<topico>.md`: specs de design em `docs/ai/specs/` (`-design.md`), planos em `docs/ai/plans/`, relatórios (auditorias, reviews, análises, investigações) em `docs/ai/reports/`, checkpoints de sessão em `docs/ai/sessions/` e transcrições em `docs/ai/chats/`. **Nunca** crie `docs/superpowers/`, `docs/plans/`, `plans/`, `reports/` ou arquivos soltos na raiz — quando uma skill sugerir outro caminho (ex.: `brainstorming`, `writing-plans`), sobrescreva-o. Ficam fora de `docs/ai/` apenas os ADRs (`docs/adrs/`), os relatórios do `/commit-e-documentar` (`docs/commits/`) e os snapshots versionados de métricas (`docs/metrics/`, fora de `docs/ai/reports/` para não colidir com `.gitignore` de `reports/`). A regra é instalada na seção ``## 📂 Artefatos de IA em `docs/ai/` `` do `AGENTS.md` (HARNESS-05) e as pastas por HARNESS-11.
 >
 > ✋ **Regra de Ouro para Specs e Planos (aprovação obrigatória & `/plan-criticize` compulsório)**:
 > Após propor ou escrever uma spec (`docs/ai/specs/`) ou um plano (`docs/ai/plans/`), execute **obrigatoriamente por padrão** o teste de estresse da skill `/plan-criticize` (`plan_critic.py`, meta Risk Score <= 15; 🟢 e EGM `lite` até <= 25) para eliminar pontos cegos, modos de falha e lacunas de rollback. Em seguida, o agente **PARA** e pede aprovação explícita do usuário apresentando o caminho do arquivo e o veredito do `/plan-criticize`. Sem um "sim" explícito não há implementação, próximo artefato nem commit; silêncio ou autonomia concedida para outra tarefa não contam. Se o artefato mudar, rode `/plan-criticize` novamente e peça nova aprovação. A regra é instalada na seção `## ✋ Aprovação Obrigatória de Specs e Planos` do `AGENTS.md` (HARNESS-05).
@@ -579,7 +607,7 @@ Exiba o resumo consolidado no terminal para ciência imediata do desenvolvedor:
 
 Para garantir máxima economia de tokens e precisão cirúrgica de contexto, o ecossistema utiliza o **Graphify** em vez de varreduras manuais e lentas por texto (a pasta `graphify-out/` gerada localmente é completamente ignorada no `.gitignore`).
 
-> 💡 **Instalação Canônica**: O Graphify deve ser configurado via `uv tool install graphifyy` (caso o `uv` não esteja instalado na máquina, configure-o primeiro via `curl -LsSf https://astral.sh/uv/install.sh | sh`, a menos que o usuário declare que não deseja utilizar o `uv`). Consulte o [Guia de Graph Engineering](./guia-graph-engineering.md) para detalhes completos.
+> 💡 **Instalação Canônica**: O Graphify deve ser configurado via `uv tool install graphifyy` (caso o `uv` não esteja instalado na máquina, configure-o primeiro pelo gerenciador de pacotes — `brew install uv` no macOS/Linux, `winget install astral-sh.uv` no Windows — e, se nenhum estiver disponível, pelo instalador versionado `https://astral.sh/uv/0.13.13/install.sh` baixado para arquivo antes de executar, a menos que o usuário declare que não deseja utilizar o `uv`). Consulte o [Guia de Graph Engineering](./guia-graph-engineering.md) para detalhes completos.
 
 #### A Diretriz Mandatória: "Graphify Antes de Grep/Glob"
 
@@ -675,7 +703,13 @@ if [ "$1" == "pull" ]; then
   mkdir -p "$LOCAL_MEM_PATH"
   if [ -d "$GLOBAL_MEM_PATH" ]; then
     copia_md "$GLOBAL_MEM_PATH" "$LOCAL_MEM_PATH"
-    git add "$LOCAL_MEM_PATH"
+    if [ -n "$(git ls-files -- "$LOCAL_MEM_PATH")" ]; then
+      git add -f "$LOCAL_MEM_PATH"  # pasta já rastreada num .gitignore: sem -f o git sai com rc 1
+    elif git check-ignore -q "$LOCAL_MEM_PATH"; then
+      echo "sync-claude-memory: $LOCAL_MEM_PATH está ignorada pelo .gitignore e não é rastreada; memória não foi staged." >&2
+    else
+      git add "$LOCAL_MEM_PATH"
+    fi
   fi
 elif [ "$1" == "push" ]; then
   mkdir -p "$GLOBAL_MEM_PATH"
@@ -685,6 +719,14 @@ else
   exit 1
 fi
 ```
+
+**Pasta de memória num `.gitignore` (ex.: `.claude` ignorado).** O `git add` de um caminho ignorado devolve rc 1 ("paths are ignored… Use -f"), mesmo sem mudança, e isso derrubaria todo `pre-commit` escrito à mão sem `|| true`. O `pull` trata três casos e termina com rc 0 em todos:
+
+- pasta já rastreada (`git ls-files -- <pasta>` não vazio): `git add -f`, que também faz o stage dos arquivos novos;
+- pasta ignorada e não rastreada (`git check-ignore -q`): não faz o stage, avisa no stderr que a memória não foi staged por estar ignorada e respeita quem ignora de propósito;
+- demais casos: `git add` normal.
+
+O que o `pull` copia não muda. O `/setup` acusa e conserta o legado sempre com confirmação e backup: `HARNESS-09` dispara também quando `.claude/sync-claude-memory.sh` difere do template (`cmp`) e `HARNESS-10` quando o `pre-commit` instalado chama o sync sem `|| true`. Sem o sim do usuário o `do` sai com erro sem alterar arquivo (use `--skip HARNESS-09`/`HARNESS-10` para recusar); com o sim rode de novo com `AI_GUIDES_CONFIRMA=1`: o script antigo fica em `.claude/sync-claude-memory.sh.bak`, o hook antigo em `pre-commit.bak`, e o `HARNESS-10` troca só a linha do sync, mantendo o resto do hook.
 
 ##### 2. `.gemini/sync-memory.sh` (Gemini CLI / Antigravity)
 

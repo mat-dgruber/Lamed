@@ -1,6 +1,6 @@
 # Guia de Configuração e Uso do ai-jail (Sandbox para Agentes de IA)
 
-**Versão**: 1.1.1 (2026-10-14) — JAIL-05 verifica a referência no `AGENTS.md` (instrução única). 1.1.0 (2026-09-18) — Heurísticas Executáveis (slug `ai-jail-sandbox`); `.ai-jail` com fonte canônica em `templates/ai-jail.toml`
+**Versão**: 1.2.1 (2026-12-07) — `~/.nvm` movido de `rw_maps` para `ro_maps` (executáveis do Node não podem ser graváveis); lista `rw_maps` do bloco principal alinhada ao conjunto de subpastas de estado de Claude/OpenClaude/Gemini. 1.2.0 (2026-12-07) — SEC-03 da revisão do PR #41: `rw_maps` deixa de montar `~/.claude`, `~/.openclaude`, `~/.gemini` e `~/.local` inteiros e passa a listar só subpastas de estado; `settings.json` e `hooks/` ficam fora. 1.1.1 (2026-10-14) — JAIL-05 verifica a referência no `AGENTS.md` (instrução única). 1.1.0 (2026-09-18) — Heurísticas Executáveis (slug `ai-jail-sandbox`); `.ai-jail` com fonte canônica em `templates/ai-jail.toml`
 
 > **Objetivo:** Este guia fornece orientações passo a passo e configurações avançadas para isolar agentes de IA (`OpenClaude`, `Gemini CLI`, `Claude Code`, `Codex`) usando o **ai-jail**. O sandbox restringe a visibilidade do agente exclusivamente ao diretório do projeto, protegendo arquivos pessoais, chaves SSH, credenciais da nuvem e dados do sistema operacional contra acessos não autorizados.
 
@@ -154,13 +154,35 @@ Exemplo de `~/.config/ai-jail/config.toml` (fonte canônica: `templates/ai-jail.
 # ~/.config/ai-jail/config.toml
 command = ["openclaude"]
 
-# Mapeamentos de Leitura e Escrita (Read-Write)
+# Mapeamentos de Leitura e Escrita (Read-Write): só subpastas de estado.
+# settings.json e hooks/ ficam fora (o agente não altera os próprios hooks nem permissões).
+# ~/.claude.json e ~/.openclaude.json ficam fora de propósito: guardam config de MCP/trust;
+# graváveis permitiriam registrar MCP que roda fora do sandbox. O estado dessas sessões é efêmero dentro do jail.
 rw_maps = [
-  "~/.openclaude",
-  "~/.gemini",
-  "~/.claude",
+  "~/.claude/projects",
+  "~/.claude/todos",
+  "~/.claude/shell-snapshots",
+  "~/.claude/statsig",
+  "~/.claude/session-env",
+  "~/.claude/file-history",
+  "~/.claude/plans",
+  "~/.claude/tasks",
+  "~/.claude/history.jsonl",
+  "~/.openclaude/projects",
+  "~/.openclaude/todos",
+  "~/.openclaude/shell-snapshots",
+  "~/.openclaude/statsig",
+  "~/.openclaude/session-env",
+  "~/.openclaude/file-history",
+  "~/.openclaude/plans",
+  "~/.openclaude/tasks",
+  "~/.openclaude/history.jsonl",
+  "~/.gemini/tmp",
+  "~/.gemini/history",
+  "~/.gemini/projects",
+  "~/.gemini/tasks",
   "~/.cache",
-  "~/.local"
+  "~/.local/state/ai-guides"
 ]
 
 # Mapeamentos de Somente Leitura (Read-Only)
@@ -187,10 +209,14 @@ Agentes como `OpenClaude` e `Gemini CLI` mantêm logs de sessão, configuraçõe
 
 ```toml
 rw_maps = [
-  "~/.openclaude",  # Memória local/team do OpenClaude e histórico de conversas
-  "~/.gemini",      # Cache e memória do Gemini CLI (usado no sync-memory.sh)
-  "~/.claude"       # Configurações globais e skills do Claude Code
+  "~/.openclaude/projects",         # Memória por projeto e histórico de sessões do OpenClaude
+  "~/.openclaude/history.jsonl",    # Histórico de comandos do OpenClaude
+  "~/.gemini/tmp",                  # Estado temporário do Gemini CLI (usado no sync-memory.sh)
+  "~/.claude/projects",             # Memória por projeto do Claude Code
+  "~/.claude/history.jsonl"         # Histórico de comandos do Claude Code
 ]
+# settings.json e hooks/ de ~/.claude, ~/.openclaude e ~/.gemini ficam fora de rw_maps:
+# o agente não pode alterar os próprios hooks nem as permissões.
 ```
 
 ---
@@ -202,9 +228,11 @@ Para que ferramentas como `uv`, `ruff`, `pytest` ou servidores MCP do Node funci
 ```toml
 rw_maps = [
   "~/.cache",       # Caches do pip, uv, ruff, pytest, Playwright, etc.
-  "~/.local",       # Binários do usuário (ex: ~/.local/bin/uv, graphify)
-  "~/.npm",         # Cache de pacotes npm/npx para MCPs
-  "~/.nvm"          # Instalação do Node via NVM (se aplicável)
+  "~/.local/state/ai-guides",  # Estado do harness. Binários em ~/.local/bin (uv, graphify) entram em ro_maps, nunca em rw_maps
+  "~/.npm"          # Cache de pacotes npm/npx para MCPs: tarballs e metadados, não executáveis; gravável por necessidade
+]
+ro_maps = [
+  "~/.nvm"          # Instalação do Node via NVM (se aplicável): node/claude/openclaude são executáveis e não podem ser graváveis pelo agente
 ]
 ```
 

@@ -19,6 +19,7 @@ Data       | Responsável                              | Descrição da Alteraç
            |                                          | remoção de proxy.scalar.com público em favor de chamadas
            |                                          | diretas ou proxy interno corporativo (Zero-Trust).
 2026-10-14 | Eduardo Batista                          | AGENTS.md como instrução única: referência SCALAR-06 passa a ser verificada no AGENTS.md. Bloco na versão 2.
+2026-12-07 | Matheus Diniz                            | SCALAR-04 e §8 passam do pacote de diff da suíte Scalar (inexistente no npm, E404) para oasdiff/oasdiff-action fixada por SHA. Heurística na versão 5; script auxiliar removido.
 =================================================================================
 -->
 
@@ -36,7 +37,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: scalar-openapi
-version: 4
+version: 5
 requires: []
 heuristics:
   - id: SCALAR-01
@@ -83,14 +84,13 @@ heuristics:
     optional: true
 
   - id: SCALAR-04
-    title: CI bloqueando breaking changes com @scalar/openapi-diff (§8)
+    title: CI bloqueando breaking changes com oasdiff (§8)
     when: |
       sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" api && test -d .github/workflows && ! test -f .github/workflows/openapi-diff.yml
     do: |
-      mkdir -p .agents/scripts .github/workflows
-      cp "$AI_GUIDES_RUNTIME/templates/integrations/openapi_diff.mjs" .agents/scripts/openapi_diff.mjs
+      mkdir -p .github/workflows
       cp "$AI_GUIDES_RUNTIME/templates/integrations/openapi-diff.yml" .github/workflows/openapi-diff.yml
-    verify: "grep -q 'openapi-diff' .github/workflows/openapi-diff.yml && test -f .agents/scripts/openapi_diff.mjs"
+    verify: "grep -q 'oasdiff/oasdiff-action/breaking@' .github/workflows/openapi-diff.yml"
     depends_on: [SCALAR-03]
     optional: true
 
@@ -133,7 +133,6 @@ A adoção corporativa estabelece tres canais oficiais e homologados de distribu
    - `@scalar/api-reference` (núcleo de renderização universal para browsers e SPAs).
    - `@scalar/express-api-reference` (middleware para aplicações Express / Node.js).
    - `@scalar/hono-api-reference` (middleware leve para Hono / Cloudflare Workers / Node.js).
-   - `@scalar/openapi-diff` (utilitário CLI e biblioteca para detecção de breaking changes em pipelines CI/CD).
 2. **Registro Python PyPI Oficial:**
    - `scalar-fastapi` (extensão tipada oficial para FastAPI, gerando páginas autocontidas com suporte a temas, enums e múltiplas fontes OpenAPI).
 3. **Rede de Distribuição Estática Oficial (CDN):**
@@ -610,7 +609,7 @@ Evite documentar apenas o caso de sucesso (`200 OK`). Declare explicitamente tod
 
 #### C. Declaração de Segurança (Security Schemes)
 
-Declare explicitamente esquemas de autenticação na raiz do OpenAPI e associe-os às rotas correspondentes:
+Declare explicitamente esquemas de autenticação na raiz do OpenAPI e associe-os a **100% das operações** (rotas intencionalmente públicas e revisadas devem declarar `security: []` explicitamente para evitar omissão acidental):
 
 ```yaml
 components:
@@ -646,7 +645,8 @@ Padrão adotado: **Standard Webhooks** (fonte: https://github.com/standard-webho
    - Acesso liberado para desenvolvedores e integradores.
    - Ferramentas de inspeção e documentação habilitadas.
 2. **Produção:**
-   - Avalie se a documentação deve ser pública ou restrita à rede corporativa/VPN ou middleware de autenticação.
+   - **APIs internas/corporativas (RH, financeiro, admin, backoffice):** restrinja obrigatoriamente `/openapi.json`, `/docs`, `/redoc` e `/scalar` à rede corporativa/VPN ou atrás de middleware de autenticação — nunca exponha o mapa de rotas internas anonimamente na internet.
+   - **APIs públicas:** caso a documentação seja pública, revise previamente cada endpoint para garantir que não haja rotas administrativas ou operações sem `security` declarada.
    - Oculte painéis de depuração interna (`show_developer_tools="never"`).
    - Não inclua segredos ou tokens sensíveis em exemplos padrão de autenticação.
 
@@ -669,33 +669,24 @@ Ao habilitar cabeçalhos rigorosos de CSP na aplicação que serve a documentaç
 
 ---
 
-### 8. Prevenção de Breaking Changes em CI/CD (`@scalar/openapi-diff`)
+### 8. Prevenção de Breaking Changes em CI/CD (oasdiff)
 
-Para proteger clientes consumidores contra quebras inadvertidas de contrato durante pull requests, utilize o pacote oficial `@scalar/openapi-diff`:
+Para proteger clientes consumidores contra quebras inadvertidas de contrato durante pull requests, use o **oasdiff** pela action oficial `oasdiff/oasdiff-action/breaking`, fixada por SHA (`templates/integrations/openapi-diff.yml`, versão v0.2.4, que usa o oasdiff v1.42.0). O pacote de diff que o guia citava antes (da suíte Scalar) não existe no registro npm (E404, verificado em 2026-12-07), por isso não é usado. O oasdiff não pertence à suíte @scalar: é exceção controlada à regra de pacotes oficiais da §1.
+
+Verificação local (mesma ferramenta do CI):
 
 ```bash
-npm install @scalar/openapi-diff
+oasdiff breaking openapi.base.json docs/api/openapi.json --fail-on ERR
 ```
 
-Exemplo de script de validação para pipeline de CI:
+O comando sai com código 1 apenas quando há breaking change de severidade `ERR` (por exemplo, endpoint removido sem deprecação).
 
-```typescript
-import { diffOpenApi, formatDiffMarkdown } from '@scalar/openapi-diff';
-import { readFileSync } from 'node:fs';
+Regras do workflow:
 
-const specProducao = JSON.parse(readFileSync('./openapi.prod.json', 'utf-8'));
-const specProposta = JSON.parse(readFileSync('./openapi.dev.json', 'utf-8'));
-
-const diff = diffOpenApi(specProducao, specProposta);
-
-console.log(`Recomendacao de Versionamento SemVer: ${diff.recommendedBump.toUpperCase()}`);
-
-if (diff.breaking.length > 0) {
-  console.error('Falha de Integracao: Breaking changes detectadas no contrato da API!');
-  console.log(formatDiffMarkdown(diff));
-  process.exit(1); // Interrompe o pipeline de merge/deploy
-}
-```
+- `review: 'false'`: a action envia a comparação para oasdiff.com por padrão; desligue o envio para não tirar a spec do CI (Zero-Cloud, LGPD).
+- A spec base vem de `git show` com `BASE_REF` em `env:`, sem interpolar `${{ }}` dentro de `run:`.
+- `persist-credentials: false` no checkout e `permissions: contents: read`.
+- Ao atualizar a action, troque o SHA e o comentário `# vX.Y.Z` juntos e confira o `action.yml` da tag.
 
 ---
 

@@ -1,7 +1,7 @@
 {
   "name": "claude-mods-suite",
-  "version": "1.2.0",
-  "description": "Suíte canônica de 8 mods de alta performance para Claude Code e OpenClaude: Blast Radius, Cache Tax, Reflect, Replay Theater, Terminal Browser, You Should Know, Savvy Progress e Next Steps.",
+  "version": "2.0.0",
+  "description": "Suíte canônica de 10 mods de alta performance para Claude Code e OpenClaude com suporte Dual-Harness: Terminal Browser v2, Task Board, Context Meter, Blast Radius, Cache Tax, Reflect, Replay Theater, You Should Know, Savvy Progress e Next Steps.",
   "author": {
     "name": "Casa Publicadora Brasileira",
     "url": "https://github.com/Casa-Publicadora-Brasileira"
@@ -11,11 +11,13 @@
   "keywords": [
     "mods",
     "tui",
+    "terminal-browser",
+    "task-board",
+    "context-meter",
     "blast-radius",
     "cache-tax",
     "replay-theater",
     "reflect",
-    "terminal-browser",
     "savvy-progress",
     "you-should-know",
     "next-steps"

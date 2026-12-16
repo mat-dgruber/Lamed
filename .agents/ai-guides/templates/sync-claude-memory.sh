@@ -22,7 +22,13 @@ if [ "$1" == "pull" ]; then
   mkdir -p "$LOCAL_MEM_PATH"
   if [ -d "$GLOBAL_MEM_PATH" ]; then
     copia_md "$GLOBAL_MEM_PATH" "$LOCAL_MEM_PATH"
-    git add "$LOCAL_MEM_PATH"
+    if [ -n "$(git ls-files -- "$LOCAL_MEM_PATH")" ]; then
+      git add -f "$LOCAL_MEM_PATH"  # pasta já rastreada num .gitignore: sem -f o git sai com rc 1
+    elif git check-ignore -q "$LOCAL_MEM_PATH"; then
+      echo "sync-claude-memory: $LOCAL_MEM_PATH está ignorada pelo .gitignore e não é rastreada; memória não foi staged." >&2
+    else
+      git add "$LOCAL_MEM_PATH"
+    fi
   fi
 elif [ "$1" == "push" ]; then
   mkdir -p "$GLOBAL_MEM_PATH"

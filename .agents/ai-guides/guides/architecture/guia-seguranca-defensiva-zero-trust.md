@@ -1,8 +1,8 @@
 ---
 title: Guia Arquitetural de Segurança Defensiva e Governança Zero-Trust
 description: Padrão canônico de segurança defensiva Zero-Trust para Frontend e Backend, com OWASP Top 10:2025, OWASP Top 10 para LLM e Agentic 2026, ASVS 5.0.0, proteção de credenciais e conformidade LGPD/GDPR.
-version: 2.3.0
-date: 2026-12-07
+version: 2.4.0
+date: 2026-12-14
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -24,6 +24,8 @@ author: Comitê Corporativo de Arquitetura & Engenharia de Software
 | 2026-11-11    | Matheus Diniz                                              | ZT-02, ZT-03 e ZT-04 opcionais com explicação e confirmação via AskUserQuestion, priorizando uso empresarial 100% gratuito (Gitleaks CLI MIT sem `GITLEAKS_LICENSE` e Dependabot gratuito sem GHAS). Bloco na versão 5. |
 | 2026-11-25    | Eduardo Batista                                            | ZT-04: o gerador emite `bun` para diretório com `bun.lock` e sem lock de npm, Yarn ou pnpm; no ecossistema `bun` há version updates, sem security updates. Bloco segue na versão 7. |
 | 2026-12-07    | Comitê Corporativo de Arquitetura & Engenharia de Software | v2.3.0 — Frontmatter YAML adicionado; revisão de 2026-12 (OWASP Top 10:2025, LLM/Agentic 2026, ASVS 5.0.0) e correções de grafia. |
+| 2026-12-14    | Matheus Diniz                                              | v2.3.1 — Engine única de permissões (`can`) avalia usuário + tenant no servidor e o frontend só espelha o veredito; item no checklist de backend e no template de regras. Bloco na versão 8. |
+| 2026-12-14    | Matheus Diniz                                              | v2.4.0 — Heurística ZT-08 (engine única de permissões `can`, usuário + tenant no servidor) para o item de backend. Bloco na versão 9. |
 
 =================================================================================
 -->
@@ -48,7 +50,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: seguranca-zero-trust
-version: 7
+version: 10
 requires: []
 heuristics:
   - id: ZT-01
@@ -58,13 +60,13 @@ heuristics:
       mkdir -p .agents/rules
       awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" > .agents/rules/seguranca-zero-trust.md
     update: |
-      if test -f .agents/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .agents/rules/seguranca-zero-trust.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/seguranca-zero-trust.md || ! grep -q '^paths:' .agents/rules/seguranca-zero-trust.md; }; then
+      if test -f .agents/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .agents/rules/seguranca-zero-trust.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/seguranca-zero-trust.md || ! grep -q 'Anti-SSRF' .agents/rules/seguranca-zero-trust.md; }; then
         awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" > .agents/rules/seguranca-zero-trust.md
       fi
-      if test -f .claude/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .claude/rules/seguranca-zero-trust.md && ! grep -q '^paths:' .claude/rules/seguranca-zero-trust.md; then
+      if test -f .claude/rules/seguranca-zero-trust.md && grep -q '<!-- Fonte canônica:' .claude/rules/seguranca-zero-trust.md && { ! grep -q '^paths:' .claude/rules/seguranca-zero-trust.md || ! grep -q 'Anti-SSRF' .claude/rules/seguranca-zero-trust.md; }; then
         cp "$AI_GUIDES_RUNTIME/templates/rules/seguranca-zero-trust.md" .claude/rules/seguranca-zero-trust.md
       fi
-    verify: "grep -q 'Zero JWT em LocalStorage' .agents/rules/seguranca-zero-trust.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/seguranca-zero-trust.md"
+    verify: "grep -q 'Zero JWT em LocalStorage' .agents/rules/seguranca-zero-trust.md && grep -q 'Anti-SSRF' .agents/rules/seguranca-zero-trust.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/seguranca-zero-trust.md"
 
   - id: ZT-02
     title: Scanner de segredos Gitleaks CLI (MIT, gratuito) no pre-commit framework (§5.B)
@@ -160,6 +162,19 @@ heuristics:
       "- **Segurança Zero-Trust:** Siga `.agents/ai-guides/guides/architecture/guia-seguranca-defensiva-zero-trust.md` (Data Ownership Guard em toda rota, cookies HttpOnly, sem JWT em localStorage, comparações em tempo constante, PII mascarada antes de LLMs; checklist em `.agents/rules/seguranca-zero-trust.md`)." Se a linha da categoria já existir, complete-a com este guia em vez de duplicá-la.
       Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'guia-seguranca-defensiva-zero-trust' AGENTS.md"
+
+  - id: ZT-08
+    title: Engine única de permissões (`can`) avaliando usuário e tenant no servidor; frontend apenas espelha o veredito
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -Eq --untracked -e 'can\(' -e 'authorize\(' -e 'can_user' -e 'Policy' -- ':!.agents' ':!docs' ':!*.md'
+    do: |
+      agent: Centralize a decisão de acesso em uma única função de permissão `can(usuario, tenant, ação, recurso)` no servidor, avaliada
+      a cada requisição. Rotas e serviços chamam essa função em vez de checar papéis ad hoc. O veredito pode ir ao frontend (ex.: lista
+      de ações no payload de sessão) apenas para espelhar a UI; nunca é fonte de autorização. Escreva teste que prove a negação quando o
+      usuário tem papel válido em outro tenant.
+    verify: |
+      git grep -Eq --untracked -e 'can\(' -e 'authorize\(' -e 'can_user' -e 'Policy' -- ':!.agents' ':!docs' ':!*.md'
+    optional: true
 ```
 
 ---
@@ -533,6 +548,11 @@ Em ambientes produtivos, a CSP deve eliminar a permissão de scripts inline gen�
 Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-Vj4gY240TGlzdGVuZXJJcw=='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://api.empresa.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 ```
 
+##### Hardening de Transporte Edge/TLS & Vhosts
+1. **Redirect Obrigatório HTTP→HTTPS:** Todo tráfego na porta `80` deve redirecionar (`301`/`308`) imediatamente para `https://`. É estritamente proibido qualquer redirect ou downgrade `HTTPS → HTTP` (inclusive na raiz ou em fluxos de login/SSO).
+2. **Cobertura SAN e Wildcard por Domínio Registrável:** Um certificado wildcard (`*.empresa.com.br`) cobre apenas um nível de subdomínio sob o mesmo domínio raiz; domínios registráveis distintos (ex.: `outra-marca.com.br`) ou provedores externos (`CNAME`) exigem certificado com SAN específico validado.
+3. **Isolamento Estrito de Vhosts:** Cada vhost deve responder exclusivamente aos `Host` headers autorizados; fallback genérico não deve servir conteúdo de outro tenant/aplicação. Cookies de sessão devem exigir `Secure; HttpOnly; SameSite` em 100% das aplicações (incluindo SSO central).
+
 ---
 
 #### E. Proteção Contra Clickjacking e UI Redressing
@@ -883,7 +903,10 @@ Em ecossistemas corporativos integrados ao Microsoft Active Directory (AD) ou di
 - **Operações Atômicas via Redis Lua Script:** Em arquiteturas distribuídas com múltiplas instâncias da aplicação, contadores e prazos de expiração (TTL) devem ser manipulados atomicamente via scripts Lua no Redis (`EVAL`), prevenindo condições de corrida (*race conditions*) em rajadas de ataques concorrentes dirigidos à mesma conta.
 - **Extração Segura de IP contra Spoofing (Anti-Spoofing):** O endereço IP do cliente nunca deve ser lido diretamente do primeiro valor de cabeçalhos arbitrários como `X-Forwarded-For` enviados pelo cliente HTTP. A resolução segura de IP DEVE confiar exclusivamente em proxies reversos previamente homologados (*Trusted Proxies* / API Gateway), inspecionando a cadeia de proxies da direita para a esquerda e descartando cabeçalhos não autenticados.
 - **Fallback Thread-Safe Local (Zero Crash):** Caso o cluster Redis oscile, sofra partição de rede ou fique temporariamente indisponível, um cache local em memória do processo protegido por travas de exclusão mútua (`threading.Lock`) assume a contenção das tentativas imediatamente (*Zero Crash*), assegurando proteção ininterrupta sem derrubar o serviço.
-- **Respostas HTTP Genéricas (Prevenção de Enumeração de Contas):** Mensagens retornadas ao cliente devem ser estritamente uniformes: `"Credenciais inválidas"` em caso de senha incorreta e `"Muitas tentativas de login. Tente novamente mais tarde."` em caso de rate limiting ativo. NUNCA diferenciar nos retornos se o usuário existe, se a senha foi errada ou se a conta foi bloqueada.
+- **Respostas HTTP Genéricas (Prevenção de Enumeração de Contas e Oráculos):**
+  - **Login:** Mensagens retornadas ao cliente devem ser estritamente uniformes: `"Credenciais inválidas"` em caso de senha incorreta e `"Muitas tentativas de login. Tente novamente mais tarde."` em caso de rate limiting ativo. NUNCA diferenciar nos retornos se o usuário existe, se a senha foi errada ou se a conta foi bloqueada.
+  - **Recuperação de Senha (`/forgot-password`):** Retorne sempre a mesma resposta HTTP (`200`/`202` com mensagem genérica, ex.: `"Se o e-mail estiver cadastrado, enviaremos as instruções"`) e tempo de resposta uniforme, disparando o envio de e-mail de forma condicional e assíncrona.
+  - **Oráculos de Estado em APIs (ex.: verificação de PIN/cadastro):** Endpoints de consulta de colaborador ou estado de credencial não podem retornar `404` vs `200 {possuiPin}` de forma anônima; exija autenticação de terminal/serviço, rate-limit agressivo e resposta uniforme quando não autenticado.
 
 ##### D.2 Trilha de Auditoria Estruturada & Correlação SIEM / Event IDs de AD (Obrigatório)
 
@@ -1276,7 +1299,7 @@ class StructuredAuthAuditLogger:
 #### E. Governança de Autorização (RBAC + ABAC) e Invalidação Atômica
 
 1. **Separação de Papéis Globais vs Contexto de Domínio:** Papéis globais (`ADMIN`, `OPERADOR`, `AUDITOR`) concedem escopos estruturais amplos. Acesso a recursos operacionais é validado por políticas combinadas com atributos de contexto (ABAC): pertencimento à mesma organização, horário de expediente e histórico de ações.
-2. **Invalidação de Permissões em Lote (*Pattern Invalidation*):** Quando o perfil de um usuário é alterado ou revogado pela governança, todas as chaves de cache relacionadas às permissões desse usuário devem ser expurgadas atomicamente por prefixo (`cache:perms:{user_id}:*`):
+2. **Invalidação de Permissões e Sessão em Lote (*Pattern Invalidation*):** Quando o perfil de um usuário é alterado, sua conta é **desativada/bloqueada** ou suas credenciais são revogadas pela governança, todas as chaves de cache relacionadas ao usuário autenticado e às suas permissões devem ser expurgadas imediatamente via observer/evento de domínio (`cache:perms:{user_id}:*`, `cache:auth:{user_id}`), **nunca** dependendo apenas da expiração por TTL.
 
 ```python
 # permission_cache.py - Invalidação atômica de cache por padrão de prefixo
@@ -1284,6 +1307,8 @@ def invalidar_cache_permissoes_usuario(cache_service, id_usuario: int) -> None:
     prefixo_padrao = f"cache:perms:{id_usuario}:*"
     cache_service.delete_by_pattern(prefixo_padrao)
 ```
+
+3. **Engine Única de Permissões (`can`) — Servidor Decide, Cliente Espelha:** Centralize a decisão em uma única função/policy (`can(usuario, tenant, ação, recurso)`) que avalia **usuário e tenant juntos** (papel, posse, plano e atributos ABAC). Toda mutation no backend invoca essa engine antes de qualquer escrita. O frontend consome apenas o veredito já calculado (ex.: lista de capacidades devolvida pelo servidor) para habilitar/ocultar controles; nunca replica a regra nem decide por `if (tenant === 'ClienteX')` ou `if (role === 'admin')` espalhado em componentes. Esconder um botão é conveniência de UX; sem a checagem no servidor, qualquer chamada direta à API contorna a interface.
 
 ---
 
@@ -1362,6 +1387,29 @@ async def processar_upload_seguro(
    Em ambientes produtivos, referências interativas de API devem ter painéis de depuração desativados e ferramentas interativas de teste restritas a ambientes de homologação ou autenticadas via Gateway corporativo.
 4. **Varredura Estática SAST Contínua:**
    Pipelines devem rodar scanners de segurança contínuos (ex: Bandit, Semgrep) para bloquear sintaxes vulneráveis no momento do build.
+
+---
+
+#### H. Defesa contra SSRF (Server-Side Request Forgery)
+
+Toda requisição HTTP/RPC originada no servidor a partir de URL, webhook, callback ou identificador fornecido pelo cliente (incluindo integrações e plugins como `xmlrpc.pingback`) é um vetor potencial de **SSRF**:
+
+1. **Allowlist Estrita de Esquema e Destino:** Aceite apenas `https://` e, sempre que possível, restrinja o `hostname` a uma allowlist explícita de domínios homologados.
+2. **Validação Pós-Resolução DNS (Anti-DNS Rebinding):** Antes de abrir o socket HTTP, resolva o DNS no servidor e bloqueie qualquer endereço IP pertencente a:
+   - Redes privadas **RFC 1918** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) e **CGNAT** (`100.64.0.0/10`);
+   - **Loopback** (`127.0.0.0/8`, `::1/128`) e **unspecified** (`0.0.0.0/8`, `::`);
+   - **Link-local & Cloud Metadata** (`169.254.0.0/16`, especialmente `169.254.169.254`, `fe80::/10`, `fd00::/8`, `metadata.google.internal`).
+3. **Sem Redirects Cegos e Egress Filtering:** Desabilite *follow redirects* automáticos no cliente HTTP (ou revalide o destino a cada salto) e aplique *egress filtering* na rede/VPC para impedir que servidores de aplicação alcancem metadados de nuvem ou redes internas não autorizadas.
+
+---
+
+#### I. Scrubbing Obrigatório em APM e Error Trackers (Sentry / Bugsnag / Crashpad)
+
+Serviços externos de monitoramento de exceções nunca devem receber credenciais ou dados pessoais em texto claro:
+
+1. **Desabilitar PII Padrão:** Configure `send_default_pii=False` (ou equivalente no SDK) e nunca anexe o corpo bruto da requisição sem filtragem.
+2. **Filtro `before_send` e Lista `dontFlash`:** Remova obrigatoriamente headers sensíveis (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`) e campos de payload sensíveis (`password`, `password_confirmation`, `token`, `secret`, `pin`, `cpf`) antes de despachar qualquer evento ao Sentry/APM.
+3. **Bibliotecas Compartilhadas de Exceção:** Handlers globais de exceção em bibliotecas internas devem aplicar essa sanitização por padrão, sem exigir configuração manual em cada microserviço consumidor.
 
 ---
 
@@ -1496,6 +1544,21 @@ Em clusters modernos de microsserviços e nuvens híbridas, gerenciar senhas est
 - **SPIRE (SPIFFE Runtime Environment):** Atua como o emissor automatizado de credenciais. O agente SPIRE atesta as propriedades do processo em execução (UID do processo, namespace Linux, cgroup, hash do binário ou service account Kubernetes) sem intervenção humana.
 - **SVIDs de Curta Duração (X.509 SVID):** Uma vez atestado o processo, o SPIRE injeta em memória um certificado X.509 de vida efêmera (renovado compulsoriamente a cada 1 hora).
 - **mTLS Automático e Sem Senhas:** Toda comunicação inter-serviços (e com bancos de dados compatíveis) ocorre via TLS mútuo (mTLS), onde cliente e servidor validam criptograficamente o SPIFFE ID um do outro no handshake TLS, eliminando credenciais estáticas em texto claro em todo o ecossistema.
+
+---
+
+#### F. Hardening de Cloud Storage (GCS/S3), Proteção de `.git` e Contenção de Legado/EOL
+
+1. **Cloud Storage (GCS / S3) Privado por Padrão:**
+   - **Proibido `allUsers` e `allAuthenticatedUsers`:** Nenhum bucket pode expor `storage.objects.list` ou `storage.objects.get` publicamente por padrão. Ative `uniform_bucket_level_access = true` e `public_access_prevention = "enforced"` em todos os buckets privados.
+   - **Documentos Sensíveis via Signed URLs:** Notas fiscais (PDFs), contratos, relatórios BI e arquivos internos devem residir em buckets estritamente privados e ser servidos exclusivamente por URLs assinadas de curta duração após checagem de autorização no backend.
+2. **Proteção de `.git` e Higiene de Deploy Estático:**
+   - **Nunca sincronizar `.git`:** Pipelines de deploy para buckets ou docroots (`gcloud storage rsync`, `aws s3 sync`, `rsync`) devem excluir explicitamente `.git/`, `.env*`, `bkp/` e arquivos de build internos.
+   - **Bloqueio no Web Server:** Configure o servidor web/vhost para negar acesso a arquivos e diretórios ocultos (`RedirectMatch 404 /\.git` no Apache; `location ~ /\.(git|env) { deny all; return 404; }` no Nginx).
+3. **Contenção de Sistemas Legados & Runtimes EOL:**
+   - **Zero Debug em Produção:** Garanta `APP_DEBUG=false`, `display_errors=Off` (PHP), `web.xml <error-page>` customizado (Java/JSF) e handlers de erro sem stack trace (e RFC 9457 `application/problem+json` em APIs).
+   - **Hardening de CMS/WordPress:** Desabilite `xmlrpc.php` (elimina SSRF via `pingback.ping` e brute-force), bloqueie enumeração de autores (`?author=` e `/wp-json/wp/v2/users`) e oculte banners de versão (`Server`, `X-Powered-By`).
+   - **Plano de Descomissionamento EOL:** Runtimes sem suporte de segurança (ex.: WordPress < 6.x, GlassFish 4.x) devem ficar isolados atrás de WAF/proxy reverso com cronograma formal de atualização ou migração.
 
 ---
 
@@ -1887,6 +1950,7 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Higienização de DOM:** Interpolações dinâmicas de HTML utilizam DOMPurify e Trusted Types; ausência de bypass sem validação.
 - [ ] **Anti-SVG XSS:** Uploads ou renderizações de SVGs passam por sanitização ativa de tags `<script>` e manipuladores inline.
 - [ ] **Headers HTTP Defensivos:** CSP estrita com nonces, HSTS Preload, COOP, COEP, CORP e Permissions-Policy ativados no gateway.
+- [ ] **Transporte Edge/TLS & Vhosts:** Redirect obrigatório `HTTP → HTTPS` (zero downgrade), certificado com SAN cobrindo cada domínio registrável e vhosts isolados por `Host` header.
 - [ ] **Anti-Clickjacking:** Inclusão de `frame-ancestors 'none'` na CSP e cabeçalho `X-Frame-Options: DENY`.
 - [ ] **Ocultação Declarativa:** Elementos restritos são removidos do DOM via diretivas reativas (com plena ciência de que a autorização real reside no Backend).
 - [ ] **Canonicalização no Servidor:** Entradas usadas em autorização, busca e unicidade são canonicalizadas (Unicode NFKC + case-fold) no backend antes da validação por allowlist. Normalização no cliente é só UX.
@@ -1898,7 +1962,13 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Revogação Determinística:** O logout adiciona o `jti` à lista de revogação distribuída com TTL idêntico ao prazo remanescente do token.
 - [ ] **Defesa Anti-Brute-Force:** Rate limiting ativo por IP e conta, bloqueando acessos após tentativas consecutivas incorretas.
 - [ ] **Resiliência de Cache:** Implementação de fallback thread-safe em memória caso a camada de cache distribuído fique indisponível (*Zero Crash*).
-- [ ] **Invalidação de Permissões:** Alterações de perfil purgam o cache de permissões atomicamente por prefixo.
+- [ ] **Invalidação de Permissões e Sessão:** Alterações de perfil ou desativação de conta purgam imediatamente cache de permissões e usuário autenticado por evento/observer (nunca depender só de TTL).
+- [ ] **Anti-SSRF:** URLs/webhooks recebidos pelo servidor passam por allowlist e validação pós-DNS bloqueando RFC1918, loopback, link-local e cloud metadata (`169.254.169.254`), sem redirects cegos.
+- [ ] **Scrubbing de APM/Sentry:** `send_default_pii=False` e filtro `before_send` removendo `Authorization`, `Cookie`, senhas e tokens antes de enviar exceções a serviços externos.
+- [ ] **Anti-Enumeração Ampliada:** Login, `/forgot-password` e consultas de estado retornam respostas e tempos uniformes sem revelar existência de conta ou estado de PIN.
+- [ ] **Cloud Storage & `.git` Protegidos:** Buckets GCS/S3 sem `allUsers`/`allAuthenticatedUsers`, documentos sensíveis via Signed URL, e `.git`/`.env*` excluídos do deploy e bloqueados no web server.
+- [ ] **Contenção de Legado/EOL:** `APP_DEBUG=false`, `display_errors=Off`, `xmlrpc.php` e enumeração WordPress desabilitados, banners de versão ocultos e plano de migração para runtimes EOL.
+- [ ] **Engine Única de Permissões:** Toda mutation passa por uma policy central (`can`) que avalia usuário + tenant antes da escrita; o frontend só consome o veredito, sem regras de papel/tenant duplicadas em componentes.
 - [ ] **Sanitização de Uploads:** Validação binária real de MIME Type por bytes mágicos; rollback físico imediato no storage em caso de falha de transação.
 - [ ] **Comparações Seguras:** Hashes, tokens, nonces e assinaturas são comparados em tempo constante (`secrets.compare_digest` / `hash_equals`).
 - [ ] **Fail-Closed ([A10:2025](https://owasp.org/Top10/2025/A10_2025-Mishandling_of_Exceptional_Conditions/), CWE-636):** Exceções em guards de authN/authZ negam o acesso; nenhum `except: pass` ou `catch {}` em caminho de segurança.
