@@ -291,7 +291,7 @@ describe('AdminBundlesComponent', () => {
       expect(adminApiMock.toggleBundleStatus).toHaveBeenCalledWith('bundle-2026-q4-l11', false);
     });
 
-    it('renders the form inside lmd-form-layout with a section nav', () => {
+    it('renders the form inside lmd-form-layout with a section nav including danger zone', () => {
       const { fixture } = setup({ role: 'admin' });
       fixture.componentInstance.openCreateForm();
       fixture.detectChanges();
@@ -299,7 +299,57 @@ describe('AdminBundlesComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('lmd-form-layout')).not.toBeNull();
       expect(host.querySelector('nav[aria-label="Seções do formulário"] a[href="#recursos"]')).not.toBeNull();
+      expect(host.querySelector('nav[aria-label="Seções do formulário"] a[href="#perigo"]')).not.toBeNull();
     });
+
+    it('asks before discarding unsaved changes when leaving form', () => {
+      const { fixture } = setup({ role: 'admin' });
+      const comp = fixture.componentInstance;
+      comp.openCreateForm();
+      comp.patchForm('title', 'Alterado');
+      fixture.detectChanges();
+
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      comp.requestBackToList();
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      expect(comp.mode()).toBe('form');
+
+      confirmSpy.mockReturnValue(true);
+      comp.requestBackToList();
+      expect(comp.mode()).toBe('list');
+    });
+
+    it('does not submit the form when pressing Enter in single-line fields', () => {
+      const { fixture, adminApiMock } = setup({ role: 'admin' });
+      const comp = fixture.componentInstance;
+      comp.openCreateForm();
+      comp.patchForm('title', 'Material Teste');
+      comp.patchForm('description', 'Descrição');
+      fixture.detectChanges();
+
+      const titleInput = (fixture.nativeElement as HTMLElement).querySelector(
+        '#bundle-title',
+      ) as HTMLInputElement;
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+      titleInput.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(adminApiMock.createBundle).not.toHaveBeenCalled();
+    });
+  });
+
+  it('blocks saving when lesson_key has an invalid format', () => {
+    const { fixture, adminApiMock } = setup({ queryParams: { action: 'new' } });
+    const comp = fixture.componentInstance;
+    comp.patchForm('title', 'Lição Teste');
+    comp.patchForm('description', 'Descrição válida');
+    comp.patchForm('lesson_key', '2026-Q9-INVALID');
+
+    comp.onSaveBundle();
+    expect(adminApiMock.createBundle).not.toHaveBeenCalled();
+
+    comp.patchForm('lesson_key', '2026-Q4-L12');
+    comp.onSaveBundle();
+    expect(adminApiMock.createBundle).toHaveBeenCalledTimes(1);
   });
 
   it('renders the page title through the shared lmd-page-header', () => {
@@ -307,6 +357,6 @@ describe('AdminBundlesComponent', () => {
     fixture.detectChanges();
 
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1');
-    expect(heading?.textContent?.trim()).toBe('Bundles Semanais');
+    expect(heading?.textContent?.trim()).toBe('Materiais da Semana');
   });
 });

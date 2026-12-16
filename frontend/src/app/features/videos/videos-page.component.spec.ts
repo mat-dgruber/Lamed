@@ -97,8 +97,10 @@ describe('VideosPageComponent', () => {
     expect(el.textContent).toContain('@Lamed148');
     expect(el.textContent).toContain('48');
 
-    const joinLink = el.querySelector('a[href="https://www.youtube.com/@Lamed148/join"]');
-    expect(joinLink).not.toBeNull();
+    const subscribeLink = el.querySelector(
+      'a[href="https://www.youtube.com/@Lamed148?sub_confirmation=1"]',
+    );
+    expect(subscribeLink).not.toBeNull();
 
     // 3-column 16:9 grid in Aulas Completas
     const grid = el.querySelector('[data-testid="videos-grid-aulas"]') as HTMLElement;
@@ -627,7 +629,7 @@ describe('VideosPageComponent', () => {
     expect(toolbar.querySelector('lmd-search-bar')).not.toBeNull();
     expect(toolbar.querySelector('#videos-quarter-select')).not.toBeNull();
     expect(toolbar.previousElementSibling?.querySelector('[data-testid="videos-featured"]')).not.toBeNull();
-    expect(toolbar.querySelector('lmd-tabs')).toBeNull();
+    expect(toolbar.querySelector('lmd-tabs')).not.toBeNull();
 
     httpMock.verify();
   });

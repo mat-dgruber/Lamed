@@ -42,12 +42,28 @@
   --lamed-info-300: #38bdf8;
 
   /* Tier 2 — Semantic Tokens (Default: Claro / Editorial) */
-  --bg-canvas: var(--lamed-parchment-50);
+  --bg-canvas: #f5ece0;
   --bg-surface: var(--lamed-white);
-  --bg-surface-warm: var(--lamed-parchment-100);
+  --bg-surface-warm: #f2e4d3;
   --bg-sculpt: var(--lamed-wine-800);
   --bg-footer: var(--lamed-wine-800);
   --surface-overlay: rgba(18, 12, 6, 0.56);
+
+  /* Admin Editorial Palette (Sidebar, Topbar & Accent Tints) */
+  --admin-sidebar-bg: #5d0a14;
+  --admin-sidebar-surface: #72101d;
+  --admin-sidebar-text: #fffaf2;
+  --admin-sidebar-muted: #f2c9ce;
+  --admin-sidebar-hover: rgba(255, 250, 242, 0.12);
+  --admin-sidebar-active-bg: #fffaf2;
+  --admin-sidebar-active-text: #7a020f;
+  --admin-sidebar-border: rgba(255, 250, 242, 0.16);
+  --admin-topbar-stripe: linear-gradient(90deg, #7a020f 0%, #c2410c 55%, #f8941b 100%);
+
+  --accent-wine-tint: #fce8eb;
+  --accent-amber-tint: #ffedd5;
+  --accent-success-tint: #dcfce7;
+  --accent-info-tint: #e0f2fe;
 
   --text-primary: var(--lamed-earth-900);
   --text-body: var(--lamed-ink-700);
@@ -57,8 +73,8 @@
   --text-on-wine: var(--lamed-parchment-50);
   --apoie-pill-text: var(--lamed-wine-800);
 
-  --border-subtle: rgba(44, 30, 16, 0.14);
-  --border-strong: rgba(44, 30, 16, 0.3);
+  --border-subtle: rgba(44, 30, 16, 0.15);
+  --border-strong: rgba(44, 30, 16, 0.28);
   --border-control: #8a7560;
   --border-focus: var(--lamed-wine-700);
 
@@ -84,8 +100,8 @@
   --map-tier-4: #940312;
   --map-tier-4-text: #fffaf2;
 
-  --glass-bg: rgba(255, 250, 242, 0.86);
-  --glass-border: rgba(44, 30, 16, 0.14);
+  --glass-bg: rgba(255, 250, 242, 0.92);
+  --glass-border: rgba(44, 30, 16, 0.15);
   --glass-blur: blur(12px) saturate(150%);
 
   /* Tier 3 — Component, Typography, Spacing & Z-Index Scale */
@@ -132,6 +148,21 @@
   --bg-footer: #54010a;
   --surface-overlay: rgba(0, 0, 0, 0.72);
 
+  --admin-sidebar-bg: #140c06;
+  --admin-sidebar-surface: #24170d;
+  --admin-sidebar-text: #fffaf2;
+  --admin-sidebar-muted: #d6c5b3;
+  --admin-sidebar-hover: rgba(248, 148, 27, 0.14);
+  --admin-sidebar-active-bg: #54010a;
+  --admin-sidebar-active-text: #fffaf2;
+  --admin-sidebar-border: rgba(248, 148, 27, 0.22);
+  --admin-topbar-stripe: linear-gradient(90deg, #940312 0%, #ea580c 55%, #f8941b 100%);
+
+  --accent-wine-tint: rgba(148, 3, 18, 0.28);
+  --accent-amber-tint: rgba(248, 148, 27, 0.2);
+  --accent-success-tint: rgba(52, 211, 153, 0.18);
+  --accent-info-tint: rgba(56, 189, 248, 0.18);
+
   --text-primary: var(--lamed-parchment-50);
   --text-body: var(--lamed-earth-200);
   --text-muted: #d6c5b3;
@@ -165,7 +196,7 @@
   --map-tier-4: #940312;
   --map-tier-4-text: #fffaf2;
 
-  --glass-bg: rgba(28, 19, 10, 0.86);
+  --glass-bg: rgba(28, 19, 10, 0.9);
   --glass-border: rgba(255, 250, 242, 0.14);
   --notched-card-bg: var(--bg-surface);
   --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.36);
@@ -181,6 +212,21 @@
   --bg-sculpt: var(--lamed-near-black);
   --bg-footer: var(--lamed-black);
   --surface-overlay: rgba(0, 0, 0, 0.88);
+
+  --admin-sidebar-bg: var(--lamed-black);
+  --admin-sidebar-surface: var(--lamed-near-black);
+  --admin-sidebar-text: var(--lamed-white);
+  --admin-sidebar-muted: var(--lamed-hc-yellow);
+  --admin-sidebar-hover: #222222;
+  --admin-sidebar-active-bg: var(--lamed-hc-yellow);
+  --admin-sidebar-active-text: var(--lamed-black);
+  --admin-sidebar-border: var(--lamed-hc-yellow);
+  --admin-topbar-stripe: var(--lamed-hc-yellow);
+
+  --accent-wine-tint: #222222;
+  --accent-amber-tint: #222222;
+  --accent-success-tint: #112211;
+  --accent-info-tint: #111a24;
 
   --text-primary: var(--lamed-white);
   --text-body: var(--lamed-white);

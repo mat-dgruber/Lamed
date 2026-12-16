@@ -42,6 +42,8 @@ const makeRows = (n: number, group?: (i: number) => string): Row[] =>
       [columns]="columns"
       [rowId]="rowId"
       [selectable]="selectable"
+      [selectableRow]="selectableRow"
+      [scrollable]="scrollable"
       [resetKey]="resetKey"
       [groupBy]="groupBy"
       [state]="state"
@@ -62,6 +64,8 @@ class HostComponent {
   rows: Row[] = makeRows(25);
   state: 'success' | 'loading' | 'error' | 'empty' = 'success';
   selectable = false;
+  selectableRow: ((row: Row) => boolean) | null = null;
+  scrollable = true;
   resetKey: unknown = 'filtro-a';
   groupBy: ((row: Row) => string | null) | null = null;
   readonly rowId = (row: Row) => row.id;
@@ -253,5 +257,40 @@ describe('LmdDataTableComponent', () => {
     const cell = dataRows(el)[0].querySelector('td')!;
     expect(cell.className).toMatch(/break-words/);
     expect(cell.className).toMatch(/min-w-0/);
+  });
+
+  it('does not duplicate primary column in mobile card dl and supports selection & group headers', async () => {
+    const { fixture, el, table } = await setup({
+      rows: makeRows(2, () => 'Grupo A'),
+      selectable: true,
+      groupBy: (r: Row) => r.group ?? null,
+    });
+
+    const cards = el.querySelector('[data-part="cards"]')!;
+    expect(cards.querySelectorAll('li[data-row-kind="group"]').length).toBe(1);
+    const firstCard = cards.querySelector('li[data-row-kind="row"]')!;
+    const dtTexts = Array.from(firstCard.querySelectorAll('dt')).map((dt) => dt.textContent?.trim());
+    expect(dtTexts).toEqual(['Visualizações']);
+
+    const mobileCheckbox = firstCard.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(mobileCheckbox).not.toBeNull();
+    mobileCheckbox.click();
+    fixture.detectChanges();
+    expect(table.selectedIds()).toContain('r1');
+  });
+
+  it('respects selectableRow predicate and scrollable=false', async () => {
+    const { el, table } = await setup({
+      rows: makeRows(2),
+      selectable: true,
+      selectableRow: (r: Row) => r.id === 'r2',
+      scrollable: false,
+    });
+
+    const scroller = el.querySelector<HTMLElement>('[data-part="table-scroll"]')!;
+    expect(scroller.className).not.toContain('overflow-auto');
+    expect(el.querySelectorAll('tbody input[type="checkbox"]').length).toBe(1);
+    table.toggleVisible(true);
+    expect(table.selectedIds()).toEqual(['r2']);
   });
 });

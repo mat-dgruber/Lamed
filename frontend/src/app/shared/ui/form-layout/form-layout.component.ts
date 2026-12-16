@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 export interface FormSection {
   readonly id: string;
@@ -27,7 +27,7 @@ export interface FormSection {
 
       .lmd-form-layout__aside {
         position: sticky;
-        top: 1.5rem;
+        top: 5rem;
       }
     }
 
@@ -39,8 +39,6 @@ export interface FormSection {
       border-top: 1px solid var(--border-subtle);
       background-color: var(--bg-surface);
       padding: 0.75rem 1rem;
-      /* WCAG 2.4.11: campo focado nunca fica escondido atrás da barra fixa */
-      scroll-padding-bottom: 5rem;
     }
 
     .lmd-form-layout__nav a {
@@ -75,8 +73,8 @@ export interface FormSection {
         @for (section of sections(); track section.id) {
           <a
             [href]="'#' + section.id"
-            [attr.aria-current]="activeId() === section.id ? 'true' : null"
-            (click)="activeId.set(section.id)"
+            [attr.aria-current]="effectiveActiveId() === section.id ? 'true' : null"
+            (click)="scrollToSection(section.id, $event)"
           >{{ section.label }}</a>
         }
       </nav>
@@ -99,4 +97,12 @@ export interface FormSection {
 export class LmdFormLayoutComponent {
   readonly sections = input<readonly FormSection[]>([]);
   readonly activeId = signal<string | null>(null);
+  readonly effectiveActiveId = computed(() => this.activeId() ?? this.sections()[0]?.id ?? null);
+
+  scrollToSection(id: string, event: Event): void {
+    event.preventDefault();
+    this.activeId.set(id);
+    const target = typeof document !== 'undefined' ? document.getElementById(id) : null;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }

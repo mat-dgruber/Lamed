@@ -3,7 +3,10 @@ import {
   BundleResourceType,
   BundleSummary,
 } from '../../core/services/bundle.service';
-import { GoogleDriveImagePipe } from '../../shared/pipes/google-drive-image.pipe';
+import {
+  extractGoogleDriveFileId,
+  GoogleDriveImagePipe,
+} from '../../shared/pipes/google-drive-image.pipe';
 
 export interface ResourceTypeOption {
   readonly value: BundleResourceType;
@@ -109,6 +112,12 @@ export function resolveResourcePreview(resource: BundleResource): string {
     return drivePipe.transform(preview);
   }
   return drivePipe.transform(resource.url);
+}
+
+// ponytail: rota uc?export=download entrega o arquivo de mídia; link de visualização devolve HTML.
+export function resolveAudioSource(url: string): string {
+  const fileId = extractGoogleDriveFileId(url);
+  return fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : url;
 }
 
 export function buildQuarterOptions(items: readonly BundleSummary[]): readonly QuarterOption[] {

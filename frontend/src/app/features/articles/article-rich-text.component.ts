@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
   assignArticleHeadingIds,
-  extractNodePlainText,
   parseSafeRichText,
   RichTextNode,
 } from './article-content.utils';

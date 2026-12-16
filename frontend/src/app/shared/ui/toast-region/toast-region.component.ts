@@ -8,43 +8,55 @@ import { ToastService, ToastTone } from './toast.service';
   styles: `
     .lmd-toast-region {
       position: fixed;
-      right: calc(1rem + env(safe-area-inset-right, 0px));
-      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      right: calc(1.25rem + env(safe-area-inset-right, 0px));
+      bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
       z-index: var(--z-toast);
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
-      width: min(24rem, calc(100vw - 2rem));
+      gap: 0.625rem;
+      width: min(23rem, calc(100vw - 2rem));
       pointer-events: none;
     }
 
     .lmd-toast-card {
       pointer-events: auto;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 0.75rem;
       border-radius: 1rem;
-      padding: 0.875rem 1rem;
-      background-color: var(--bg-surface);
+      padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+      background-color: var(--glass-bg, var(--bg-surface));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       color: var(--text-primary);
       border: 1px solid var(--border-strong);
-      border-left-width: 4px;
-      box-shadow: var(--shadow-elevated);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.16), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
       transition:
         opacity var(--dur-fast) var(--ease-out),
         transform var(--dur-fast) var(--ease-out);
     }
 
+    .lmd-toast-icon {
+      display: inline-flex;
+      height: 2rem;
+      width: 2rem;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      background-color: color-mix(in srgb, currentColor 14%, transparent);
+    }
+
     @starting-style {
       .lmd-toast-card {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(10px) scale(0.97);
       }
     }
 
     .lmd-toast-card.is-leaving {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(6px) scale(0.97);
     }
   `,
   template: `
@@ -58,25 +70,55 @@ import { ToastService, ToastTone } from './toast.service';
           data-toast-item
           class="lmd-toast-card"
           [class.is-leaving]="toast.leaving"
-          [style.border-left-color]="toneColor(toast.tone)"
           [attr.role]="toast.tone === 'danger' ? 'alert' : 'status'"
         >
-          <div class="min-w-0 flex-1 space-y-0.5 text-sm">
-            @if (toast.title) {
-              <p class="font-bold text-[var(--text-primary)]">{{ toast.title }}</p>
+          <span class="lmd-toast-icon" [style.color]="toneColor(toast.tone)" aria-hidden="true">
+            @switch (toast.tone) {
+              @case ('success') {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              }
+              @case ('warning') {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <path d="M12 9v4" />
+                  <path d="M12 17h.01" />
+                </svg>
+              }
+              @case ('danger') {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="m15 9-6 6" />
+                  <path d="m9 9 6 6" />
+                </svg>
+              }
+              @default {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4" />
+                  <path d="M12 8h.01" />
+                </svg>
+              }
             }
-            <p class="text-[var(--text-body)]">{{ toast.message }}</p>
+          </span>
+
+          <div class="min-w-0 flex-1 space-y-0.5 text-sm leading-snug">
+            @if (toast.title) {
+              <p class="font-extrabold text-[var(--text-primary)]">{{ toast.title }}</p>
+            }
+            <p class="font-semibold text-[var(--text-primary)]">{{ toast.message }}</p>
           </div>
 
           <button
             type="button"
             aria-label="Fechar notificação"
             (click)="toastService.dismiss(toast.id)"
-            class="-mr-1 -mt-1 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)]"
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
           >
             <svg
-              width="18"
-              height="18"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"

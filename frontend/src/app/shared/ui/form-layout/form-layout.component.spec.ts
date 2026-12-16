@@ -46,13 +46,16 @@ describe('LmdFormLayoutComponent', () => {
     expect(links[1].textContent?.trim()).toBe('Capa e mídia');
   });
 
-  it('marks the clicked section as current and exposes the actions bar as a named region', async () => {
+  it('marks the clicked section as current, prevents default hash navigation, and exposes the actions bar as a named region', async () => {
     const { fixture, el } = await setup();
 
-    el.querySelectorAll<HTMLAnchorElement>('nav a')[1].click();
+    const link = el.querySelectorAll<HTMLAnchorElement>('nav a')[1];
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
     fixture.detectChanges();
 
-    expect(el.querySelectorAll<HTMLAnchorElement>('nav a')[1].getAttribute('aria-current')).toBe('true');
+    expect(event.defaultPrevented).toBe(true);
+    expect(link.getAttribute('aria-current')).toBe('true');
     const bar = el.querySelector('[role="region"]');
     expect(bar).not.toBeNull();
     expect(bar!.getAttribute('aria-label')).toBe('Ações do formulário');

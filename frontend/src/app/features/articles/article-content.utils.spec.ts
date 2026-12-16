@@ -9,17 +9,22 @@ import {
 } from './article-content.utils';
 
 describe('article-content.utils', () => {
-  it('exposes the 4 canonical editorial pillars and resolves labels with fallback', () => {
+  it('exposes the 8 canonical editorial pillars and resolves labels with fallback', () => {
     expect(ARTICLE_PILLARS.map((pillar) => pillar.id)).toEqual([
       'exegese',
       'escola-sabatina',
       'teologia',
       'vida-crista',
+      'profecias',
+      'historia-biblica',
+      'devocional',
+      'apologetica',
     ]);
     expect(getPillarLabel('exegese')).toBe('Exegese & Hermenêutica');
     expect(getPillarLabel('escola-sabatina')).toBe('Escola Sabatina');
     expect(getPillarLabel('teologia')).toBe('Teologia & Doutrinas');
     expect(getPillarLabel('vida-crista')).toBe('Vida Cristã');
+    expect(getPillarLabel('profecias')).toBe('Profecias & Escatologia');
     expect(getPillarLabel(null)).toBe('Artigo');
     expect(getPillarLabel('custom')).toBe('custom');
   });

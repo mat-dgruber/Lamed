@@ -54,8 +54,11 @@ type ViewItem<T> =
     thead th {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: 2;
       scroll-margin-top: 4rem;
+      background-color: var(--bg-surface-warm);
+      backdrop-filter: var(--glass-blur);
+      box-shadow: inset 0 -1px 0 var(--border-strong);
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -97,7 +100,12 @@ type ViewItem<T> =
         </div>
       }
 
-      <div data-part="table-scroll" class="hidden max-h-[70vh] overflow-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] md:block">
+      <div
+        data-part="table-scroll"
+        class="hidden rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] md:block"
+        [class.max-h-[70vh]]="scrollable()"
+        [class.overflow-auto]="scrollable()"
+      >
         <table class="w-full border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
@@ -107,6 +115,7 @@ type ViewItem<T> =
                     type="checkbox"
                     class="h-[18px] w-[18px] accent-[var(--brand-accent)]"
                     aria-label="Selecionar todos desta página"
+                    [disabled]="visibleSelectableIds().length === 0"
                     [checked]="allVisibleSelected()"
                     [indeterminate]="someVisibleSelected() && !allVisibleSelected()"
                     (change)="toggleVisible($any($event.target).checked)"
@@ -125,6 +134,7 @@ type ViewItem<T> =
                     <button
                       type="button"
                       class="inline-flex min-h-[44px] items-center gap-1.5 font-extrabold uppercase tracking-wider"
+                      [class.text-[var(--text-primary)]]="sort()?.id === col.id"
                       (click)="toggleSort(col.id)"
                     >
                       {{ col.header }}
@@ -156,13 +166,18 @@ type ViewItem<T> =
                 <tr data-row-kind="row" class="hover:bg-[var(--bg-canvas)]" [class.bg-[var(--bg-surface-warm)]]="isSelected(item.id)">
                   @if (selectable()) {
                     <td class="px-3 py-3.5">
-                      <input
-                        type="checkbox"
-                        class="h-[18px] w-[18px] accent-[var(--brand-accent)]"
-                        [attr.aria-label]="'Selecionar ' + primaryLabel(item.row)"
-                        [checked]="isSelected(item.id)"
-                        (change)="toggleRow(item.id, $any($event.target).checked)"
-                      />
+                      @if (isRowSelectable(item.row)) {
+                        <input
+                          type="checkbox"
+                          class="h-[18px] w-[18px] accent-[var(--brand-accent)]"
+                          [attr.aria-label]="'Selecionar ' + primaryLabel(item.row)"
+                          [checked]="isSelected(item.id)"
+                          (change)="toggleRow(item.id, $any($event.target).checked)"
+                        />
+                      } @else {
+                        <span aria-hidden="true" class="text-[var(--text-muted)]">—</span>
+                        <span class="sr-only">Não selecionável</span>
+                      }
                     </td>
                   }
                   @for (col of columns(); track col.id) {
@@ -193,35 +208,68 @@ type ViewItem<T> =
       </div>
 
       <ul data-part="cards" class="space-y-3 md:hidden">
-        @for (row of pageRows(); track rowId()(row)) {
-          <li class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-            <p class="min-w-0 break-words font-extrabold text-[var(--text-primary)]">
-              @if (cardTitleTemplate(); as title) {
-                <ng-container [ngTemplateOutlet]="title.template" [ngTemplateOutletContext]="{ $implicit: row }" />
+        @for (item of pageItems(); track item.key) {
+          @if (item.kind === 'group') {
+            <li data-row-kind="group" class="px-1 pt-2 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+              @if (groupHeaderTemplate(); as gh) {
+                <ng-container [ngTemplateOutlet]="gh.template" [ngTemplateOutletContext]="{ $implicit: item.label }" />
               } @else {
-                {{ primaryLabel(row) }}
+                {{ item.label }}
               }
-            </p>
-            <dl class="mt-2 grid grid-cols-2 gap-2 text-sm">
-              @for (col of cardColumns(); track col.id) {
-                <div class="min-w-0">
-                  <dt class="text-xs font-bold text-[var(--text-muted)]">{{ col.header }}</dt>
-                  <dd class="break-words text-[var(--text-primary)]">
-                    @if (cellTemplateFor(col.id); as cell) {
-                      <ng-container [ngTemplateOutlet]="cell.template" [ngTemplateOutletContext]="{ $implicit: row }" />
-                    } @else {
-                      {{ displayValue(col, row) }}
+            </li>
+          } @else {
+            <li
+              data-row-kind="row"
+              class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]"
+              [class.bg-[var(--bg-surface-warm)]]="isSelected(item.id)"
+            >
+              <div class="flex items-start gap-3">
+                @if (selectable() && isRowSelectable(item.row)) {
+                  <input
+                    type="checkbox"
+                    class="mt-1 h-[18px] w-[18px] shrink-0 accent-[var(--brand-accent)]"
+                    [attr.aria-label]="'Selecionar ' + primaryLabel(item.row)"
+                    [checked]="isSelected(item.id)"
+                    (change)="toggleRow(item.id, $any($event.target).checked)"
+                  />
+                }
+                <div class="min-w-0 flex-1 break-words font-extrabold text-[var(--text-primary)]">
+                  @if (cardTitleTemplate(); as title) {
+                    <ng-container [ngTemplateOutlet]="title.template" [ngTemplateOutletContext]="{ $implicit: item.row }" />
+                  } @else {
+                    @if (primaryColumn(); as firstCol) {
+                      @if (cellTemplateFor(firstCol.id); as cell) {
+                        <ng-container [ngTemplateOutlet]="cell.template" [ngTemplateOutletContext]="{ $implicit: item.row }" />
+                      } @else {
+                        {{ displayValue(firstCol, item.row) }}
+                      }
                     }
-                  </dd>
+                  }
+                </div>
+              </div>
+              @if (cardColumns().length > 0) {
+                <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  @for (col of cardColumns(); track col.id) {
+                    <div class="min-w-0">
+                      <dt class="text-xs font-bold text-[var(--text-muted)]">{{ col.header }}</dt>
+                      <dd class="break-words text-[var(--text-primary)]">
+                        @if (cellTemplateFor(col.id); as cell) {
+                          <ng-container [ngTemplateOutlet]="cell.template" [ngTemplateOutletContext]="{ $implicit: item.row }" />
+                        } @else {
+                          {{ displayValue(col, item.row) }}
+                        }
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              }
+              @if (rowActionsTemplate(); as actions) {
+                <div class="mt-3 flex justify-end gap-1">
+                  <ng-container [ngTemplateOutlet]="actions.template" [ngTemplateOutletContext]="{ $implicit: item.row }" />
                 </div>
               }
-            </dl>
-            @if (rowActionsTemplate(); as actions) {
-              <div class="mt-3 flex justify-end">
-                <ng-container [ngTemplateOutlet]="actions.template" [ngTemplateOutletContext]="{ $implicit: row }" />
-              </div>
-            }
-          </li>
+            </li>
+          }
         }
       </ul>
 
@@ -293,6 +341,10 @@ export class LmdDataTableComponent<T> {
   readonly rowId = input.required<(row: T) => string>();
   readonly state = input<ViewState>('success');
   readonly selectable = input<boolean>(false);
+  /** Predicado opcional para restringir quais linhas podem ser selecionadas em lote. */
+  readonly selectableRow = input<((row: T) => boolean) | null>(null);
+  /** Mantém a tabela em caixa rolável com cabeçalho sticky; desative se células tiverem dropdowns flutuantes. */
+  readonly scrollable = input<boolean>(true);
   readonly paginate = input<boolean>(true);
   readonly pageSizeOptions = input<readonly number[]>([20, 50, 100]);
   /** Quando muda (filtro ou busca), a página volta a 1. Refresh de `rows` não mexe na página. */
@@ -394,7 +446,8 @@ export class LmdDataTableComponent<T> {
     return items;
   });
 
-  readonly cardColumns = computed(() => this.columns().filter((c) => !c.hideInCards));
+  readonly primaryColumn = computed(() => this.columns()[0] ?? null);
+  readonly cardColumns = computed(() => this.columns().slice(1).filter((c) => !c.hideInCards));
   readonly colCount = computed(
     () => this.columns().length + (this.selectable() ? 1 : 0) + (this.rowActionsTemplate() ? 1 : 0),
   );
@@ -428,15 +481,20 @@ export class LmdDataTableComponent<T> {
     return this.rows().filter((row) => selected.has(this.rowId()(row)));
   });
 
-  private readonly visibleIds = computed(() => this.pageRows().map((row) => this.rowId()(row)));
+  readonly visibleSelectableIds = computed(() => {
+    const predicate = this.selectableRow();
+    return this.pageRows()
+      .filter((row) => !predicate || predicate(row))
+      .map((row) => this.rowId()(row));
+  });
   readonly allVisibleSelected = computed(() => {
     const selected = this.selectedSet();
-    const ids = this.visibleIds();
+    const ids = this.visibleSelectableIds();
     return ids.length > 0 && ids.every((id) => selected.has(id));
   });
   readonly someVisibleSelected = computed(() => {
     const selected = this.selectedSet();
-    return this.visibleIds().some((id) => selected.has(id));
+    return this.visibleSelectableIds().some((id) => selected.has(id));
   });
 
   constructor() {
@@ -455,6 +513,11 @@ export class LmdDataTableComponent<T> {
         untracked(() => this.selectedIds.set(kept));
       }
     });
+  }
+
+  isRowSelectable(row: T): boolean {
+    const predicate = this.selectableRow();
+    return !predicate || predicate(row);
   }
 
   cellTemplateFor(columnId: string) {
@@ -511,7 +574,7 @@ export class LmdDataTableComponent<T> {
   }
 
   toggleVisible(checked: boolean): void {
-    const visible = new Set(this.visibleIds());
+    const visible = new Set(this.visibleSelectableIds());
     const current = this.selectedIds().filter((id) => !visible.has(id));
     this.selectedIds.set(checked ? [...current, ...visible] : current);
   }

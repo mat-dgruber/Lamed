@@ -14,13 +14,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { LmdIconComponent } from '../../shared/ui/icon/icon.component';
+import { LmdIconComponent, LmdIconName } from '../../shared/ui/icon/icon.component';
 import { trapFocusInContainer } from '../../shared/ui/utils/focus-trap';
 
 export interface PaletteItem {
   readonly label: string;
   /** Caminho com query opcional, ex.: `/admin/articles?action=new`. */
   readonly path: string;
+  readonly icon?: LmdIconName;
+  readonly category?: string;
+  readonly keywords?: readonly string[];
 }
 
 const normalize = (value: string): string =>
@@ -64,6 +67,7 @@ const isEditable = (target: EventTarget | null): boolean => {
       min-height: 44px;
       width: 100%;
       align-items: center;
+      gap: 0.75rem;
       border-radius: 0.75rem;
       padding: 0 0.75rem;
       font-weight: 700;
@@ -126,13 +130,24 @@ const isEditable = (target: EventTarget | null): boolean => {
                 (keydown.arrowdown)="moveFocus(i, 1, $event)"
                 (keydown.arrowup)="moveFocus(i, -1, $event)"
               >
-                {{ item.label }}
+                @if (item.icon) {
+                  <lmd-icon [name]="item.icon" [size]="16" class="text-[var(--text-muted)]" />
+                }
+                <span class="truncate">{{ item.label }}</span>
+                @if (item.category) {
+                  <span class="ml-auto shrink-0 text-xs font-semibold text-[var(--text-muted)]">{{ item.category }}</span>
+                }
               </button>
             </li>
           } @empty {
             <li class="p-3 text-sm text-[var(--text-muted)]">Nenhum resultado</li>
           }
         </ul>
+        <div class="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]/60 px-4 py-2 text-xs text-[var(--text-muted)]">
+          <span><kbd class="rounded border border-[var(--border-subtle)] px-1 font-mono">↑↓</kbd> navegar</span>
+          <span><kbd class="rounded border border-[var(--border-subtle)] px-1 font-mono">↵</kbd> abrir</span>
+          <span><kbd class="rounded border border-[var(--border-subtle)] px-1 font-mono">Esc</kbd> fechar</span>
+        </div>
       </div>
     }
   `,
@@ -152,7 +167,13 @@ export class AdminCommandPaletteComponent {
 
   readonly results = computed(() => {
     const q = normalize(this.query());
-    return this.items().filter((item) => !q || normalize(item.label).includes(q));
+    if (!q) return this.items();
+    return this.items().filter((item) => {
+      const haystack = [item.label, item.category ?? '', ...(item.keywords ?? [])]
+        .map(normalize)
+        .join(' ');
+      return haystack.includes(q);
+    });
   });
 
   @HostListener('document:keydown', ['$event'])

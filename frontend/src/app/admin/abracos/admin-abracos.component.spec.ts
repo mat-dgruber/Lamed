@@ -391,6 +391,29 @@ describe('AdminAbracosComponent', () => {
     });
   });
 
+  it('shows a truncation hint when more than 12 bases match the filter', async () => {
+    const { fixture, httpMock } = await setup(EDITOR_USER);
+    const manyBases: TeenBaseItem[] = Array.from({ length: 15 }, (_, idx) => ({
+      id: `base-${idx + 1}`,
+      name: `Base ${idx + 1}`,
+      church_or_district: 'IASD Central',
+      city: 'São Paulo',
+      state_code: 'SP',
+      country_code: 'BR',
+      hugs_count: idx + 1,
+    }));
+
+    httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: manyBases });
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/hug-requests' && r.params.get('status') === 'pending')
+      .flush({ items: [] });
+    fixture.detectChanges();
+
+    const hint = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="bases-truncation-hint"]');
+    expect(hint?.textContent).toContain('Mostrando 12 de 15 bases');
+    httpMock.verify();
+  });
+
   it('renders the page title through the shared lmd-page-header', async () => {
     const { fixture } = await setup();
     fixture.detectChanges();

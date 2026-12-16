@@ -14,16 +14,16 @@ export type SculptHeroVariant = 'sculpt' | 'warm' | 'surface';
 
     .lmd-sculpt-hero {
       position: relative;
-      border-radius: var(--card-radius, 1.5rem);
+      border-radius: 1.25rem;
       padding: 1.5rem;
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-elevated);
       overflow: hidden;
     }
 
     .lmd-sculpt-hero[data-variant='sculpt'] {
       background-color: var(--bg-sculpt);
       color: var(--text-on-sculpt);
+      border-color: transparent;
     }
 
     .lmd-sculpt-hero[data-variant='warm'] {
@@ -45,8 +45,8 @@ export type SculptHeroVariant = 'sculpt' | 'warm' | 'surface';
 
     @container (min-width: 960px) {
       .lmd-sculpt-hero {
-        border-radius: var(--hero-radius, 1.75rem);
-        padding: 2.5rem 2.75rem;
+        border-radius: 1.5rem;
+        padding: 2.25rem 2.5rem;
       }
 
       .lmd-sculpt-grid {

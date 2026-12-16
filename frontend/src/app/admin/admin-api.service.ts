@@ -132,6 +132,7 @@ export interface AdminArticleUpsertPayload {
   readonly books?: readonly string[];
   readonly series_id?: string | null;
   readonly lesson_key?: string | null;
+  readonly video_url?: string | null;
   readonly tags: readonly string[];
   readonly highlights?: readonly string[];
   readonly is_active: boolean;
@@ -149,9 +150,12 @@ export interface AdminVideoListParams extends VideoListParams {
 }
 
 export interface AdminSyncResult {
-  readonly synced: number;
+  readonly synced?: number;
+  readonly synced_count?: number;
   readonly created?: number;
   readonly updated?: number;
+  readonly linked_bundles?: number;
+  readonly created_draft_bundles?: number;
   readonly message?: string;
 }
 

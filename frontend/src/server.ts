@@ -268,7 +268,7 @@ export interface CreateAppOptions {
 }
 
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; img-src 'self' https: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; font-src 'self' https: data:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+  "default-src 'self'; img-src 'self' https: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; font-src 'self' https: data:; connect-src 'self' https://identitytoolkit.googleapis.com; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
   const serverDistFolder = dirname(fileURLToPath(import.meta.url));

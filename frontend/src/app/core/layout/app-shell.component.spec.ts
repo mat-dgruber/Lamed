@@ -158,6 +158,29 @@ describe('AppShellComponent', () => {
     expect(institutionalList.className).toContain('grid-cols-2');
   });
 
+  it('hides global header and footer on /admin routes', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideRouter([
+          { path: 'admin', component: DummyRouteComponent },
+          { path: 'admin/login', component: DummyRouteComponent },
+        ]),
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/admin/login');
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.lmd-navbar')).toBeNull();
+    expect(el.querySelector('footer.lmd-footer')).toBeNull();
+    expect(el.querySelector('main#main-content h1')?.textContent).toContain('Conteúdo Principal');
+  });
+
   it('gives admin routes a full-width main, without the public max-width container', async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],

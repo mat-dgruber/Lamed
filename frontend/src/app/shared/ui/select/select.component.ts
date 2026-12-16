@@ -104,9 +104,11 @@ let nextSelectId = 0;
       background-color: var(--bg-surface-warm);
     }
 
-    .lmd-select-option[aria-selected='true'] {
+    .lmd-select-option[aria-selected='true'],
+    .lmd-select-option[aria-selected='true']:hover,
+    .lmd-select-option[aria-selected='true'][data-active='true'] {
       background-color: var(--brand-action);
-      color: var(--text-on-amber);
+      color: var(--text-on-action);
     }
   `,
   template: `

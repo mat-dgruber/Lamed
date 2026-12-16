@@ -1,17 +1,30 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, Router, UrlTree } from '@angular/router';
 import { map, Observable } from 'rxjs';
 import { AdminApiService, AdminRole, AdminSessionUser } from './admin-api.service';
+
+export interface HasUnsavedChanges {
+  hasUnsavedChanges(): boolean;
+}
 
 export function sanitizeAdminRedirect(url: string | null | undefined): string | null {
   if (!url) {
     return null;
   }
   const trimmed = url.trim();
+  const isAdminPath =
+    trimmed === '/admin' ||
+    trimmed.startsWith('/admin/') ||
+    trimmed.startsWith('/admin?') ||
+    trimmed.startsWith('/admin#');
+
   if (
-    !trimmed.startsWith('/admin') ||
+    !isAdminPath ||
     trimmed.startsWith('//') ||
-    trimmed.startsWith('/admin/login')
+    trimmed.includes('\\') ||
+    trimmed === '/admin/login' ||
+    trimmed.startsWith('/admin/login?') ||
+    trimmed.startsWith('/admin/login/')
   ) {
     return null;
   }
@@ -63,4 +76,14 @@ export const adminGuard: CanActivateFn = (route, state) => {
 export const adminRoleGuard: CanActivateFn = (route, state) => {
   const requiredRole = (route.data?.['requiredRole'] as AdminRole | undefined) ?? 'admin';
   return evaluateAdminGuard(state.url, requiredRole);
+};
+
+export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges> = (component) => {
+  if (!component?.hasUnsavedChanges?.()) {
+    return true;
+  }
+  if (typeof window === 'undefined') {
+    return true;
+  }
+  return window.confirm('Há alterações não salvas. Descartar e sair desta página?');
 };

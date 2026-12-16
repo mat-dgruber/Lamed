@@ -13,6 +13,7 @@ export interface VideoItem {
   readonly quarter_key?: string | null;
   readonly playlist_title?: string | null;
   readonly lesson_key?: string | null;
+  readonly description?: string;
 }
 
 export interface VideoListParams {

@@ -87,20 +87,46 @@ describe('AdminShellComponent', () => {
     expect(editorText).not.toContain('Equipe & Histórico');
   });
 
-  it('renders theme switcher and toggles collapsible sidebar & mobile drawer', () => {
+  it('renders theme switcher, starts sidebar collapsed and expands on hover or pin toggle', () => {
     const { fixture } = setup({ uid: 'u1', role: 'admin', authenticated: true });
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('lmd-theme-switcher')).not.toBeNull();
+    expect(fixture.componentInstance.sidebarCollapsed()).toBe(true);
+    expect(fixture.componentInstance.sidebarExpanded()).toBe(false);
+
+    const aside = host.querySelector('aside[aria-label="Menu administrativo"]') as HTMLElement;
+    aside.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sidebarExpanded()).toBe(true);
+
+    const pinBtn = host.querySelector(
+      'button[aria-label="Fixar barra lateral aberta"]',
+    ) as HTMLButtonElement;
+    expect(pinBtn).not.toBeNull();
+    pinBtn.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sidebarCollapsed()).toBe(false);
 
     const collapseBtn = host.querySelector(
-      'button[aria-label="Alternar largura da barra lateral"]',
+      'button[aria-label="Recolher barra lateral"]',
     ) as HTMLButtonElement;
     expect(collapseBtn).not.toBeNull();
-    expect(fixture.componentInstance.sidebarCollapsed()).toBe(false);
     collapseBtn.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.sidebarCollapsed()).toBe(true);
+
+    aside.dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sidebarExpanded()).toBe(false);
+
+    aside.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sidebarExpanded()).toBe(true);
+
+    aside.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sidebarExpanded()).toBe(false);
 
     const mobileBtn = host.querySelector(
       'button[aria-label="Abrir menu administrativo"]',

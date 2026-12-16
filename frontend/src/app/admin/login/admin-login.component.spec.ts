@@ -15,16 +15,12 @@ describe('AdminLoginComponent', () => {
   function setup(options?: {
     redirectParam?: string;
     signInEmailFn?: (email: string, password: string) => Promise<string>;
-    signInGoogleFn?: () => Promise<string>;
     createSessionResult?: AdminSessionUser | Error;
   }) {
     const authGatewayMock = {
       signInWithEmailPassword: vi
         .fn()
         .mockImplementation(options?.signInEmailFn ?? (async () => 'firebase-token-email')),
-      signInWithGoogle: vi
-        .fn()
-        .mockImplementation(options?.signInGoogleFn ?? (async () => 'firebase-token-google')),
     };
 
     const adminApiMock = {
@@ -157,14 +153,10 @@ describe('AdminLoginComponent', () => {
     expect(msg2).toBe(msg1);
   });
 
-  it('authenticates via Google Sign-In button', async () => {
-    const { fixture, authGatewayMock, adminApiMock, router } = setup();
-    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-
-    await fixture.componentInstance.onGoogleSignIn();
-    expect(authGatewayMock.signInWithGoogle).toHaveBeenCalledTimes(1);
-    expect(adminApiMock.createSession).toHaveBeenCalledWith('firebase-token-google');
-    expect(navSpy).toHaveBeenCalledWith('/admin');
+  it('does not render Google or Gmail sign-in option', () => {
+    const { fixture } = setup();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).not.toMatch(/google|gmail/i);
   });
 
   it('rejects empty credentials with neutral error and toggles password visibility', async () => {

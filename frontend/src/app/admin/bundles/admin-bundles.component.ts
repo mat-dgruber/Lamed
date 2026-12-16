@@ -2,14 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  HostListener,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { finalize, firstValueFrom } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { finalize, firstValueFrom, skip, Subscription } from 'rxjs';
 import { BundleResource, BundleSummary } from '../../core/services/bundle.service';
+import { VideoItem } from '../../core/services/video.service';
 import {
   BulkResult,
   DataColumn,
@@ -23,6 +27,7 @@ import {
   LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
+  LmdStatusPillComponent,
   ModalComponent,
   PillButtonComponent,
   runBulk,
@@ -77,6 +82,29 @@ function createEmptyBundleForm(): BundleFormState {
 
 const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 
+function extractYoutubeVideoId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.replace(/^www\./, '');
+    if (host === 'youtu.be') {
+      return url.pathname.replace(/^\/+/, '').split('/')[0] ?? trimmed;
+    }
+    if (host.endsWith('youtube.com')) {
+      const v = url.searchParams.get('v');
+      if (v) return v;
+      const segments = url.pathname.split('/').filter(Boolean);
+      if (segments.length >= 2 && ['shorts', 'embed', 'live'].includes(segments[0])) {
+        return segments[1];
+      }
+    }
+  } catch {
+    // Valor já é um ID direto do YouTube.
+  }
+  return trimmed;
+}
+
 @Component({
   selector: 'lmd-admin-bundles',
   standalone: true,
@@ -84,6 +112,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
     LmdPageHeaderComponent,
     FormsModule,
     LmdSelectComponent,
+    LmdStatusPillComponent,
     PillButtonComponent,
     SearchBarComponent,
     ModalComponent,
@@ -99,15 +128,15 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
     <div class="space-y-6">
       <lmd-page-header
         eyebrow="Gestão de Materiais Extras"
-        [title]="mode() === 'list' ? 'Bundles Semanais' : form().id ? 'Editar Bundle' : 'Novo Bundle'"
+        [title]="mode() === 'list' ? 'Materiais da Semana' : loadingBundle() ? 'Carregando material…' : form().id ? 'Editar Material' : 'Novo Material'"
       >
         <div actions class="flex flex-wrap items-center gap-2.5">
           @if (mode() === 'list') {
             <lmd-pill-button variant="amber" size="md" (clicked)="openCreateForm()">
-              Novo Bundle / Pasta do Drive
+              Novo Material / Pasta do Drive
             </lmd-pill-button>
           } @else {
-            <lmd-pill-button variant="ghost" size="sm" (clicked)="backToList()">
+            <lmd-pill-button variant="ghost" size="sm" (clicked)="requestBackToList()">
               Voltar para listagem
             </lmd-pill-button>
           }
@@ -116,13 +145,13 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 
       @if (mode() === 'list') {
         <section
-          aria-label="Filtros de bundles"
+          aria-label="Filtros de materiais"
           class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
         >
           <div class="w-full max-w-md">
             <lmd-search-bar
-              label="Buscar bundles"
-              placeholder="Buscar por título ou lesson_key (ex.: 2026-Q4-L10)..."
+              label="Buscar materiais"
+              placeholder="Buscar por título ou código da lição (ex.: 2026-Q4-L10)..."
               [(value)]="searchQuery"
               (searchChange)="onSearchChange($event)"
             />
@@ -157,7 +186,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
           [resetKey]="resetKey()"
           [(selectedIds)]="selectedIds"
           [(sort)]="sort"
-          emptyTitle="Nenhum bundle encontrado"
+          emptyTitle="Nenhum material encontrado"
           emptyDescription="Importe uma pasta semanal do Google Drive ou ajuste os filtros de busca."
           emptyActionLabel="Importar Pasta do Drive"
           (emptyAction)="openCreateForm()"
@@ -165,29 +194,41 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
         >
           <ng-template lmdCell="title" let-bundle>
             <p class="font-extrabold text-[var(--text-primary)]">{{ bundle.title }}</p>
-            <p class="tabular-nums text-xs text-[var(--text-muted)]">{{ bundle.lesson_key || 'Sem lesson_key' }}</p>
+            <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span class="tabular-nums">{{ bundle.lesson_key || 'Sem código de lição' }}</span>
+              @if (bundle.video_id) {
+                <a
+                  [href]="'https://www.youtube.com/watch?v=' + bundle.video_id"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-warm)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-accent)] hover:underline"
+                >
+                  Vídeo: {{ bundle.video_id }} ↗
+                </a>
+              } @else {
+                <span class="text-[11px] opacity-75">· Sem vídeo</span>
+              }
+            </div>
           </ng-template>
 
           <ng-template lmdCell="status" let-bundle>
             <button
               type="button"
+              [disabled]="togglingId() === bundle.id"
+              [attr.aria-label]="(bundle.is_active ? 'Mover para rascunho: ' : 'Ativar material: ') + bundle.title"
               (click)="onToggleStatus(bundle)"
-              class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
-              [class.border-[var(--status-success)]]="bundle.is_active"
-              [class.text-[var(--status-success)]]="bundle.is_active"
-              [class.border-[var(--border-control)]]="!bundle.is_active"
-              [class.text-[var(--text-muted)]]="!bundle.is_active"
+              class="inline-flex min-h-[44px] items-center rounded-full px-1 transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)] disabled:opacity-50"
             >
-              {{ bundle.is_active ? 'Ativo' : 'Rascunho' }}
+              <lmd-status-pill [tone]="bundle.is_active ? 'success' : 'neutral'">
+                {{ bundle.is_active ? 'Ativo' : 'Rascunho' }}
+              </lmd-status-pill>
             </button>
           </ng-template>
 
           <ng-template lmdCell="zip" let-bundle>
-            @if (bundle.zip_url) {
-              <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--status-success)]">ZIP Pronto</span>
-            } @else {
-              <span class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-1 text-xs font-bold text-[var(--text-muted)]">Sem ZIP</span>
-            }
+            <lmd-status-pill [tone]="bundle.zip_url ? 'success' : 'neutral'">
+              {{ bundle.zip_url ? 'ZIP Pronto' : 'Sem ZIP' }}
+            </lmd-status-pill>
           </ng-template>
 
           <ng-template lmdCell="resources" let-bundle>
@@ -211,7 +252,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               </button>
               <button
                 type="button"
-                [attr.aria-label]="'Editar bundle ' + bundle.title"
+                [attr.aria-label]="'Editar material ' + bundle.title"
                 (click)="openEditForm(bundle.id)"
                 class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
               >
@@ -220,7 +261,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               @if (isAdmin()) {
                 <button
                   type="button"
-                  [attr.aria-label]="'Excluir bundle ' + bundle.title"
+                  [attr.aria-label]="'Excluir material ' + bundle.title"
                   (click)="openDeleteModal(bundle)"
                   class="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
                 >
@@ -231,18 +272,18 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
           </ng-template>
 
           <ng-template lmdBulk let-ids>
-            <lmd-pill-button variant="dark" size="sm" (clicked)="bulkSetActive(true, ids)">
+            <lmd-pill-button variant="amber" size="sm" (clicked)="bulkSetActive(true, ids)">
               Ativar ({{ ids.length }})
             </lmd-pill-button>
-            <lmd-pill-button variant="ghost" size="sm" (clicked)="bulkSetActive(false, ids)">
+            <lmd-pill-button variant="inverse" size="sm" (clicked)="bulkSetActive(false, ids)">
               Desativar
             </lmd-pill-button>
             @if (bulkResult(); as result) {
               @if (result.failed.length) {
-                <p role="status" class="text-xs font-bold text-[var(--text-primary)]">
+                <p role="status" class="text-xs font-bold text-[var(--text-on-sculpt)]">
                   {{ result.failed.length }} falharam.
                 </p>
-                <lmd-pill-button variant="ghost" size="sm" (clicked)="retryFailedBulk()">
+                <lmd-pill-button variant="inverse" size="sm" (clicked)="retryFailedBulk()">
                   Tentar novamente
                 </lmd-pill-button>
               }
@@ -251,36 +292,40 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
         </lmd-data-table>
       } @else {
         <!-- Pasta Mágica do Google Drive -->
-        <section
-          aria-labelledby="drive-magic-title"
+        <details
+          [open]="!form().id"
           class="rounded-[var(--card-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-5 shadow-[var(--shadow-card)]"
         >
-          <div class="flex flex-wrap items-start justify-between gap-3">
+          <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
             <div>
               <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-                Automação Editorial (Opção A)
+                Importação Automática
               </p>
-              <h2 id="drive-magic-title" class="mt-1 text-lg font-extrabold text-[var(--text-primary)]">
+              <h2 id="drive-magic-title" class="mt-0.5 text-lg font-extrabold text-[var(--text-primary)]">
                 Pasta Mágica do Google Drive
               </h2>
-              <p class="mt-1 text-sm text-[var(--text-body)]">
-                Cole a URL ou o ID da pasta semanal do NotebookLM. O backend classifica os arquivos,
-                espelha infográficos em WebP e gera um único .ZIP (máx. 80 MB, sem .mp4) no Storage.
-              </p>
             </div>
 
-            @if (driveZipStatus()) {
-              <span
-                class="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-extrabold text-[var(--text-primary)]"
-              >
-                @switch (driveZipStatus()) {
-                  @case ('ready') { ZIP Pronto no Storage }
-                  @case ('pending') { Processando .ZIP }
-                  @case ('error') { Falha no .ZIP }
-                }
-              </span>
-            }
-          </div>
+            <div class="flex items-center gap-2">
+              @if (driveZipStatus()) {
+                <lmd-status-pill
+                  [tone]="driveZipStatus() === 'ready' ? 'success' : driveZipStatus() === 'error' ? 'danger' : 'warning'"
+                >
+                  @switch (driveZipStatus()) {
+                    @case ('ready') { ZIP Pronto no Storage }
+                    @case ('pending') { Processando .ZIP }
+                    @case ('error') { Falha no .ZIP }
+                  }
+                </lmd-status-pill>
+              }
+              <lmd-icon name="chevron-down" [size]="18" />
+            </div>
+          </summary>
+
+          <p class="mt-2 text-sm text-[var(--text-body)]">
+            Cole a URL ou o ID da pasta semanal do NotebookLM. O sistema classifica os arquivos,
+            otimiza infográficos em WebP e gera um único .ZIP (máx. 80 MB, sem .mp4).
+          </p>
 
           <div class="mt-4 grid gap-3 md:grid-cols-12">
             <div class="md:col-span-6">
@@ -299,7 +344,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 
             <div class="md:col-span-3">
               <label for="drive-lesson-key" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                lesson_key (opcional)
+                Código da lição (opcional)
               </label>
               <input
                 id="drive-lesson-key"
@@ -333,7 +378,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               }
               @if (driveZipUrl()) {
                 <span class="truncate font-semibold text-[var(--text-muted)]">
-                  Storage: {{ driveZipUrl() }}
+                  Arquivo: {{ driveZipUrl() }}
                 </span>
               }
             </div>
@@ -346,234 +391,359 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
               }
             </ul>
           }
-        </section>
+        </details>
 
-        <!-- Formulário do Bundle -->
-        <form (ngSubmit)="onSaveBundle()" class="space-y-6">
+        <!-- Formulário do Material -->
+        <form
+          (ngSubmit)="onSaveBundle()"
+          (keydown.enter)="blockImplicitSubmit($event)"
+          [attr.aria-busy]="loadingBundle()"
+          class="space-y-6"
+        >
           <lmd-form-layout [sections]="formSections">
-            <section id="dados" class="space-y-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
-          <div class="grid gap-4 md:grid-cols-2">
-            <div>
-              <label for="bundle-title" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Título do Bundle *
-              </label>
-              <input
-                id="bundle-title"
-                name="title"
-                type="text"
-                required
-                [ngModel]="form().title"
-                (ngModelChange)="patchForm('title', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-
-            <div>
-              <label for="bundle-lesson-key" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                lesson_key (YYYY-Q#-L##)
-              </label>
-              <input
-                id="bundle-lesson-key"
-                name="lesson_key"
-                type="text"
-                [ngModel]="form().lesson_key"
-                (ngModelChange)="patchForm('lesson_key', $event)"
-                placeholder="2026-Q4-L10"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label for="bundle-desc" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-              Descrição *
-            </label>
-            <textarea
-              id="bundle-desc"
-              name="description"
-              rows="3"
-              required
-              [ngModel]="form().description"
-              (ngModelChange)="patchForm('description', $event)"
-              class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
-            ></textarea>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-4">
-            <div>
-              <label for="bundle-year" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Ano
-              </label>
-              <input
-                id="bundle-year"
-                name="year"
-                type="number"
-                [ngModel]="form().year"
-                (ngModelChange)="patchForm('year', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-            <div>
-              <label for="bundle-quarter" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Trimestre (1-4)
-              </label>
-              <input
-                id="bundle-quarter"
-                name="quarter"
-                type="number"
-                min="1"
-                max="4"
-                [ngModel]="form().quarter"
-                (ngModelChange)="patchForm('quarter', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-            <div>
-              <label for="bundle-week" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Semana (1-14)
-              </label>
-              <input
-                id="bundle-week"
-                name="week_number"
-                type="number"
-                min="1"
-                max="14"
-                [ngModel]="form().week_number"
-                (ngModelChange)="patchForm('week_number', $event)"
-                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-            <div>
-              <label for="bundle-video" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                YouTube Video ID
-              </label>
-              <input
-                id="bundle-video"
-                name="video_id"
-                type="text"
-                [ngModel]="form().video_id"
-                (ngModelChange)="patchForm('video_id', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-          </div>
-
-          <div class="grid gap-4 md:grid-cols-2">
-            <div>
-              <label for="bundle-thumb" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Thumbnail URL (WebP)
-              </label>
-              <input
-                id="bundle-thumb"
-                name="thumbnail_url"
-                type="url"
-                [ngModel]="form().thumbnail_url"
-                (ngModelChange)="patchForm('thumbnail_url', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-            <div>
-              <label for="bundle-zip" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                ZIP URL (Firebase Storage)
-              </label>
-              <input
-                id="bundle-zip"
-                name="zip_url"
-                type="url"
-                [ngModel]="form().zip_url"
-                (ngModelChange)="patchForm('zip_url', $event)"
-                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-              />
-            </div>
-          </div>
-
-            </section>
-
-          <section id="recursos" class="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-extrabold text-[var(--text-primary)]">
-                Recursos do Kit ({{ form().resources.length }})
-              </h3>
-              <lmd-pill-button variant="ghost" size="sm" (clicked)="addResource()">
-                + Adicionar recurso
-              </lmd-pill-button>
-            </div>
-
-            @for (res of form().resources; track $index; let idx = $index) {
-              <div class="grid gap-2 sm:grid-cols-12">
-                <div class="sm:col-span-4">
-                  <label [for]="'res-title-' + idx" class="sr-only">Título do recurso</label>
+            <div class="space-y-5">
+            <section id="dados" class="scroll-mt-20 space-y-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+              <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Dados do Material</h2>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label for="bundle-title" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Título do Material *
+                  </label>
                   <input
-                    [id]="'res-title-' + idx"
+                    id="bundle-title"
+                    name="title"
                     type="text"
-                    [ngModel]="res.title"
-                    (ngModelChange)="updateResource(idx, 'title', $event)"
-                    [ngModelOptions]="{ standalone: true }"
-                    placeholder="Título"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    required
+                    [ngModel]="form().title"
+                    (ngModelChange)="patchForm('title', $event)"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
-                <div class="sm:col-span-3">
-                  <label [for]="'res-type-' + idx" class="sr-only">Tipo do recurso</label>
-                  <lmd-select
-                    [controlId]="'res-type-' + idx"
-                    label="Tipo do recurso"
-                    [options]="resourceTypeSelectOptions"
-                    [ngModel]="res.type"
-                    (ngModelChange)="updateResource(idx, 'type', $event)"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                </div>
-                <div class="sm:col-span-4">
-                  <label [for]="'res-url-' + idx" class="sr-only">URL do recurso</label>
+
+                <div>
+                  <label for="bundle-lesson-key" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Código da lição (AAAA-Q#-L##)
+                  </label>
                   <input
-                    [id]="'res-url-' + idx"
-                    type="url"
-                    [ngModel]="res.url"
-                    (ngModelChange)="updateResource(idx, 'url', $event)"
-                    [ngModelOptions]="{ standalone: true }"
-                    placeholder="https://..."
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    id="bundle-lesson-key"
+                    name="lesson_key"
+                    type="text"
+                    [ngModel]="form().lesson_key"
+                    (ngModelChange)="patchForm('lesson_key', $event)"
+                    placeholder="2026-Q4-L10"
+                    class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
-                </div>
-                <div class="flex justify-end sm:col-span-1">
-                  <button
-                    type="button"
-                    aria-label="Remover recurso"
-                    (click)="removeResource(idx)"
-                    class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] text-xs font-bold text-[var(--status-danger)] hover:bg-[var(--bg-surface-warm)]"
-                  >
-                    ✕
-                  </button>
                 </div>
               </div>
-            }
-          </section>
 
+              <div>
+                <label for="bundle-desc" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                  Descrição *
+                </label>
+                <textarea
+                  id="bundle-desc"
+                  name="description"
+                  rows="3"
+                  required
+                  [ngModel]="form().description"
+                  (ngModelChange)="patchForm('description', $event)"
+                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+                ></textarea>
+              </div>
 
-            <div aside class="space-y-5">
-              <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
-                <h2 class="text-base font-extrabold text-[var(--text-primary)]">Publicação</h2>
-            <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-bold text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                name="is_active"
-                [ngModel]="form().is_active"
-                (ngModelChange)="patchForm('is_active', $event)"
-                class="h-5 w-5 accent-[var(--brand-action)]"
-              />
-              Publicar imediatamente (ativo no catálogo)
-            </label>
+              <div class="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label for="bundle-year" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Ano
+                  </label>
+                  <input
+                    id="bundle-year"
+                    name="year"
+                    type="number"
+                    [ngModel]="form().year"
+                    (ngModelChange)="patchForm('year', $event)"
+                    class="tabular-nums h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label for="bundle-quarter" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Trimestre (1-4)
+                  </label>
+                  <input
+                    id="bundle-quarter"
+                    name="quarter"
+                    type="number"
+                    min="1"
+                    max="4"
+                    [ngModel]="form().quarter"
+                    (ngModelChange)="patchForm('quarter', $event)"
+                    class="tabular-nums h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label for="bundle-week" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Semana (1-14)
+                  </label>
+                  <input
+                    id="bundle-week"
+                    name="week_number"
+                    type="number"
+                    min="1"
+                    max="14"
+                    [ngModel]="form().week_number"
+                    (ngModelChange)="patchForm('week_number', $event)"
+                    class="tabular-nums h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
 
+              <div class="grid gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-wine-tint)]/35 p-3.5 md:grid-cols-2">
+                <div>
+                  <label for="bundle-video-select" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Vincular aula sincronizada do YouTube
+                  </label>
+                  <lmd-select
+                    controlId="bundle-video-select"
+                    label="Selecionar vídeo da aula"
+                    placeholder="Escolher aula sincronizada..."
+                    [options]="videoSelectOptions()"
+                    [value]="form().video_id"
+                    (valueChange)="onSelectSyncedVideo($event)"
+                  />
+                </div>
+                <div>
+                  <label for="bundle-video" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Ou informe URL / ID do YouTube
+                  </label>
+                  <input
+                    id="bundle-video"
+                    name="video_id"
+                    type="text"
+                    [ngModel]="form().video_id"
+                    (ngModelChange)="patchVideoId($event)"
+                    placeholder="https://www.youtube.com/watch?v=... ou ID"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+
+              <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label for="bundle-thumb" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    URL da capa (WebP)
+                  </label>
+                  <input
+                    id="bundle-thumb"
+                    name="thumbnail_url"
+                    type="url"
+                    [ngModel]="form().thumbnail_url"
+                    (ngModelChange)="patchForm('thumbnail_url', $event)"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label for="bundle-zip" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    URL do pacote .ZIP
+                  </label>
+                  <input
+                    id="bundle-zip"
+                    name="zip_url"
+                    type="url"
+                    [ngModel]="form().zip_url"
+                    (ngModelChange)="patchForm('zip_url', $event)"
+                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section id="recursos" class="scroll-mt-20 space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base font-extrabold text-[var(--text-primary)]">
+                  Recursos do Kit ({{ form().resources.length }})
+                </h2>
+                <lmd-pill-button variant="ghost" size="sm" (clicked)="addResource()">
+                  + Adicionar recurso
+                </lmd-pill-button>
+              </div>
+
+              @for (res of form().resources; track $index; let idx = $index) {
+                <div class="grid gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 p-3 sm:grid-cols-12">
+                  <div class="sm:col-span-3">
+                    <label [for]="'res-title-' + idx" class="mb-1 block text-[11px] font-bold text-[var(--text-muted)]">
+                      Nome de exibição
+                    </label>
+                    <input
+                      [id]="'res-title-' + idx"
+                      type="text"
+                      [ngModel]="res.title"
+                      (ngModelChange)="updateResource(idx, 'title', $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      placeholder="Ex.: Guia de Estudo"
+                      class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"
+                    />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label [for]="'res-filename-' + idx" class="mb-1 block text-[11px] font-bold text-[var(--text-muted)]">
+                      Nome do arquivo
+                    </label>
+                    <input
+                      [id]="'res-filename-' + idx"
+                      type="text"
+                      [ngModel]="res.file_name ?? ''"
+                      (ngModelChange)="updateResource(idx, 'file_name', $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      placeholder="Ex.: guia-licao-10.pdf"
+                      class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                    />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label [for]="'res-type-' + idx" class="mb-1 block text-[11px] font-bold text-[var(--text-muted)]">
+                      Tipo
+                    </label>
+                    <lmd-select
+                      [controlId]="'res-type-' + idx"
+                      label="Tipo do recurso"
+                      [options]="resourceTypeSelectOptions"
+                      [ngModel]="res.type"
+                      (ngModelChange)="updateResource(idx, 'type', $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label [for]="'res-url-' + idx" class="mb-1 block text-[11px] font-bold text-[var(--text-muted)]">
+                      URL do recurso
+                    </label>
+                    <input
+                      [id]="'res-url-' + idx"
+                      type="url"
+                      [ngModel]="res.url"
+                      (ngModelChange)="updateResource(idx, 'url', $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      placeholder="https://..."
+                      class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"
+                    />
+                  </div>
+                  <div class="flex items-end justify-end sm:col-span-1">
+                    <button
+                      type="button"
+                      aria-label="Remover recurso"
+                      (click)="removeResource(idx)"
+                      class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] text-xs font-bold text-[var(--status-danger)] hover:bg-[var(--bg-surface-warm)]"
+                    >
+                      <lmd-icon name="close" [size]="16" />
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
+
+            <section id="perigo" class="scroll-mt-20 space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+              <h2 class="text-base font-extrabold text-[var(--text-primary)]">Zona de perigo</h2>
+              @if (isAdmin() && form().id) {
+                <p class="text-xs text-[var(--text-muted)]">
+                  A exclusão é permanente. Você precisará digitar EXCLUIR para confirmar.
+                </p>
+                <div>
+                  <lmd-pill-button variant="wine" size="md" (clicked)="openDeleteFromForm()">
+                    Excluir material
+                  </lmd-pill-button>
+                </div>
+              } @else if (isAdmin()) {
+                <p class="text-xs text-[var(--text-muted)]">A exclusão fica disponível após salvar o material.</p>
+              } @else {
+                <p class="text-xs text-[var(--text-muted)]">Apenas administradores podem excluir materiais.</p>
+              }
+            </section>
+            </div>
+
+            <div aside class="space-y-4">
+              <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">Publicação</h2>
+                  <lmd-status-pill [tone]="form().is_active ? 'success' : 'neutral'">
+                    {{ form().is_active ? 'Ativo' : 'Rascunho' }}
+                  </lmd-status-pill>
+                </div>
+                <label class="inline-flex min-h-[40px] cursor-pointer items-center gap-2.5 text-sm font-bold text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    name="is_active"
+                    [ngModel]="form().is_active"
+                    (ngModelChange)="patchForm('is_active', $event)"
+                    class="h-4 w-4 accent-[var(--brand-action)]"
+                  />
+                  Publicar imediatamente no catálogo
+                </label>
+                <div class="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                  <div class="rounded-lg bg-[var(--bg-canvas)] px-2.5 py-2">
+                    <p class="text-[11px] text-[var(--text-muted)]">Recursos</p>
+                    <p class="tabular-nums font-extrabold text-[var(--text-primary)]">{{ form().resources.length }} item(ns)</p>
+                  </div>
+                  <div class="rounded-lg bg-[var(--bg-canvas)] px-2.5 py-2">
+                    <p class="text-[11px] text-[var(--text-muted)]">Pacote .ZIP</p>
+                    <p class="font-extrabold" [class.text-[var(--status-success)]]="!!form().zip_url" [class.text-[var(--text-muted)]]="!form().zip_url">
+                      {{ form().zip_url ? 'Pronto' : 'Pendente' }}
+                    </p>
+                  </div>
+                </div>
               </section>
+
+              <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">Vídeo Vinculado</h2>
+                  @if (form().video_id) {
+                    <span class="rounded-full bg-[var(--accent-success-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--status-success)]">Vinculado</span>
+                  } @else {
+                    <span class="rounded-full bg-[var(--accent-amber-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--status-warning)]">Sem vídeo</span>
+                  }
+                </div>
+                @if (form().video_id; as vid) {
+                  <div class="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+                    <img
+                      [src]="'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg'"
+                      [alt]="linkedVideo()?.title || 'Miniatura do vídeo no YouTube'"
+                      class="aspect-video w-full object-cover"
+                    />
+                    <div class="space-y-1 p-2.5">
+                      @if (linkedVideo(); as v) {
+                        <p class="line-clamp-2 text-xs font-extrabold text-[var(--text-primary)]">{{ v.title }}</p>
+                      }
+                      <a
+                        [href]="'https://www.youtube.com/watch?v=' + vid"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[var(--brand-accent)] hover:underline"
+                      >
+                        youtube.com/watch?v={{ vid }} ↗
+                      </a>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-muted)]">
+                    Selecione uma aula sincronizada ou cole a URL do YouTube para vincular este material ao vídeo.
+                  </p>
+                }
+              </section>
+
+              @if (form().thumbnail_url; as thumb) {
+                <section class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
+                  <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">Capa do Material</h2>
+                  <img
+                    [src]="thumb"
+                    [alt]="form().title || 'Capa do material'"
+                    class="aspect-video w-full rounded-xl border border-[var(--border-subtle)] object-cover"
+                  />
+                </section>
+              }
             </div>
 
             <div actions class="flex items-center justify-end gap-2.5">
-              <lmd-pill-button variant="ghost" size="md" (clicked)="backToList()">
+              <lmd-pill-button variant="ghost" size="md" (clicked)="requestBackToList()">
                 Cancelar
               </lmd-pill-button>
-              <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving()">
-                Salvar Bundle
+              <lmd-pill-button type="submit" variant="amber" size="md" [loading]="saving() || loadingBundle()">
+                Salvar Material
               </lmd-pill-button>
             </div>
           </lmd-form-layout>
@@ -584,7 +754,7 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
       <lmd-modal
         [(open)]="deleteModalOpen"
         title="Confirmar exclusão permanente"
-        description="Esta ação remove o bundle do Firestore permanentemente e não pode ser desfeita."
+        description="Esta ação remove o material permanentemente e não pode ser desfeita."
         size="sm"
       >
         @if (bundleToDelete(); as target) {
@@ -629,6 +799,8 @@ const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 export class AdminBundlesComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
 
   readonly statusFilters = computed(() => {
@@ -651,11 +823,12 @@ export class AdminBundlesComponent implements OnInit {
   readonly formSections: readonly FormSection[] = [
     { id: 'dados', label: 'Dados do material' },
     { id: 'recursos', label: 'Recursos do kit' },
+    { id: 'perigo', label: 'Zona de perigo' },
   ];
   readonly columns: readonly DataColumn<BundleSummary>[] = [
-    { id: 'title', header: 'Bundle / Lição', sortable: true, value: (b) => b.title },
+    { id: 'title', header: 'Material / Lição', sortable: true, value: (b) => b.title },
     { id: 'status', header: 'Status', sortable: true, value: (b) => (b.is_active ? 'Ativo' : 'Rascunho') },
-    { id: 'zip', header: '.ZIP Storage', sortable: true, value: (b) => (b.zip_url ? 'ZIP Pronto' : 'Sem ZIP') },
+    { id: 'zip', header: 'Pacote .ZIP', sortable: true, value: (b) => (b.zip_url ? 'ZIP Pronto' : 'Sem ZIP') },
     { id: 'resources', header: 'Recursos', sortable: true, align: 'end', value: (b) => b.resource_types.length },
     { id: 'updated', header: 'Atualizado', sortable: true, hideInCards: true, value: (b) => b.updated_at ?? null },
   ];
@@ -671,6 +844,13 @@ export class AdminBundlesComponent implements OnInit {
 
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
+  readonly loadingBundle = signal(false);
+  readonly togglingId = signal<string | null>(null);
+  private readonly savedSnapshot = signal('');
+  private readonly currentSnapshot = computed(() => JSON.stringify(this.form()));
+  readonly hasUnsavedChanges = computed(
+    () => this.mode() === 'form' && this.currentSnapshot() !== this.savedSnapshot(),
+  );
   readonly viewState = signal<ViewState>('loading');
   readonly resourceTypeSelectOptions: readonly LmdSelectOption[] = [
     { value: 'pdf', label: 'PDF' },
@@ -684,6 +864,8 @@ export class AdminBundlesComponent implements OnInit {
 
   readonly bundles = signal<readonly BundleSummary[]>([]);
   readonly searchQuery = signal('');
+  private listSubscription?: Subscription;
+  private detailSubscription?: Subscription;
   readonly statusFilter = signal<AdminPublishFilter>('all');
 
   readonly form = signal<BundleFormState>(createEmptyBundleForm());
@@ -699,17 +881,37 @@ export class AdminBundlesComponent implements OnInit {
   readonly driveWarnings = signal<readonly string[]>([]);
 
   readonly deleteModalOpen = signal(false);
-  readonly bundleToDelete = signal<BundleSummary | null>(null);
+  readonly bundleToDelete = signal<Pick<BundleSummary, 'id' | 'title'> | null>(null);
   readonly deleteConfirmationText = signal('');
   readonly deleting = signal(false);
   readonly canConfirmDelete = computed(
     () => this.deleteConfirmationText().trim().toUpperCase() === 'EXCLUIR',
   );
 
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
+  }
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.listSubscription?.unsubscribe();
+      this.detailSubscription?.unsubscribe();
+    });
+
     const idParam = this.route.snapshot.paramMap.get('id');
     const query = this.route.snapshot.queryParams;
     const isNewPath = this.route.snapshot.url.some((segment) => segment.path === 'new');
+
+    this.route.queryParamMap
+      ?.pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (params.get('action') === 'new' || params.get('importDrive') === '1') {
+          this.openCreateForm();
+        }
+      });
 
     if (idParam && idParam !== 'new') {
       this.openEditForm(idParam);
@@ -726,7 +928,8 @@ export class AdminBundlesComponent implements OnInit {
 
   loadBundles(): void {
     this.viewState.set('loading');
-    this.adminApi
+    this.listSubscription?.unsubscribe();
+    this.listSubscription = this.adminApi
       .listBundles({
         q: this.searchQuery().trim() || undefined,
         status: 'all',
@@ -787,49 +990,123 @@ export class AdminBundlesComponent implements OnInit {
     await this.bulkSetActive(this.lastBulkActive, failedIds);
   }
 
+  readonly syncedVideos = signal<readonly VideoItem[]>([]);
+  readonly videoSelectOptions = computed<readonly LmdSelectOption[]>(() => [
+    { value: '', label: 'Sem vínculo selecionado' },
+    ...this.syncedVideos().map((v) => ({
+      value: v.id,
+      label: v.lesson_key ? `${v.lesson_key} · ${v.title}` : v.title,
+    })),
+  ]);
+  readonly linkedVideo = computed<VideoItem | null>(() => {
+    const vid = this.form().video_id;
+    if (!vid) return null;
+    return this.syncedVideos().find((v) => v.id === vid) ?? null;
+  });
+
+  private ensureSyncedVideosLoaded(): void {
+    if (this.syncedVideos().length > 0 || typeof this.adminApi.listVideos !== 'function') {
+      return;
+    }
+    this.adminApi
+      .listVideos({ is_short: false, limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.syncedVideos.set(res.items ?? []),
+        error: () => undefined,
+      });
+  }
+
   openCreateForm(): void {
+    this.detailSubscription?.unsubscribe();
+    this.loadingBundle.set(false);
     this.form.set(createEmptyBundleForm());
     this.driveZipStatus.set(null);
     this.driveZipSizeBytes.set(null);
     this.driveZipUrl.set(null);
     this.driveWarnings.set([]);
+    this.savedSnapshot.set(this.currentSnapshot());
     this.mode.set('form');
+    this.ensureSyncedVideosLoaded();
+    this.syncUrl(['/admin/bundles/new']);
   }
 
   openEditForm(id: string): void {
+    this.detailSubscription?.unsubscribe();
+    this.form.set(createEmptyBundleForm());
+    this.driveZipStatus.set(null);
+    this.driveZipSizeBytes.set(null);
+    this.driveZipUrl.set(null);
+    this.driveWarnings.set([]);
+    this.savedSnapshot.set(this.currentSnapshot());
+    this.loadingBundle.set(true);
     this.mode.set('form');
-    this.adminApi.getBundle(id).subscribe({
-      next: (detail) => {
-        this.form.set({
-          id: detail.id,
-          title: detail.title,
-          description: detail.description,
-          lesson_key: detail.lesson_key ?? '',
-          year: detail.year ?? null,
-          quarter: detail.quarter ?? null,
-          week_number: detail.week_number ?? null,
-          author: detail.author ?? 'Equipe Lamed',
-          video_id: detail.video_id ?? '',
-          thumbnail_url: detail.thumbnail_url ?? '',
-          zip_url: detail.zip_url ?? '',
-          article_content: detail.article_content ?? '',
-          resource_types: [...detail.resource_types],
-          resources: [...detail.resources],
-          is_active: detail.is_active,
-        });
-        this.driveZipUrl.set(detail.zip_url ?? null);
-        this.driveZipStatus.set(detail.zip_url ? 'ready' : null);
-      },
-      error: () => {
-        this.toast.danger('Não foi possível carregar o bundle selecionado.', { durationMs: 0 });
-        this.backToList();
-      },
-    });
+    this.ensureSyncedVideosLoaded();
+    this.syncUrl(['/admin/bundles', id]);
+    this.detailSubscription = this.adminApi
+      .getBundle(id)
+      .pipe(finalize(() => this.loadingBundle.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.form.set({
+            id: detail.id,
+            title: detail.title,
+            description: detail.description,
+            lesson_key: detail.lesson_key ?? '',
+            year: detail.year ?? null,
+            quarter: detail.quarter ?? null,
+            week_number: detail.week_number ?? null,
+            author: detail.author ?? 'Equipe Lamed',
+            video_id: detail.video_id ?? '',
+            thumbnail_url: detail.thumbnail_url ?? '',
+            zip_url: detail.zip_url ?? '',
+            article_content: detail.article_content ?? '',
+            resource_types: [...detail.resource_types],
+            resources: [...detail.resources],
+            is_active: detail.is_active,
+          });
+          this.driveZipUrl.set(detail.zip_url ?? null);
+          this.driveZipStatus.set(detail.zip_url ? 'ready' : null);
+          this.savedSnapshot.set(this.currentSnapshot());
+        },
+        error: () => {
+          this.toast.danger('Não foi possível carregar o material selecionado.', { durationMs: 0 });
+          this.backToList();
+        },
+      });
+  }
+
+  /** Sai do formulário pedindo confirmação se houver alterações não salvas. */
+  requestBackToList(): void {
+    if (this.hasUnsavedChanges() && !window.confirm('Há alterações não salvas. Descartar e voltar à lista?')) {
+      return;
+    }
+    this.backToList();
   }
 
   backToList(): void {
+    this.detailSubscription?.unsubscribe();
+    this.loadingBundle.set(false);
     this.mode.set('list');
+    this.syncUrl(['/admin/bundles']);
     this.loadBundles();
+  }
+
+  private syncUrl(commands: readonly string[]): void {
+    const target = commands.join('/');
+    if (this.router.url.split('?')[0] === target) {
+      return;
+    }
+    void this.router.navigate([...commands], { replaceUrl: true }).catch(() => undefined);
+  }
+
+  /** Enter em campos de uma linha não deve enviar o formulário inteiro. */
+  blockImplicitSubmit(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
   }
 
   onImportDriveFolder(): void {
@@ -840,7 +1117,7 @@ export class AdminBundlesComponent implements OnInit {
       return;
     }
     if (lessonKey && !LESSON_KEY_REGEX.test(lessonKey)) {
-      this.toast.warning('Formato inválido para lesson_key. Use YYYY-Q#-L## (ex.: 2026-Q4-L10).');
+      this.toast.warning('Formato inválido para o código da lição. Use YYYY-Q#-L## (ex.: 2026-Q4-L10).');
       return;
     }
 
@@ -875,7 +1152,7 @@ export class AdminBundlesComponent implements OnInit {
             resources: [...(d.resources ?? [])],
             is_active: false,
           }));
-          this.toast.success('Pasta importada em rascunho. Revise e salve o bundle.');
+          this.toast.success('Pasta importada em rascunho. Revise e salve o material.');
         },
         error: () => {
           this.driveZipStatus.set('error');
@@ -887,7 +1164,12 @@ export class AdminBundlesComponent implements OnInit {
   onSaveBundle(): void {
     const current = this.form();
     if (!current.title.trim() || !current.description.trim()) {
-      this.toast.warning('Preencha título e descrição do bundle.');
+      this.toast.warning('Preencha título e descrição do material.');
+      return;
+    }
+    const lessonKey = current.lesson_key.trim();
+    if (lessonKey && !LESSON_KEY_REGEX.test(lessonKey)) {
+      this.toast.warning('Formato inválido para o código da lição. Use YYYY-Q#-L## (ex.: 2026-Q4-L10).');
       return;
     }
 
@@ -906,12 +1188,14 @@ export class AdminBundlesComponent implements OnInit {
       quarter: current.quarter,
       week_number: current.week_number,
       author: current.author.trim() || null,
-      video_id: current.video_id.trim() || null,
+      video_id: extractYoutubeVideoId(current.video_id) || null,
       thumbnail_url: current.thumbnail_url.trim() || null,
       zip_url: current.zip_url.trim() || null,
       article_content: current.article_content.trim() || null,
       resource_types: derivedTypes,
-      resources: current.resources.filter((r) => r.title.trim() && r.url.trim()),
+      resources: current.resources
+        .filter((r) => r.title.trim() && r.url.trim())
+        .map((r) => ({ ...r, file_name: r.file_name?.trim() || null })),
       is_active: current.is_active,
     };
 
@@ -922,29 +1206,36 @@ export class AdminBundlesComponent implements OnInit {
 
     request$.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
-        this.toast.success('Bundle salvo com sucesso.');
+        this.toast.success('Material salvo com sucesso.');
         this.backToList();
       },
       error: () => {
-        this.toast.danger('Erro ao salvar bundle.', { durationMs: 0 });
+        this.toast.danger('Erro ao salvar material.', { durationMs: 0 });
       },
     });
   }
 
   onToggleStatus(bundle: BundleSummary): void {
-    this.adminApi.toggleBundleStatus(bundle.id, !bundle.is_active).subscribe({
-      next: (updated) => {
-        this.bundles.update((items) =>
-          items.map((item) =>
-            item.id === bundle.id ? { ...item, is_active: updated.is_active } : item,
-          ),
-        );
-        this.toast.success(updated.is_active ? 'Bundle publicado.' : 'Bundle movido para rascunho.');
-      },
-      error: () => {
-        this.toast.danger('Não foi possível alterar o status do bundle.', { durationMs: 0 });
-      },
-    });
+    if (this.togglingId() === bundle.id) {
+      return;
+    }
+    this.togglingId.set(bundle.id);
+    this.adminApi
+      .toggleBundleStatus(bundle.id, !bundle.is_active)
+      .pipe(finalize(() => this.togglingId.set(null)))
+      .subscribe({
+        next: (updated) => {
+          this.bundles.update((items) =>
+            items.map((item) =>
+              item.id === bundle.id ? { ...item, is_active: updated.is_active } : item,
+            ),
+          );
+          this.toast.success(updated.is_active ? 'Material publicado.' : 'Material movido para rascunho.');
+        },
+        error: () => {
+          this.toast.danger('Não foi possível alterar o status do material.', { durationMs: 0 });
+        },
+      });
   }
 
   onRegenerateZip(bundle: BundleSummary): void {
@@ -959,7 +1250,7 @@ export class AdminBundlesComponent implements OnInit {
               item.id === bundle.id ? { ...item, zip_url: updated.zip_url } : item,
             ),
           );
-          this.toast.success('Arquivo .ZIP regenerado no Firebase Storage.');
+          this.toast.success('Arquivo .ZIP regenerado no Storage.');
         },
         error: () => {
           this.toast.danger('Falha ao regenerar .ZIP.', { durationMs: 0 });
@@ -967,7 +1258,14 @@ export class AdminBundlesComponent implements OnInit {
       });
   }
 
-  openDeleteModal(bundle: BundleSummary): void {
+  openDeleteFromForm(): void {
+    const current = this.form();
+    if (current.id) {
+      this.openDeleteModal({ id: current.id, title: current.title });
+    }
+  }
+
+  openDeleteModal(bundle: Pick<BundleSummary, 'id' | 'title'>): void {
     this.bundleToDelete.set(bundle);
     this.deleteConfirmationText.set('');
     this.deleteModalOpen.set(true);
@@ -991,10 +1289,13 @@ export class AdminBundlesComponent implements OnInit {
           if (this.bundles().length === 0) {
             this.viewState.set('empty');
           }
-          this.toast.success('Bundle excluído permanentemente.');
+          this.toast.success('Material excluído permanentemente.');
+          if (this.mode() === 'form') {
+            this.backToList();
+          }
         },
         error: () => {
-          this.toast.danger('Não foi possível excluir o bundle.', { durationMs: 0 });
+          this.toast.danger('Não foi possível excluir o material.', { durationMs: 0 });
         },
       });
   }
@@ -1003,10 +1304,42 @@ export class AdminBundlesComponent implements OnInit {
     this.form.update((prev) => ({ ...prev, [key]: value }));
   }
 
+  patchVideoId(value: string): void {
+    this.patchForm('video_id', extractYoutubeVideoId(value));
+  }
+
+  onSelectSyncedVideo(videoId: string): void {
+    const id = extractYoutubeVideoId(videoId);
+    const video = this.syncedVideos().find((v) => v.id === id);
+    this.form.update((prev) => {
+      let nextYear = prev.year;
+      let nextQuarter = prev.quarter;
+      let nextWeek = prev.week_number;
+      const nextLessonKey = prev.lesson_key || video?.lesson_key || '';
+      if (nextLessonKey && LESSON_KEY_REGEX.test(nextLessonKey)) {
+        const [yStr, qStr, wStr] = nextLessonKey.split('-');
+        nextYear = nextYear ?? Number(yStr);
+        nextQuarter = nextQuarter ?? Number(qStr.slice(1));
+        nextWeek = nextWeek ?? Number(wStr.slice(1));
+      }
+      return {
+        ...prev,
+        video_id: id,
+        lesson_key: nextLessonKey,
+        year: nextYear,
+        quarter: nextQuarter,
+        week_number: nextWeek,
+        title: prev.title || video?.title || '',
+        thumbnail_url:
+          prev.thumbnail_url || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : ''),
+      };
+    });
+  }
+
   addResource(): void {
     this.form.update((prev) => ({
       ...prev,
-      resources: [...prev.resources, { title: '', type: 'pdf', url: '' }],
+      resources: [...prev.resources, { title: '', file_name: '', type: 'pdf', url: '' }],
     }));
   }
 

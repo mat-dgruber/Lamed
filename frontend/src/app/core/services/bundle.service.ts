@@ -17,9 +17,11 @@ export interface BundleResource {
   readonly type: BundleResourceType | string;
   readonly url: string;
   readonly preview_url?: string | null;
+  readonly file_name?: string | null;
 }
 
 export interface BundleSummary {
+  readonly resources_count?: number;
   readonly id: string;
   readonly title: string;
   readonly description: string;

@@ -49,4 +49,18 @@ describe('PillButtonComponent', () => {
     const anchor = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
     expect(anchor.getAttribute('href')).toBe('https://lamed148.com.br');
   });
+
+  it('supports the inverse variant for dark (sculpt) backgrounds', async () => {
+    await TestBed.configureTestingModule({
+      imports: [PillButtonComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(PillButtonComponent);
+    fixture.componentRef.setInput('variant', 'inverse');
+    fixture.detectChanges();
+
+    const btn = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(btn.getAttribute('data-variant')).toBe('inverse');
+  });
 });

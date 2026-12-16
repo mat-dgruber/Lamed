@@ -2,6 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -11,16 +12,14 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, fromEvent, map, startWith } from 'rxjs';
-import {
-  BackToTopComponent,
-  DrawerComponent,
-  PillButtonComponent,
-  RouteAnnouncerComponent,
-  SkipLinkComponent,
-  ThemeSwitcherComponent,
-  ToastRegionComponent,
-  ToastService,
-} from '../../shared/ui';
+import { BackToTopComponent } from '../../shared/ui/back-to-top/back-to-top.component';
+import { DrawerComponent } from '../../shared/ui/drawer/drawer.component';
+import { PillButtonComponent } from '../../shared/ui/pill-button/pill-button.component';
+import { RouteAnnouncerComponent } from '../../shared/ui/route-announcer/route-announcer.component';
+import { SkipLinkComponent } from '../../shared/ui/skip-link/skip-link.component';
+import { ThemeSwitcherComponent } from '../../shared/ui/theme-switcher/theme-switcher.component';
+import { ToastRegionComponent } from '../../shared/ui/toast-region/toast-region.component';
+import { ToastService } from '../../shared/ui/toast-region/toast.service';
 import {
   LAMED_CONTACT_EMAIL,
   LAMED_INSTITUTIONAL_LINKS,
@@ -123,7 +122,7 @@ interface VLibrasWindow extends Window {
     <lmd-route-announcer />
 
     <div class="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] text-[var(--text-body)]">
-      @if (!isHomeRoute()) {
+      @if (!isHomeRoute() && !isAdminRoute()) {
       <div class="lmd-navbar-shell px-3 sm:px-6">
         <header
           style="view-transition-name: lmd-navbar"
@@ -265,6 +264,7 @@ interface VLibrasWindow extends Window {
         <ng-content />
       </main>
 
+      @if (!isAdminRoute()) {
       <div class="lmd-footer-shell">
       <footer class="lmd-footer mx-auto max-w-6xl px-6 py-10 sm:px-8">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-6">
@@ -370,6 +370,7 @@ interface VLibrasWindow extends Window {
         </div>
       </footer>
       </div>
+      }
     </div>
 
     <lmd-back-to-top />
@@ -411,36 +412,29 @@ export class AppShellComponent implements OnInit {
       });
   }
 
-  readonly isHomeRoute = this.router
+  private readonly currentPath = this.router
     ? toSignal(
         this.router.events.pipe(
           filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-          map((e) => this.checkIsHome(e.urlAfterRedirects)),
-          startWith(this.checkIsHome(this.router.url)),
+          map((e) => this.normalizePath(e.urlAfterRedirects)),
+          startWith(this.normalizePath(this.router.url)),
         ),
-        { initialValue: this.checkIsHome(this.router.url) },
+        { initialValue: this.normalizePath(this.router.url) },
       )
-    : signal(false);
+    : signal('/');
 
-  readonly isAdminRoute = this.router
-    ? toSignal(
-        this.router.events.pipe(
-          filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-          map((e) => this.checkIsAdmin(e.urlAfterRedirects)),
-          startWith(this.checkIsAdmin(this.router.url)),
-        ),
-        { initialValue: this.checkIsAdmin(this.router.url) },
-      )
-    : signal(false);
-
-  private checkIsAdmin(url: string): boolean {
-    const path = url.split('?')[0]?.split('#')[0] ?? '/';
-    return path === '/admin' || path.startsWith('/admin/');
-  }
-
-  private checkIsHome(url: string): boolean {
-    const path = url.split('?')[0]?.split('#')[0] ?? '/';
+  readonly isHomeRoute = computed(() => {
+    const path = this.currentPath();
     return path === '' || path === '/';
+  });
+
+  readonly isAdminRoute = computed(() => {
+    const path = this.currentPath();
+    return path === '/admin' || path.startsWith('/admin/');
+  });
+
+  private normalizePath(url: string): string {
+    return url.split('?')[0]?.split('#')[0] ?? '/';
   }
 
   activateLibras(): void {

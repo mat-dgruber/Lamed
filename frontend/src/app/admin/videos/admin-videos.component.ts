@@ -3,28 +3,31 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { VideoItem, VideoListResponse } from '../../core/services/video.service';
 import {
-  ModalComponent,
-  PaginationComponent,
-  LmdPageHeaderComponent,
-  PillButtonComponent,
   DataColumn,
   LmdCellDirective,
   LmdDataTableComponent,
+  LmdIconComponent,
+  LmdPageHeaderComponent,
   LmdSelectComponent,
   type LmdSelectOption,
+  ModalComponent,
+  PaginationComponent,
+  PillButtonComponent,
   SearchBarComponent,
+  SortState,
   StateViewComponent,
   ToastService,
   ViewState,
 } from '../../shared/ui';
 import { AdminApiService, AdminVideoListParams } from '../admin-api.service';
-import { Subscription } from 'rxjs';
 
 const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 const PAGE_LIMIT = 24;
@@ -41,6 +44,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
   imports: [
     LmdPageHeaderComponent,
     LmdSelectComponent,
+    LmdIconComponent,
     PillButtonComponent,
     SearchBarComponent,
     StateViewComponent,
@@ -50,33 +54,12 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
     LmdCellDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .admin-table-wrap {
-      display: none;
-    }
-
-    .admin-cards-wrap {
-      display: grid;
-      gap: 0.875rem;
-      grid-template-columns: 1fr;
-    }
-
-    @media (min-width: 768px) {
-      .admin-table-wrap {
-        display: block;
-      }
-
-      .admin-cards-wrap {
-        display: none;
-      }
-    }
-  `,
   template: `
     <section aria-labelledby="admin-videos-heading" class="space-y-6">
       <lmd-page-header
         title="Gestão de Vídeos & Shorts"
         headingId="admin-videos-heading"
-        subtitle="Sincronize o canal &#64;Lamed148, vincule lições via lesson_key (YYYY-Q#-L##) e controle a visibilidade."
+        subtitle="Sincronize o canal &#64;Lamed148, vincule lições (YYYY-Q#-L##) e controle a visibilidade."
       >
         <div actions class="flex flex-wrap items-center gap-3">
           <lmd-pill-button
@@ -108,7 +91,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
       >
         <lmd-search-bar
           label="Buscar vídeos por título ou lição"
-          placeholder="Buscar por título, playlist ou lesson_key..."
+          placeholder="Buscar por título, playlist ou código da lição..."
           [value]="searchQuery()"
           (searchChange)="onSearchChange($event)"
           (submitted)="onSearchChange($event)"
@@ -116,12 +99,12 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
 
         <div class="flex flex-col gap-1">
           <label for="quarter-filter" class="text-xs font-bold text-[var(--text-muted)]">
-            Trimestre (<code class="font-mono">quarter_key</code>)
+            Trimestre
           </label>
           <lmd-select
             controlId="quarter-filter"
             data-testid="quarter-filter"
-            label="Trimestre (quarter_key)"
+            label="Trimestre"
             placeholder="Todos os trimestres"
             [options]="quarterSelectOptions()"
             [value]="selectedQuarter()"
@@ -130,7 +113,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
         </div>
 
         <div class="flex flex-col gap-1">
-          <span class="text-xs font-bold text-[var(--text-muted)]">Tipo (<code class="font-mono">is_short</code>)</span>
+          <span class="text-xs font-bold text-[var(--text-muted)]">Formato</span>
           <div role="group" aria-label="Filtrar por formato de vídeo" class="flex flex-wrap gap-1.5">
             <button
               type="button"
@@ -192,97 +175,163 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
           [rows]="videos()"
           [columns]="columns"
           [rowId]="rowId"
+          [(sort)]="sort"
           state="success"
           [paginate]="false"
           emptyTitle="Nenhum vídeo encontrado"
           emptyDescription="Tente ajustar o trimestre, formato ou sincronize o canal do YouTube."
         >
           <ng-template lmdCell="video" let-video>
-            <div class="font-bold text-[var(--text-primary)]">{{ video.title }}</div>
-            <div class="tabular-nums text-xs text-[var(--text-muted)]">{{ video.id }}</div>
+            <div class="flex min-w-[260px] items-start gap-3">
+              <img
+                [src]="video.thumbnail_url || 'https://i.ytimg.com/vi/' + video.id + '/mqdefault.jpg'"
+                [alt]="video.title"
+                loading="lazy"
+                class="mt-0.5 h-10 w-16 shrink-0 rounded-lg border border-[var(--border-subtle)] object-cover"
+              />
+              <div class="min-w-0">
+                <div class="line-clamp-2 font-bold leading-snug text-[var(--text-primary)]">{{ video.title }}</div>
+                <a
+                  [href]="'https://www.youtube.com/watch?v=' + video.id"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="tabular-nums mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--brand-accent)] hover:underline"
+                >
+                  {{ video.id }} ↗
+                </a>
+              </div>
+            </div>
           </ng-template>
 
           <ng-template lmdCell="format" let-video>
-            <span class="inline-flex rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
+            <span class="inline-flex whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]/60 px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
               {{ video.is_short ? 'Short' : 'Aula' }}
             </span>
           </ng-template>
 
           <ng-template lmdCell="quarter" let-video>
-            <span class="tabular-nums text-[var(--text-body)]">
-              @if (video.quarter_key) {
+            @if (video.quarter_key) {
+              <span class="tabular-nums inline-flex whitespace-nowrap rounded-full bg-[var(--accent-wine-tint)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-accent)]">
                 {{ video.quarter_key }}
-              } @else {
-                <span aria-hidden="true">—</span>
-                <span class="sr-only">Sem trimestre</span>
-              }
-            </span>
+              </span>
+            } @else {
+              <span class="text-xs text-[var(--text-muted)]" aria-hidden="true">—</span>
+              <span class="sr-only">Sem trimestre</span>
+            }
           </ng-template>
 
           <ng-template lmdCell="lesson" let-video>
-                    @if (editingVideoId() === video.id) {
-                      <div class="space-y-1.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <input
-                            type="text"
-                            [attr.data-testid]="'lesson-input-' + video.id"
-                            [attr.aria-label]="'Editar lesson_key de ' + video.title"
-                            [attr.aria-invalid]="lessonValidationError() ? 'true' : null"
-                            [value]="lessonKeyDraft()"
-                            (input)="onLessonDraftInput($event)"
-                            placeholder="YYYY-Q#-L##"
-                            class="tabular-nums min-h-[44px] w-36 rounded-lg border bg-[var(--bg-surface)] px-3 text-xs font-mono text-[var(--text-primary)]"
-                            [class.border-[var(--status-danger)]]="!!lessonValidationError()"
-                            [class.border-[var(--border-control)]]="!lessonValidationError()"
-                          />
-                          <button
-                            type="button"
-                            [attr.data-testid]="'save-lesson-' + video.id"
-                            [disabled]="savingId() === video.id"
-                            (click)="saveLessonKey(video)"
-                            class="min-h-[44px] rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-3 text-xs font-bold text-[var(--text-on-action)]"
-                          >
-                            Salvar
-                          </button>
-                          <button
-                            type="button"
-                            (click)="cancelEditLesson()"
-                            class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-3 text-xs font-bold text-[var(--text-primary)]"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                        @if (lessonValidationError()) {
-                          <p role="alert" class="text-xs font-semibold text-[var(--status-danger)]">
-                            {{ lessonValidationError() }}
-                          </p>
-                        }
-                      </div>
-                    } @else {
-                      <div class="flex items-center gap-2">
-                        <span class="tabular-nums font-mono text-xs text-[var(--text-primary)]">
-                          @if (video.lesson_key) {
-                            {{ video.lesson_key }}
-                          } @else {
-                            <span aria-hidden="true">—</span>
-                            <span class="sr-only">Sem vínculo</span>
-                          }
-                        </span>
-                        <button
-                          type="button"
-                          [attr.data-testid]="'edit-lesson-' + video.id"
-                          [attr.aria-label]="'Editar vínculo lesson_key de ' + video.title"
-                          (click)="startEditLesson(video)"
-                          class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-subtle)] px-3 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                        >
-                          Editar
-                        </button>
-                      </div>
+            @if (editingVideoId() === video.id) {
+              <div
+                class="flex flex-col gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5 shadow-[var(--shadow-card)]"
+                [attr.data-testid]="'lesson-picker-' + video.id"
+              >
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select
+                    [attr.data-testid]="'lesson-year-' + video.id"
+                    aria-label="Ano da lição"
+                    [value]="lessonYearDraft()"
+                    (change)="onLessonYearChange($event)"
+                    class="tabular-nums h-8 rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-2 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    @for (year of yearOptions; track year) {
+                      <option [value]="year" [selected]="lessonYearDraft() === year">{{ year }}</option>
                     }
+                  </select>
+
+                  <select
+                    [attr.data-testid]="'lesson-quarter-' + video.id"
+                    aria-label="Trimestre da lição"
+                    [value]="lessonQuarterDraft()"
+                    (change)="onLessonQuarterChange($event)"
+                    class="tabular-nums h-8 rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-2 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    @for (q of quarterOptions; track q.value) {
+                      <option [value]="q.value" [selected]="lessonQuarterDraft() === q.value">{{ q.label }}</option>
+                    }
+                  </select>
+
+                  <select
+                    [attr.data-testid]="'lesson-week-' + video.id"
+                    aria-label="Número da lição"
+                    [value]="lessonWeekDraft()"
+                    (change)="onLessonWeekChange($event)"
+                    class="tabular-nums h-8 rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-2 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    @for (l of lessonOptions; track l) {
+                      <option [value]="l" [selected]="lessonWeekDraft() === l">L{{ l }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <span class="tabular-nums rounded-md bg-[var(--accent-amber-tint)] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[var(--brand-action)]">
+                    {{ composedLessonKey() }}
+                  </span>
+
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      [attr.data-testid]="'save-lesson-' + video.id"
+                      [disabled]="savingId() === video.id"
+                      (click)="saveLessonKey(video)"
+                      title="Salvar vínculo"
+                      class="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--brand-action)] px-2.5 text-[11px] font-bold text-[var(--text-on-action)] hover:bg-[var(--brand-action-hover)] disabled:opacity-50"
+                    >
+                      <lmd-icon name="check" [size]="13" />
+                      Salvar
+                    </button>
+                    @if (video.lesson_key) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'clear-lesson-' + video.id"
+                        [disabled]="savingId() === video.id"
+                        (click)="clearLessonKey(video)"
+                        title="Remover código da lição"
+                        aria-label="Remover vínculo de lição"
+                        class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--status-danger)] hover:bg-[var(--accent-wine-tint)] disabled:opacity-50"
+                      >
+                        <lmd-icon name="trash" [size]="13" />
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      (click)="cancelEditLesson()"
+                      title="Cancelar"
+                      aria-label="Cancelar edição"
+                      class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)] hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)]"
+                    >
+                      <lmd-icon name="close" [size]="13" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                @if (video.lesson_key) {
+                  <span class="tabular-nums rounded-md bg-[var(--accent-amber-tint)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--text-primary)]">
+                    {{ video.lesson_key }}
+                  </span>
+                } @else {
+                  <span class="text-xs text-[var(--text-muted)]" aria-hidden="true">—</span>
+                  <span class="sr-only">Sem vínculo</span>
+                }
+                <button
+                  type="button"
+                  [attr.data-testid]="'edit-lesson-' + video.id"
+                  [attr.aria-label]="'Editar vínculo de lição de ' + video.title"
+                  [title]="video.lesson_key ? 'Alterar código da lição' : 'Definir código da lição'"
+                  (click)="startEditLesson(video)"
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-warm)] hover:text-[var(--brand-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+                >
+                  <lmd-icon name="edit" [size]="14" />
+                </button>
+              </div>
+            }
           </ng-template>
 
           <ng-template lmdCell="published" let-video>
-            <span class="tabular-nums text-xs text-[var(--text-muted)]">{{ formatDate(video.published_at) }}</span>
+            <span class="tabular-nums whitespace-nowrap text-xs text-[var(--text-muted)]">{{ formatDate(video.published_at) }}</span>
           </ng-template>
 
           <ng-template lmdCell="active" let-video>
@@ -294,7 +343,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
               [attr.aria-label]="'Alternar status ativo de ' + video.title"
               [disabled]="savingId() === video.id"
               (click)="toggleActive(video)"
-              class="inline-flex min-h-[44px] min-w-[76px] items-center justify-center rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
+              class="inline-flex min-h-[40px] min-w-[76px] items-center justify-center whitespace-nowrap rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
               [class.bg-[var(--bg-surface)]]="video.is_active"
               [class.text-[var(--status-success)]]="video.is_active"
               [class.border-[var(--status-success)]]="video.is_active"
@@ -321,7 +370,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
         [open]="historyModalOpen()"
         (openChange)="historyModalOpen.set($event)"
         title="Importar Histórico das 27 Playlists"
-        description="Esta operação administrativa executa lotes idempotentes (<= 400 ops/batch) via YouTube Data API v3."
+        description="Sincroniza o acervo histórico das 27 playlists trimestrais do canal no YouTube sem duplicar registros."
         size="md"
       >
         <div class="space-y-4">
@@ -353,6 +402,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
 })
 export class AdminVideosComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
 
   readonly isAdmin = this.adminApi.isAdmin;
@@ -374,17 +424,43 @@ export class AdminVideosComponent implements OnInit {
   readonly cursorStack = signal<readonly string[]>([]);
   readonly currentCursor = signal<string | undefined>(undefined);
   readonly nextCursor = signal<string | null>(null);
+  readonly sort = signal<SortState | null>(null);
 
   readonly editingVideoId = signal<string | null>(null);
-  readonly lessonKeyDraft = signal<string>('');
-  readonly lessonValidationError = signal<string>('');
+  readonly lessonYearDraft = signal<number>(new Date().getFullYear());
+  readonly lessonQuarterDraft = signal<number>(Math.floor(new Date().getMonth() / 3) + 1);
+  readonly lessonWeekDraft = signal<string>('01');
+
+  readonly yearOptions: readonly number[] = (() => {
+    const current = new Date().getFullYear();
+    const years: number[] = [];
+    for (let y = current + 1; y >= 2020; y--) {
+      years.push(y);
+    }
+    return years;
+  })();
+  readonly quarterOptions: readonly { value: number; label: string }[] = [
+    { value: 1, label: '1º Trim (Q1)' },
+    { value: 2, label: '2º Trim (Q2)' },
+    { value: 3, label: '3º Trim (Q3)' },
+    { value: 4, label: '4º Trim (Q4)' },
+  ];
+  readonly lessonOptions: readonly string[] = Array.from({ length: 14 }, (_, i) =>
+    String(i + 1).padStart(2, '0'),
+  );
+  readonly composedLessonKey = computed(
+    () => `${this.lessonYearDraft()}-Q${this.lessonQuarterDraft()}-L${this.lessonWeekDraft()}`,
+  );
+  readonly composedQuarterKey = computed(
+    () => `${this.lessonYearDraft()}-Q${this.lessonQuarterDraft()}`,
+  );
   readonly columns: readonly DataColumn<VideoItem>[] = [
-    { id: 'video', header: 'Vídeo', value: (v) => v.title },
-    { id: 'format', header: 'Formato', value: (v) => (v.is_short ? 'Short' : 'Aula') },
-    { id: 'quarter', header: 'Trimestre', value: (v) => v.quarter_key ?? null },
-    { id: 'lesson', header: 'Vínculo lesson_key', value: (v) => v.lesson_key ?? null },
-    { id: 'published', header: 'Publicado', align: 'end', value: (v) => v.published_at },
-    { id: 'active', header: 'Ativo', align: 'end', value: (v) => (v.is_active ? 'Ativo' : 'Oculto') },
+    { id: 'video', header: 'Vídeo', sortable: true, value: (v) => v.title },
+    { id: 'format', header: 'Formato', sortable: true, value: (v) => (v.is_short ? 'Short' : 'Aula') },
+    { id: 'quarter', header: 'Trimestre', sortable: true, value: (v) => v.quarter_key ?? null },
+    { id: 'lesson', header: 'Código da lição', sortable: true, value: (v) => v.lesson_key ?? null },
+    { id: 'published', header: 'Publicado', sortable: true, align: 'end', value: (v) => v.published_at },
+    { id: 'active', header: 'Status', sortable: true, align: 'end', value: (v) => (v.is_active ? 'Ativo' : 'Oculto') },
   ];
   readonly rowId = (video: VideoItem): string => video.id;
 
@@ -396,6 +472,7 @@ export class AdminVideosComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.listSubscription?.unsubscribe());
     this.loadVideos();
   }
 
@@ -489,7 +566,10 @@ export class AdminVideosComponent implements OnInit {
     this.adminApi.syncYoutubeIncremental().subscribe({
       next: (res) => {
         this.syncing.set(false);
-        this.toast.success(`Sincronização YouTube concluída (${res.synced} vídeo(s)).`);
+        const synced = res.synced_count ?? res.synced ?? 0;
+        const drafts = res.created_draft_bundles ?? 0;
+        const suffix = drafts > 0 ? ` · ${drafts} rascunho(s) de material criado(s)` : '';
+        this.toast.success(`Sincronização YouTube concluída (${synced} vídeo(s)${suffix}).`);
         this.loadVideos();
       },
       error: () => {
@@ -505,7 +585,8 @@ export class AdminVideosComponent implements OnInit {
       next: (res) => {
         this.importingHistory.set(false);
         this.historyModalOpen.set(false);
-        this.toast.success(`Importação histórica concluída (${res.synced} vídeo(s)).`);
+        const synced = res.synced_count ?? res.synced ?? 0;
+        this.toast.success(`Importação histórica concluída (${synced} vídeo(s)).`);
         this.loadVideos();
       },
       error: () => {
@@ -517,43 +598,90 @@ export class AdminVideosComponent implements OnInit {
 
   startEditLesson(video: VideoItem): void {
     this.editingVideoId.set(video.id);
-    this.lessonKeyDraft.set(video.lesson_key ?? '');
-    this.lessonValidationError.set('');
+    if (video.lesson_key && LESSON_KEY_REGEX.test(video.lesson_key)) {
+      const [yStr, qStr, lStr] = video.lesson_key.split('-');
+      this.lessonYearDraft.set(Number(yStr));
+      this.lessonQuarterDraft.set(Number(qStr.slice(1)));
+      this.lessonWeekDraft.set(lStr.slice(1));
+      return;
+    }
+
+    const published = video.published_at ? new Date(video.published_at) : new Date();
+    const validDate = Number.isNaN(published.getTime()) ? new Date() : published;
+    const defaultYear = validDate.getFullYear();
+    const defaultQuarter = Math.floor(validDate.getMonth() / 3) + 1;
+    const titleLessonMatch = /li[çc][ãa]o\s*(\d{1,2})/i.exec(video.title); // nosec: RegExp.exec, não é child_process
+    const parsedWeek = titleLessonMatch
+      ? Math.min(14, Math.max(1, Number(titleLessonMatch[1])))
+      : 1;
+
+    this.lessonYearDraft.set(
+      this.yearOptions.includes(defaultYear) ? defaultYear : this.yearOptions[0],
+    );
+    this.lessonQuarterDraft.set(defaultQuarter);
+    this.lessonWeekDraft.set(String(parsedWeek).padStart(2, '0'));
   }
 
   cancelEditLesson(): void {
     this.editingVideoId.set(null);
-    this.lessonKeyDraft.set('');
-    this.lessonValidationError.set('');
   }
 
-  onLessonDraftInput(event: Event): void {
-    const val = (event.target as HTMLInputElement).value.toUpperCase();
-    this.lessonKeyDraft.set(val);
-    this.lessonValidationError.set('');
+  onLessonYearChange(event: Event): void {
+    this.lessonYearDraft.set(Number((event.target as HTMLSelectElement).value));
+  }
+
+  onLessonQuarterChange(event: Event): void {
+    this.lessonQuarterDraft.set(Number((event.target as HTMLSelectElement).value));
+  }
+
+  onLessonWeekChange(event: Event): void {
+    this.lessonWeekDraft.set((event.target as HTMLSelectElement).value);
   }
 
   saveLessonKey(video: VideoItem): void {
-    const trimmed = this.lessonKeyDraft().trim();
-    if (trimmed !== '' && !LESSON_KEY_REGEX.test(trimmed)) {
-      this.lessonValidationError.set('Formato inválido. Use YYYY-Q#-L## (ex.: 2026-Q4-L10).');
-      return;
-    }
-
-    const nextLessonKey = trimmed === '' ? null : trimmed;
+    const nextLessonKey = this.composedLessonKey();
+    const nextQuarterKey = this.composedQuarterKey();
     this.savingId.set(video.id);
-    this.adminApi.updateVideo(video.id, { lesson_key: nextLessonKey }).subscribe({
+    this.adminApi
+      .updateVideo(video.id, { lesson_key: nextLessonKey, quarter_key: nextQuarterKey })
+      .subscribe({
+        next: (updated) => {
+          this.savingId.set(null);
+          this.editingVideoId.set(null);
+          const resolvedQuarter = updated.quarter_key ?? nextQuarterKey;
+          this.videos.update((list) =>
+            list.map((item) =>
+              item.id === video.id
+                ? { ...item, ...updated, quarter_key: resolvedQuarter }
+                : item,
+            ),
+          );
+          if (resolvedQuarter && !this.availableQuarters().includes(resolvedQuarter)) {
+            this.availableQuarters.update((qs) => [...qs, resolvedQuarter].sort().reverse());
+          }
+          this.toast.success(`Vínculo atualizado (${nextLessonKey}).`);
+        },
+        error: () => {
+          this.savingId.set(null);
+          this.toast.danger('Não foi possível salvar o vínculo da lição.', { durationMs: 0 });
+        },
+      });
+  }
+
+  clearLessonKey(video: VideoItem): void {
+    this.savingId.set(video.id);
+    this.adminApi.updateVideo(video.id, { lesson_key: null }).subscribe({
       next: (updated) => {
         this.savingId.set(null);
         this.editingVideoId.set(null);
         this.videos.update((list) =>
           list.map((item) => (item.id === video.id ? { ...item, ...updated } : item)),
         );
-        this.toast.success('Vínculo lesson_key atualizado.');
+        this.toast.success('Vínculo da lição removido.');
       },
       error: () => {
         this.savingId.set(null);
-        this.toast.danger('Não foi possível salvar o vínculo lesson_key.', { durationMs: 0 });
+        this.toast.danger('Não foi possível remover o vínculo da lição.', { durationMs: 0 });
       },
     });
   }

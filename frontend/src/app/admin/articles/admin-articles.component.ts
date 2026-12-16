@@ -1,16 +1,25 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
+  HostListener,
   inject,
+  Injector,
   OnInit,
+  SecurityContext,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DomSanitizer } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
-import { finalize, firstValueFrom, Subscription } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { finalize, firstValueFrom, skip, Subscription } from 'rxjs';
 import { ArticlePillar, ArticleSummary } from '../../core/services/article.service';
 import { ARTICLE_PILLARS, getPillarLabel } from '../../features/articles/article-content.utils';
 import { ArticleRichTextComponent } from '../../features/articles/article-rich-text.component';
@@ -19,14 +28,15 @@ import {
   DataColumn,
   FormSection,
   LmdBulkDirective,
-  LmdFormLayoutComponent,
   LmdCellDirective,
   LmdDataTableComponent,
+  LmdFormLayoutComponent,
   LmdIconComponent,
   LmdPageHeaderComponent,
   LmdRowActionsDirective,
   LmdSelectComponent,
   type LmdSelectOption,
+  LmdStatusPillComponent,
   ModalComponent,
   PillButtonComponent,
   runBulk,
@@ -54,6 +64,7 @@ interface ArticleFormState {
   pillar: ArticlePillar | string;
   series_id: string;
   lesson_key: string;
+  video_url: string;
   highlights: string[];
   is_active: boolean;
 }
@@ -71,9 +82,19 @@ function createEmptyArticleForm(): ArticleFormState {
     pillar: 'exegese',
     series_id: '',
     lesson_key: '',
+    video_url: '',
     highlights: [],
     is_active: false,
   };
+}
+
+function slugifyTitle(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 function splitCsvField(raw: string): string[] {
@@ -94,6 +115,7 @@ function splitCsvField(raw: string): string[] {
     LmdPageHeaderComponent,
     FormsModule,
     LmdSelectComponent,
+    LmdStatusPillComponent,
     PillButtonComponent,
     SearchBarComponent,
     LmdDataTableComponent,
@@ -106,6 +128,70 @@ function splitCsvField(raw: string): string[] {
     ArticleRichTextComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .lmd-editor-shell {
+      border: 1px solid var(--border-control);
+      border-radius: 0.875rem;
+      overflow: hidden;
+      background-color: var(--bg-surface);
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .lmd-editor-shell:focus-within {
+      border-color: var(--brand-accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-accent) 18%, transparent);
+    }
+    .lmd-editor-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.125rem;
+      padding: 0.4rem 0.6rem;
+      background-color: var(--bg-surface-warm);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .lmd-editor-tool {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      height: 2rem;
+      padding: 0 0.55rem;
+      border-radius: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .lmd-editor-tool:hover {
+      background-color: var(--accent-amber-tint);
+      color: var(--brand-accent);
+    }
+    .lmd-editor-sep {
+      width: 1px;
+      height: 1.25rem;
+      margin: 0 0.25rem;
+      background-color: var(--border-subtle);
+    }
+    .lmd-visual-editor {
+      min-height: 22rem;
+      max-height: 34rem;
+      overflow-y: auto;
+      outline: none;
+      background-color: var(--bg-surface);
+    }
+    .lmd-visual-editor:empty::before {
+      content: attr(data-placeholder);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .lmd-visual-editor h1 { font-size: 1.5rem; font-weight: 800; margin: 0.85rem 0 0.5rem; line-height: 1.25; color: var(--text-primary); }
+    .lmd-visual-editor h2 { font-size: 1.25rem; font-weight: 800; margin: 1.1rem 0 0.4rem; line-height: 1.3; color: var(--text-primary); }
+    .lmd-visual-editor h3 { font-size: 1.05rem; font-weight: 700; margin: 0.9rem 0 0.35rem; color: var(--text-primary); }
+    .lmd-visual-editor p { margin: 0.55rem 0; line-height: 1.7; }
+    .lmd-visual-editor blockquote { border-left: 3px solid var(--brand-accent); background-color: var(--accent-wine-tint); padding: 0.4rem 0.85rem; margin: 0.75rem 0; border-radius: 0 0.5rem 0.5rem 0; font-style: italic; color: var(--text-primary); }
+    .lmd-visual-editor ul { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+    .lmd-visual-editor ol { list-style: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+    .lmd-visual-editor mark { background-color: var(--accent-amber-tint); color: var(--text-primary); padding: 0.05rem 0.25rem; border-radius: 0.25rem; }
+  `,
   template: `
     <div class="space-y-6">
       <lmd-page-header
@@ -134,7 +220,7 @@ function splitCsvField(raw: string): string[] {
             <div class="w-full max-w-sm">
               <lmd-search-bar
                 label="Buscar artigos"
-                placeholder="Buscar por título, livro bíblico ou lesson_key..."
+                placeholder="Buscar por título, livro bíblico ou código da lição..."
                 [(value)]="searchQuery"
                 (searchChange)="onSearchChange($event)"
               />
@@ -210,15 +296,19 @@ function splitCsvField(raw: string): string[] {
           <ng-template lmdCell="status" let-article>
             <button
               type="button"
+              [disabled]="togglingId() === article.id"
+              [attr.aria-label]="(article.is_active ? 'Mover para rascunho: ' : 'Publicar artigo: ') + article.title"
               (click)="onToggleStatus(article)"
-              class="inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-extrabold"
-              [class.border-[var(--status-success)]]="article.is_active"
-              [class.text-[var(--status-success)]]="article.is_active"
-              [class.border-[var(--border-control)]]="!article.is_active"
-              [class.text-[var(--text-muted)]]="!article.is_active"
+              class="inline-flex min-h-[44px] items-center rounded-full px-1 transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)] disabled:opacity-50"
             >
-              {{ article.is_active ? 'Publicado' : 'Rascunho' }}
+              <lmd-status-pill [tone]="article.is_active ? 'success' : 'neutral'">
+                {{ article.is_active ? 'Publicado' : 'Rascunho' }}
+              </lmd-status-pill>
             </button>
+          </ng-template>
+
+          <ng-template lmdCell="updated" let-article>
+            <span class="tabular-nums text-xs text-[var(--text-muted)]">{{ formatUpdated(article.updated_at) }}</span>
           </ng-template>
 
           <ng-template lmdRowActions let-article>
@@ -245,18 +335,18 @@ function splitCsvField(raw: string): string[] {
           </ng-template>
 
           <ng-template lmdBulk let-ids>
-            <lmd-pill-button variant="dark" size="sm" (clicked)="bulkSetActive(true, ids)">
+            <lmd-pill-button variant="amber" size="sm" (clicked)="bulkSetActive(true, ids)">
               Publicar ({{ ids.length }})
             </lmd-pill-button>
-            <lmd-pill-button variant="ghost" size="sm" (clicked)="bulkSetActive(false, ids)">
+            <lmd-pill-button variant="inverse" size="sm" (clicked)="bulkSetActive(false, ids)">
               Mover para rascunho
             </lmd-pill-button>
             @if (bulkResult(); as result) {
               @if (result.failed.length) {
-                <p role="status" class="text-xs font-bold text-[var(--text-primary)]">
+                <p role="status" class="text-xs font-bold text-[var(--text-on-sculpt)]">
                   {{ result.failed.length }} falharam.
                 </p>
-                <lmd-pill-button variant="ghost" size="sm" (clicked)="retryFailedBulk()">
+                <lmd-pill-button variant="inverse" size="sm" (clicked)="retryFailedBulk()">
                   Tentar novamente
                 </lmd-pill-button>
               }
@@ -267,10 +357,10 @@ function splitCsvField(raw: string): string[] {
         <form (ngSubmit)="onSaveArticle()" (keydown.enter)="blockImplicitSubmit($event)" [attr.aria-busy]="loadingArticle()" class="space-y-6">
           <lmd-form-layout [sections]="formSections">
             <div class="space-y-5">
-            <section id="dados" class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="dados" class="scroll-mt-20 space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Dados Editoriais & Taxonomia</h2>
 
-              <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label for="art-title" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                     Título *
@@ -281,39 +371,67 @@ function splitCsvField(raw: string): string[] {
                     type="text"
                     required
                     [ngModel]="form().title"
-                    (ngModelChange)="patchForm('title', $event)"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    (ngModelChange)="onTitleChange($event)"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
                 <div>
-                  <label for="art-slug" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                    Slug URL
-                  </label>
+                  <div class="mb-1 flex items-center justify-between gap-2">
+                    <label for="art-slug" class="block text-xs font-bold text-[var(--text-primary)]">
+                      Slug URL <span class="font-normal text-[var(--text-muted)]">(automático)</span>
+                    </label>
+                    @if (slugManuallyEdited()) {
+                      <button
+                        type="button"
+                        (click)="regenerateSlug()"
+                        class="text-[11px] font-bold text-[var(--brand-accent)] hover:underline"
+                      >
+                        Gerar do título
+                      </button>
+                    }
+                  </div>
                   <input
                     id="art-slug"
                     name="slug"
                     type="text"
                     [ngModel]="form().slug"
-                    (ngModelChange)="patchForm('slug', $event)"
-                    placeholder="salmos-119-lamed"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    (ngModelChange)="onSlugChange($event)"
+                    placeholder="gerado-automaticamente-do-titulo"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label for="art-subtitle" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                  Subtítulo
-                </label>
-                <input
-                  id="art-subtitle"
-                  name="subtitle"
-                  type="text"
-                  [ngModel]="form().subtitle"
-                  (ngModelChange)="patchForm('subtitle', $event)"
-                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-                />
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label for="art-subtitle" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Subtítulo
+                  </label>
+                  <input
+                    id="art-subtitle"
+                    name="subtitle"
+                    type="text"
+                    [ngModel]="form().subtitle"
+                    (ngModelChange)="patchForm('subtitle', $event)"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div>
+                  <label for="art-tags" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Tags (separadas por vírgula)
+                  </label>
+                  <input
+                    id="art-tags"
+                    name="tags"
+                    type="text"
+                    [ngModel]="tagsText()"
+                    (ngModelChange)="tagsText.set($event)"
+                    placeholder="exegese, santuário, esperança"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
               </div>
 
               <div>
@@ -327,11 +445,11 @@ function splitCsvField(raw: string): string[] {
                   required
                   [ngModel]="form().summary"
                   (ngModelChange)="patchForm('summary', $event)"
-                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+                  class="w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)]"
                 ></textarea>
               </div>
 
-              <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label for="art-pillar" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                     Pilar *
@@ -357,30 +475,13 @@ function splitCsvField(raw: string): string[] {
                     required
                     [ngModel]="form().author"
                     (ngModelChange)="patchForm('author', $event)"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-                  />
-                </div>
-              </div>
-
-              <div class="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label for="art-books" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                    Livros bíblicos (books[])
-                  </label>
-                  <input
-                    id="art-books"
-                    name="books"
-                    type="text"
-                    [ngModel]="booksText()"
-                    (ngModelChange)="booksText.set($event)"
-                    placeholder="Salmos, Daniel"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
                 <div>
                   <label for="art-series" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                    Série (series_id)
+                    Série
                   </label>
                   <input
                     id="art-series"
@@ -389,13 +490,30 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="form().series_id"
                     (ngModelChange)="patchForm('series_id', $event)"
                     placeholder="profecias-daniel"
-                    class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+
+              <div class="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label for="art-books" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Livros bíblicos
+                  </label>
+                  <input
+                    id="art-books"
+                    name="books"
+                    type="text"
+                    [ngModel]="booksText()"
+                    (ngModelChange)="booksText.set($event)"
+                    placeholder="Salmos, Daniel"
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
                   />
                 </div>
 
                 <div>
                   <label for="art-lesson-key" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                    lesson_key
+                    Código da lição
                   </label>
                   <input
                     id="art-lesson-key"
@@ -404,31 +522,38 @@ function splitCsvField(raw: string): string[] {
                     [ngModel]="form().lesson_key"
                     (ngModelChange)="patchForm('lesson_key', $event)"
                     placeholder="2026-Q4-L10"
-                    class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                    class="tabular-nums h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div>
+                  <label for="art-video-url" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    URL do vídeo (opcional)
+                  </label>
+                  <input
+                    id="art-video-url"
+                    name="video_url"
+                    type="url"
+                    [ngModel]="form().video_url"
+                    (ngModelChange)="patchForm('video_url', $event)"
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    class="h-10 w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label for="art-tags" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                  Tags (separadas por vírgula)
-                </label>
-                <input
-                  id="art-tags"
-                  name="tags"
-                  type="text"
-                  [ngModel]="tagsText()"
-                  (ngModelChange)="tagsText.set($event)"
-                  placeholder="exegese, santuário, esperança"
-                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-                />
-              </div>
-
               <!-- Highlights -->
-              <div class="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-                <label for="art-highlight-input" class="block text-xs font-bold text-[var(--text-primary)]">
-                  Destaques do estudo (highlights)
-                </label>
+              <div class="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="art-highlight-input" class="block text-xs font-bold text-[var(--text-primary)]">
+                    Destaques do estudo
+                  </label>
+                  @if (form().highlights.length > 0) {
+                    <span class="rounded-full bg-[var(--accent-wine-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-accent)]">
+                      {{ form().highlights.length }}
+                    </span>
+                  }
+                </div>
                 <div class="flex gap-2">
                   <input
                     id="art-highlight-input"
@@ -438,25 +563,33 @@ function splitCsvField(raw: string): string[] {
                     [ngModelOptions]="{ standalone: true }"
                     (keydown.enter)="$event.preventDefault(); addHighlight()"
                     placeholder="Adicionar frase-chave ou destaque..."
-                    class="min-h-[44px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
+                    class="h-9 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
                   />
-                  <lmd-pill-button variant="ghost" size="sm" (clicked)="addHighlight()">
+                  <button
+                    type="button"
+                    (click)="addHighlight()"
+                    class="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--accent-amber-tint)] hover:text-[var(--brand-accent)]"
+                  >
+                    <lmd-icon name="plus" [size]="14" />
                     Adicionar
-                  </lmd-pill-button>
+                  </button>
                 </div>
 
                 @if (form().highlights.length > 0) {
-                  <ul class="space-y-1.5 pt-1">
+                  <ul class="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                     @for (hl of form().highlights; track $index; let idx = $index) {
-                      <li class="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs">
-                        <span class="text-[var(--text-primary)]">{{ hl }}</span>
+                      <li class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                        <span class="flex items-center gap-2 text-[var(--text-primary)]">
+                          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-amber-tint)] text-[10px] font-extrabold text-[var(--brand-action)]">{{ idx + 1 }}</span>
+                          <span>{{ hl }}</span>
+                        </span>
                         <button
                           type="button"
                           aria-label="Remover destaque"
                           (click)="removeHighlight(idx)"
-                          class="min-h-[32px] min-w-[32px] rounded-full font-bold text-[var(--status-danger)] hover:bg-[var(--bg-surface-warm)]"
+                          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--status-danger)] hover:bg-[var(--accent-wine-tint)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
                         >
-                          ✕
+                          <lmd-icon name="close" [size]="14" />
                         </button>
                       </li>
                     }
@@ -466,79 +599,182 @@ function splitCsvField(raw: string): string[] {
             </section>
 
             <!-- Editor Rich Text -->
-            <section id="conteudo" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="conteudo" class="scroll-mt-20 space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Editor Rich Text</h2>
-                <span class="text-xs font-semibold text-[var(--text-muted)]">
-                  Sanitização dupla (AST sem bypassSecurityTrustHtml + nh3 no backend)
-                </span>
+                <div>
+                  <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Conteúdo do Artigo</h2>
+                  <p class="text-xs font-semibold text-[var(--text-muted)]">
+                    HTML seguro · referências bíblicas destacadas automaticamente
+                  </p>
+                </div>
+
+                <div class="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-control)] bg-[var(--bg-canvas)] p-1" role="group" aria-label="Modo do editor">
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="editorView() === 'visual'"
+                    (click)="setEditorView('visual')"
+                    class="inline-flex h-8 items-center rounded-full px-3 text-xs font-bold leading-none transition-colors"
+                    [class.bg-[var(--brand-action)]]="editorView() === 'visual'"
+                    [class.text-[var(--text-on-action)]]="editorView() === 'visual'"
+                    [class.text-[var(--text-primary)]]="editorView() !== 'visual'"
+                  >
+                    Visual
+                  </button>
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="editorView() === 'html'"
+                    (click)="setEditorView('html')"
+                    class="inline-flex h-8 items-center rounded-full px-3 text-xs font-bold leading-none transition-colors"
+                    [class.bg-[var(--brand-action)]]="editorView() === 'html'"
+                    [class.text-[var(--text-on-action)]]="editorView() === 'html'"
+                    [class.text-[var(--text-primary)]]="editorView() !== 'html'"
+                  >
+                    HTML
+                  </button>
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="editorView() === 'preview'"
+                    (click)="setEditorView('preview')"
+                    class="inline-flex h-8 items-center rounded-full px-3 text-xs font-bold leading-none transition-colors"
+                    [class.bg-[var(--brand-action)]]="editorView() === 'preview'"
+                    [class.text-[var(--text-on-action)]]="editorView() === 'preview'"
+                    [class.text-[var(--text-primary)]]="editorView() !== 'preview'"
+                  >
+                    Pré-visualizar
+                  </button>
+                </div>
               </div>
 
-              <div class="flex flex-wrap gap-1.5" role="toolbar" aria-label="Formatação Rich Text">
-                <button
-                  type="button"
-                  (click)="wrapSelection('<h2>', '</h2>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  H2
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<h3>', '</h3>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  H3
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<strong>', '</strong>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  Negrito
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<em>', '</em>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  Itálico
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<blockquote>', '</blockquote>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  Citação
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<mark>', '</mark>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  Destaque
-                </button>
-                <button
-                  type="button"
-                  (click)="wrapSelection('<ul><li>', '</li></ul>')"
-                  class="min-h-[36px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-                >
-                  Lista
-                </button>
-              </div>
+              @if (editorView() !== 'preview') {
+                <div class="lmd-editor-shell">
+                  <div class="lmd-editor-toolbar" role="toolbar" aria-label="Formatação Rich Text">
+                    <button
+                      type="button"
+                      title="Título de seção (H2)"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<h2>', '</h2>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="heading-2" [size]="15" />
+                      <span>H2</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Subtítulo (H3)"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<h3>', '</h3>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="heading-3" [size]="15" />
+                      <span>H3</span>
+                    </button>
 
-              <div>
-                <label for="art-content" class="sr-only">Conteúdo do artigo</label>
-                <textarea
-                  #contentEditor
-                  id="art-content"
-                  name="content"
-                  rows="12"
-                  [ngModel]="form().content"
-                  (ngModelChange)="patchForm('content', $event)"
-                  placeholder="<p>Escreva o estudo aqui. Referências como Salmos 119:105 serão destacadas automaticamente...</p>"
-                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
-                ></textarea>
-              </div>
+                    <span class="lmd-editor-sep" aria-hidden="true"></span>
+
+                    <button
+                      type="button"
+                      title="Negrito"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<strong>', '</strong>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="bold" [size]="15" />
+                      <span>Negrito</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Itálico"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<em>', '</em>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="italic" [size]="15" />
+                      <span>Itálico</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Destaque de texto"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<mark>', '</mark>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="highlighter" [size]="15" />
+                      <span>Destaque</span>
+                    </button>
+
+                    <span class="lmd-editor-sep" aria-hidden="true"></span>
+
+                    <button
+                      type="button"
+                      title="Bloco de citação"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<blockquote>', '</blockquote>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="quote" [size]="15" />
+                      <span>Citação</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Lista com marcadores"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<ul><li>', '</li></ul>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="list" [size]="15" />
+                      <span>Lista</span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Lista numerada"
+                      (mousedown)="$event.preventDefault()"
+                      (click)="wrapSelection('<ol><li>', '</li></ol>')"
+                      class="lmd-editor-tool"
+                    >
+                      <lmd-icon name="list-ordered" [size]="15" />
+                      <span>Numerada</span>
+                    </button>
+                  </div>
+
+                  @if (editorView() === 'visual') {
+                    <div
+                      #visualEditor
+                      id="art-content-visual"
+                      contenteditable="true"
+                      role="textbox"
+                      aria-multiline="true"
+                      aria-label="Conteúdo do artigo"
+                      data-placeholder="Escreva o estudo aqui. Use a barra acima para títulos, negrito, citações e listas..."
+                      (input)="onVisualEditorInput($event)"
+                      class="lmd-visual-editor w-full p-5 text-[15px] text-[var(--text-primary)]"
+                    ></div>
+                  } @else {
+                    <div>
+                      <label for="art-content" class="sr-only">Conteúdo do artigo em HTML</label>
+                      <textarea
+                        #contentEditor
+                        id="art-content"
+                        name="content"
+                        rows="16"
+                        [ngModel]="form().content"
+                        (ngModelChange)="patchForm('content', $event)"
+                        placeholder="<p>Escreva o estudo aqui. Referências como Salmos 119:105 serão destacadas automaticamente...</p>"
+                        class="block w-full bg-[var(--bg-surface)] p-4 font-mono text-xs leading-relaxed text-[var(--text-primary)] focus:outline-none"
+                      ></textarea>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="min-h-[22rem] max-h-[34rem] overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-5">
+                  @if (form().content.trim()) {
+                    <lmd-article-rich-text [content]="form().content" [fontSizeRem]="0.98" />
+                  } @else {
+                    <p class="text-xs text-[var(--text-muted)]">
+                      Digite no editor para visualizar o texto formatado e as referências bíblicas destacadas.
+                    </p>
+                  }
+                </div>
+              }
 
             </section>
             </div>
@@ -562,12 +798,12 @@ function splitCsvField(raw: string): string[] {
               </section>
 
             <!-- Capa WebP client-side -->
-            <section id="midia" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="midia" class="scroll-mt-20 space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-base font-extrabold text-[var(--text-primary)]">
-                Capa & Otimização WebP (Canvas)
+                Capa & Otimização WebP
               </h2>
               <p class="text-xs text-[var(--text-muted)]">
-                Imagens são redimensionadas (máx. 1600×900) e convertidas para WebP no navegador antes do upload.
+                Imagens são redimensionadas (máx. 1600×900) e convertidas para WebP no navegador antes do envio.
               </p>
 
               <div>
@@ -575,7 +811,7 @@ function splitCsvField(raw: string): string[] {
                   for="art-cover-file"
                   class="mb-1.5 block text-xs font-bold text-[var(--text-primary)]"
                 >
-                  Selecionar imagem para conversão WebP
+                  Selecionar imagem de capa
                 </label>
                 <input
                   id="art-cover-file"
@@ -596,7 +832,7 @@ function splitCsvField(raw: string): string[] {
 
               <div>
                 <label for="art-cover-url" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                  URL da capa (Storage)
+                  URL da capa
                 </label>
                 <input
                   id="art-cover-url"
@@ -616,7 +852,7 @@ function splitCsvField(raw: string): string[] {
             >
               <div class="flex items-center justify-between gap-2">
                 <h2 class="text-base font-extrabold text-[var(--text-primary)]">
-                  Preview Open Graph
+                  Preview de Compartilhamento
                 </h2>
                 <span class="tabular-nums text-xs text-[var(--text-muted)]">
                   {{ form().title.length }}/60 · {{ form().summary.length }}/155
@@ -649,22 +885,6 @@ function splitCsvField(raw: string): string[] {
                 </div>
               </div>
             </section>
-
-            <!-- Preview Sanitizado -->
-            <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
-              <h2 class="text-base font-extrabold text-[var(--text-primary)]">
-                Preview Sanitizado (ao vivo)
-              </h2>
-              <div class="max-h-96 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-                @if (form().content.trim()) {
-                  <lmd-article-rich-text [content]="form().content" [fontSizeRem]="0.95" />
-                } @else {
-                  <p class="text-xs text-[var(--text-muted)]">
-                    Digite no editor para visualizar o HTML sanitizado e referências bíblicas destacadas.
-                  </p>
-                }
-              </div>
-            </section>
             </div>
 
             <div actions class="flex items-center justify-end gap-2.5">
@@ -676,7 +896,7 @@ function splitCsvField(raw: string): string[] {
               </lmd-pill-button>
             </div>
 
-            <section id="perigo" class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+            <section id="perigo" class="scroll-mt-20 space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-base font-extrabold text-[var(--text-primary)]">Zona de perigo</h2>
               @if (isAdmin() && form().id) {
                 <p class="text-xs text-[var(--text-muted)]">
@@ -687,6 +907,8 @@ function splitCsvField(raw: string): string[] {
                     Excluir artigo
                   </lmd-pill-button>
                 </div>
+              } @else if (isAdmin()) {
+                <p class="text-xs text-[var(--text-muted)]">A exclusão fica disponível após salvar o artigo.</p>
               } @else {
                 <p class="text-xs text-[var(--text-muted)]">Apenas administradores podem excluir artigos.</p>
               }
@@ -699,7 +921,7 @@ function splitCsvField(raw: string): string[] {
       <lmd-modal
         [(open)]="deleteModalOpen"
         title="Confirmar exclusão de artigo"
-        description="Esta ação remove o artigo permanentemente do Firestore."
+        description="Esta ação remove o artigo permanentemente."
         size="sm"
       >
         @if (articleToDelete(); as target) {
@@ -744,9 +966,12 @@ function splitCsvField(raw: string): string[] {
 export class AdminArticlesComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   private readonly convertToWebp = inject(IMAGE_WEBP_CONVERTER);
   private readonly contentEditor = viewChild<ElementRef<HTMLTextAreaElement>>('contentEditor');
+  private readonly visualEditor = viewChild<ElementRef<HTMLDivElement>>('visualEditor');
 
   readonly pillars = ARTICLE_PILLARS;
   readonly pillarFilterSelectOptions: readonly LmdSelectOption[] = [
@@ -779,6 +1004,7 @@ export class AdminArticlesComponent implements OnInit {
     { id: 'pillar', header: 'Pilar', sortable: true, value: (a) => this.resolvePillarLabel(a.pillar) },
     { id: 'lesson', header: 'Lição', sortable: true, value: (a) => a.lesson_key ?? null, hideInCards: true },
     { id: 'status', header: 'Status', sortable: true, value: (a) => (a.is_active ? 'Publicado' : 'Rascunho') },
+    { id: 'updated', header: 'Atualizado', sortable: true, hideInCards: true, value: (a) => a.updated_at ?? null },
   ];
   readonly rowId = (article: ArticleSummary): string => article.id;
   readonly selectedIds = signal<readonly string[]>([]);
@@ -792,7 +1018,10 @@ export class AdminArticlesComponent implements OnInit {
 
   readonly isAdmin = computed(() => this.adminApi.isAdmin());
   readonly mode = signal<'list' | 'form'>('list');
+  readonly editorView = signal<'visual' | 'html' | 'preview'>('visual');
+  readonly slugManuallyEdited = signal(false);
   readonly loadingArticle = signal(false);
+  readonly togglingId = signal<string | null>(null);
   private readonly savedSnapshot = signal('');
   private readonly currentSnapshot = computed(() =>
     JSON.stringify([this.form(), this.booksText(), this.tagsText(), this.highlightsInput()]),
@@ -804,6 +1033,7 @@ export class AdminArticlesComponent implements OnInit {
   readonly articles = signal<readonly ArticleSummary[]>([]);
   readonly searchQuery = signal('');
   private listSubscription?: Subscription;
+  private detailSubscription?: Subscription;
   readonly pillarFilter = signal('');
   readonly statusFilter = signal<AdminPublishFilter>('all');
 
@@ -829,10 +1059,37 @@ export class AdminArticlesComponent implements OnInit {
     () => this.deleteConfirmationText().trim().toUpperCase() === 'EXCLUIR',
   );
 
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
+  }
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.listSubscription?.unsubscribe();
+      this.detailSubscription?.unsubscribe();
+    });
+
     const idParam = this.route.snapshot.paramMap.get('id');
     const query = this.route.snapshot.queryParams;
     const isNewPath = this.route.snapshot.url.some((segment) => segment.path === 'new');
+
+    this.route.queryParamMap
+      ?.pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (params.get('action') === 'new') {
+          this.openCreateForm();
+          return;
+        }
+        const q = params.get('q')?.trim() ?? '';
+        if (q !== this.searchQuery()) {
+          this.searchQuery.set(q);
+          this.mode.set('list');
+          this.loadArticles();
+        }
+      });
 
     if (idParam && idParam !== 'new') {
       this.openEditForm(idParam);
@@ -887,6 +1144,10 @@ export class AdminArticlesComponent implements OnInit {
     this.statusFilter.set(filter);
   }
 
+  formatUpdated(value?: string | null): string {
+    return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
+  }
+
   async bulkSetActive(isActive: boolean, ids: readonly string[]): Promise<void> {
     if (this.bulkBusy || ids.length === 0) return;
     this.bulkBusy = true;
@@ -919,6 +1180,9 @@ export class AdminArticlesComponent implements OnInit {
   }
 
   openCreateForm(): void {
+    this.detailSubscription?.unsubscribe();
+    this.loadingArticle.set(false);
+    this.slugManuallyEdited.set(false);
     this.form.set(createEmptyArticleForm());
     this.booksText.set('');
     this.tagsText.set('');
@@ -926,9 +1190,13 @@ export class AdminArticlesComponent implements OnInit {
     this.lastWebpStats.set(null);
     this.savedSnapshot.set(this.currentSnapshot());
     this.mode.set('form');
+    this.syncUrl(['/admin/articles/new']);
+    this.syncVisualEditorContent();
   }
 
   openEditForm(id: string): void {
+    this.detailSubscription?.unsubscribe();
+    this.slugManuallyEdited.set(false);
     this.form.set(createEmptyArticleForm());
     this.booksText.set('');
     this.tagsText.set('');
@@ -937,33 +1205,40 @@ export class AdminArticlesComponent implements OnInit {
     this.savedSnapshot.set(this.currentSnapshot());
     this.loadingArticle.set(true);
     this.mode.set('form');
-    this.adminApi.getArticle(id).pipe(finalize(() => this.loadingArticle.set(false))).subscribe({
-      next: (detail) => {
-        this.form.set({
-          id: detail.id,
-          title: detail.title,
-          subtitle: detail.subtitle ?? '',
-          slug: detail.slug ?? '',
-          summary: detail.summary,
-          content: detail.content,
-          cover_image: detail.cover_image ?? '',
-          author: detail.author,
-          pillar: detail.pillar ?? 'exegese',
-          series_id: detail.series_id ?? '',
-          lesson_key: detail.lesson_key ?? '',
-          highlights: [...(detail.highlights ?? [])],
-          is_active: detail.is_active,
-        });
-        this.booksText.set((detail.books ?? []).join(', '));
-        this.tagsText.set(detail.tags.join(', '));
-        this.lastWebpStats.set(null);
-        this.savedSnapshot.set(this.currentSnapshot());
-      },
-      error: () => {
-        this.toast.danger('Não foi possível carregar o artigo selecionado.', { durationMs: 0 });
-        this.backToList();
-      },
-    });
+    this.syncUrl(['/admin/articles', id]);
+    this.detailSubscription = this.adminApi
+      .getArticle(id)
+      .pipe(finalize(() => this.loadingArticle.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.form.set({
+            id: detail.id,
+            title: detail.title,
+            subtitle: detail.subtitle ?? '',
+            slug: detail.slug ?? '',
+            summary: detail.summary,
+            content: detail.content,
+            cover_image: detail.cover_image ?? '',
+            author: detail.author,
+            pillar: detail.pillar ?? 'exegese',
+            series_id: detail.series_id ?? '',
+            lesson_key: detail.lesson_key ?? '',
+            video_url: detail.video_url ?? '',
+            highlights: [...(detail.highlights ?? [])],
+            is_active: detail.is_active,
+          });
+          this.slugManuallyEdited.set(Boolean(detail.slug));
+          this.booksText.set((detail.books ?? []).join(', '));
+          this.tagsText.set(detail.tags.join(', '));
+          this.lastWebpStats.set(null);
+          this.savedSnapshot.set(this.currentSnapshot());
+          this.syncVisualEditorContent();
+        },
+        error: () => {
+          this.toast.danger('Não foi possível carregar o artigo selecionado.', { durationMs: 0 });
+          this.backToList();
+        },
+      });
   }
 
   /** Sai do formulário pedindo confirmação se houver alterações não salvas. */
@@ -975,11 +1250,108 @@ export class AdminArticlesComponent implements OnInit {
   }
 
   backToList(): void {
+    this.detailSubscription?.unsubscribe();
+    this.loadingArticle.set(false);
     this.mode.set('list');
+    this.syncUrl(['/admin/articles']);
     this.loadArticles();
   }
 
+  private syncUrl(commands: readonly string[]): void {
+    const target = commands.join('/');
+    if (this.router.url.split('?')[0] === target) {
+      return;
+    }
+    void this.router.navigate([...commands], { replaceUrl: true }).catch(() => undefined);
+  }
+
+  onTitleChange(value: string): void {
+    this.form.update((prev) => ({
+      ...prev,
+      title: value,
+      slug: this.slugManuallyEdited() ? prev.slug : slugifyTitle(value),
+    }));
+  }
+
+  onSlugChange(value: string): void {
+    this.slugManuallyEdited.set(value.trim().length > 0);
+    this.patchForm('slug', value);
+  }
+
+  regenerateSlug(): void {
+    this.slugManuallyEdited.set(false);
+    this.patchForm('slug', slugifyTitle(this.form().title));
+  }
+
+  private readonly injector = inject(Injector);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly syncVisualEffect = effect(() => {
+    const view = this.editorView();
+    const el = this.visualEditor()?.nativeElement;
+    if (view !== 'visual' || !el) return;
+    const safeContent = this.sanitizeVisualHtml(untracked(() => this.form().content));
+    if (el.innerHTML !== safeContent) {
+      el.innerHTML = safeContent;
+    }
+  });
+
+  setEditorView(view: 'visual' | 'html' | 'preview'): void {
+    this.editorView.set(view);
+    if (view === 'visual') {
+      this.syncVisualEditorContent();
+    }
+  }
+
+  onVisualEditorInput(event: Event): void {
+    const html = (event.target as HTMLElement).innerHTML;
+    this.patchForm('content', html);
+  }
+
+  private sanitizeVisualHtml(html: string): string {
+    return this.sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
+  }
+
+  private syncVisualEditorContent(): void {
+    const apply = () => {
+      const el = this.visualEditor()?.nativeElement;
+      if (!el) return;
+      const safeContent = this.sanitizeVisualHtml(this.form().content);
+      if (el.innerHTML !== safeContent) {
+        el.innerHTML = safeContent;
+      }
+    };
+    apply();
+    afterNextRender(apply, { injector: this.injector });
+  }
+
   wrapSelection(prefix: string, suffix: string): void {
+    if (this.editorView() === 'visual') {
+      const visualEl = this.visualEditor()?.nativeElement;
+      if (visualEl && typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+        visualEl.focus();
+        let applied = false;
+        if (prefix === '<h2>') applied = document.execCommand('formatBlock', false, 'h2');
+        else if (prefix === '<h3>') applied = document.execCommand('formatBlock', false, 'h3');
+        else if (prefix === '<strong>') applied = document.execCommand('bold');
+        else if (prefix === '<em>') applied = document.execCommand('italic');
+        else if (prefix === '<blockquote>') applied = document.execCommand('formatBlock', false, 'blockquote');
+        else if (prefix === '<ul><li>') applied = document.execCommand('insertUnorderedList');
+        else if (prefix === '<ol><li>') applied = document.execCommand('insertOrderedList');
+        else if (prefix === '<mark>') {
+          const selection = window.getSelection()?.toString() || 'Texto';
+          applied = document.execCommand('insertHTML', false, `<mark>${selection}</mark>`);
+        }
+        if (applied) {
+          this.patchForm('content', visualEl.innerHTML);
+          return;
+        }
+      }
+      const next = `${this.form().content}${prefix}Texto${suffix}`;
+      this.patchForm('content', next);
+      this.syncVisualEditorContent();
+      return;
+    }
+
     const textarea = this.contentEditor()?.nativeElement;
     const currentContent = this.form().content;
 
@@ -994,12 +1366,22 @@ export class AdminArticlesComponent implements OnInit {
     const nextContent =
       currentContent.slice(0, start) + prefix + selected + suffix + currentContent.slice(end);
     this.patchForm('content', nextContent);
+    const nextStart = start + prefix.length;
+    const nextEnd = nextStart + selected.length;
+    queueMicrotask(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextStart, nextEnd);
+    });
   }
 
   /** Enter em campos de uma linha não deve enviar o formulário inteiro. */
   blockImplicitSubmit(event: Event): void {
     const target = event.target;
-    if (target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement) {
+    if (
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLButtonElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    ) {
       return;
     }
     event.preventDefault();
@@ -1074,6 +1456,7 @@ export class AdminArticlesComponent implements OnInit {
       books: splitCsvField(this.booksText()),
       series_id: current.series_id.trim() || null,
       lesson_key: current.lesson_key.trim() || null,
+      video_url: current.video_url.trim() || null,
       tags: splitCsvField(this.tagsText()),
       highlights: current.highlights,
       is_active: current.is_active,
@@ -1096,21 +1479,28 @@ export class AdminArticlesComponent implements OnInit {
   }
 
   onToggleStatus(article: ArticleSummary): void {
-    this.adminApi.toggleArticleStatus(article.id, !article.is_active).subscribe({
-      next: (updated) => {
-        this.articles.update((items) =>
-          items.map((item) =>
-            item.id === article.id ? { ...item, is_active: updated.is_active } : item,
-          ),
-        );
-        this.toast.success(
-          updated.is_active ? 'Artigo publicado.' : 'Artigo movido para rascunho.',
-        );
-      },
-      error: () => {
-        this.toast.danger('Não foi possível alterar o status do artigo.', { durationMs: 0 });
-      },
-    });
+    if (this.togglingId() === article.id) {
+      return;
+    }
+    this.togglingId.set(article.id);
+    this.adminApi
+      .toggleArticleStatus(article.id, !article.is_active)
+      .pipe(finalize(() => this.togglingId.set(null)))
+      .subscribe({
+        next: (updated) => {
+          this.articles.update((items) =>
+            items.map((item) =>
+              item.id === article.id ? { ...item, is_active: updated.is_active } : item,
+            ),
+          );
+          this.toast.success(
+            updated.is_active ? 'Artigo publicado.' : 'Artigo movido para rascunho.',
+          );
+        },
+        error: () => {
+          this.toast.danger('Não foi possível alterar o status do artigo.', { durationMs: 0 });
+        },
+      });
   }
 
   openDeleteFromForm(): void {

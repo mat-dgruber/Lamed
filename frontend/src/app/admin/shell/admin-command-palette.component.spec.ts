@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminCommandPaletteComponent, PaletteItem } from './admin-command-palette.component';
 
 const ITEMS: readonly PaletteItem[] = [
-  { label: 'Visão Geral', path: '/admin' },
-  { label: 'Bundles', path: '/admin/bundles' },
-  { label: 'Artigos', path: '/admin/articles' },
-  { label: 'Novo artigo', path: '/admin/articles?action=new' },
+  { label: 'Visão Geral', path: '/admin', category: 'Editorial', keywords: ['dashboard'] },
+  { label: 'Bundles', path: '/admin/bundles', category: 'Editorial', keywords: ['drive', 'zip'] },
+  { label: 'Artigos', path: '/admin/articles', category: 'Editorial' },
+  { label: 'Novo artigo', path: '/admin/articles?action=new', category: 'Ação rápida' },
 ];
 
 @Component({
@@ -152,6 +152,21 @@ describe('AdminCommandPaletteComponent', () => {
 
     expect(notPrevented).toBe(false);
     expect(document.activeElement).toBe(el.querySelector('input[type="search"]'));
+  });
+
+  it('matches items by keywords and category', async () => {
+    const { fixture, el, palette } = await setup();
+    palette.openPalette();
+    fixture.detectChanges();
+
+    const input = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'drive';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const options = el.querySelectorAll('ul button');
+    expect(options.length).toBe(1);
+    expect(options[0].textContent).toContain('Bundles');
   });
 });
 

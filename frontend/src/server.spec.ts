@@ -128,4 +128,11 @@ describe('SSR Server Proxy & Security', () => {
     );
     expect(CONTENT_SECURITY_POLICY).toContain("font-src 'self' https: data:");
   });
+
+  it('allows only the Firebase Identity Toolkit endpoint in connect-src for admin login', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain(
+      "connect-src 'self' https://identitytoolkit.googleapis.com",
+    );
+    expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
+  });
 });

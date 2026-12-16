@@ -45,6 +45,61 @@ describe('ArticleDetailComponent', () => {
     return { fixture, httpMock, doc, paramMap$ };
   };
 
+  it('navigates to a section fragment without leaving the current article route', async () => {
+    const { fixture, httpMock } = await setup('art-toc');
+
+    httpMock.expectOne('/api/articles/art-toc').flush({
+      id: 'art-toc',
+      slug: 'art-toc',
+      title: 'Artigo com sumário',
+      summary: 'Resumo',
+      content: '<h2>Primeira seção</h2><p>Conteúdo.</p><h3>Subseção</h3><p>Mais conteúdo.</p>',
+      tags: [],
+      author: 'Maria Izabela',
+      is_active: true,
+      published_at: '2026-12-01T10:00:00Z',
+    });
+    fixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/articles/').flush({ items: [] });
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector(
+      'nav[aria-label="Tópicos do artigo"] a[href$="#primeira-secao"]',
+    ) as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toContain('/article/art-toc#primeira-secao');
+
+    httpMock.verify();
+  });
+
+  it('opens the author profile modal from the article byline', async () => {
+    const { fixture, httpMock } = await setup('art-author');
+
+    httpMock.expectOne('/api/articles/art-author').flush({
+      id: 'art-author',
+      title: 'Artigo sobre autora',
+      summary: 'Resumo',
+      content: '<p>Conteúdo.</p>',
+      tags: [],
+      author: 'Maria Izabela',
+      is_active: true,
+      published_at: '2026-12-01T10:00:00Z',
+    });
+    fixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/articles/').flush({ items: [] });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-author-profile-open]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const profile = document.body.querySelector('[data-author-profile]') as HTMLElement;
+    expect(profile.textContent).toContain('Maria Izabela');
+    expect(profile.textContent).toContain('Escritora e Pesquisadora');
+    expect(profile.textContent).toContain('Teologia');
+
+    httpMock.verify();
+  });
+
   it('renders article detail, sanitized rich text, highlights, lesson_key cross-link, share bar, related articles and Article JSON-LD', async () => {
     const { fixture, httpMock, doc } = await setup('alianca-eterna');
 
@@ -150,7 +205,7 @@ describe('ArticleDetailComponent', () => {
     expect(crossLink.innerHTML).toContain('/bundle/bun-10');
 
     expect(el.querySelector('lmd-share-bar')).not.toBeNull();
-    expect(el.querySelectorAll('[data-related-articles] lmd-notched-card').length).toBe(1);
+    expect(el.querySelectorAll('[data-related-articles] .lmd-related-card').length).toBe(1);
 
     // JSON-LD Article
     const seoScript = doc.head.querySelector(
@@ -202,83 +257,6 @@ describe('ArticleDetailComponent', () => {
     decreaseBtn.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.fontSizeRem()).toBeLessThan(initialSize);
-
-    httpMock.verify();
-  });
-
-  it('opens BibleDrawer when clicking a Bible reference in article content and supports chapter ranges', async () => {
-    const { fixture, httpMock } = await setup('art-bible');
-
-    httpMock.expectOne('/api/articles/art-bible').flush({
-      id: 'art-bible',
-      title: 'Estudo Bíblico',
-      summary: 'Resumo',
-      content: '<p>Veja Marcos 5:19 e também Daniel 6:10-12.</p>',
-      tags: [],
-      author: 'Lamed',
-      is_active: true,
-      published_at: '2026-12-01T10:00:00Z',
-    });
-    fixture.detectChanges();
-    httpMock.expectOne((r) => r.url === '/api/articles/').flush({ items: [] });
-    fixture.detectChanges();
-
-    const refButtons = Array.from(
-      fixture.nativeElement.querySelectorAll('button.lmd-bible-ref-btn'),
-    ) as HTMLButtonElement[];
-    expect(refButtons.length).toBe(2);
-
-    // Click single verse: Marcos 5:19
-    refButtons[0]!.click();
-    fixture.detectChanges();
-
-    const verseReq = httpMock.expectOne(
-      (r) =>
-        r.url === '/api/bible/verse' &&
-        r.params.get('book') === 'Marcos' &&
-        r.params.get('chapter') === '5' &&
-        r.params.get('verse') === '19',
-    );
-    verseReq.flush({
-      book: 'Marcos',
-      chapter: 5,
-      verse: 19,
-      version: 'BLIVRE',
-      text: 'Jesus, porém, não lho permitiu...',
-    });
-    fixture.detectChanges();
-
-    const drawer = document.body.querySelector('[data-lmd-drawer-panel]') as HTMLElement;
-    expect(drawer).not.toBeNull();
-    expect(drawer.textContent).toContain('Marcos 5:19');
-    expect(drawer.textContent).toContain('Jesus, porém, não lho permitiu...');
-
-    // Click verse range: Daniel 6:10-12
-    refButtons[1]!.click();
-    fixture.detectChanges();
-
-    const chapterReq = httpMock.expectOne(
-      (r) =>
-        r.url === '/api/bible/chapter' &&
-        r.params.get('book') === 'Daniel' &&
-        r.params.get('chapter') === '6',
-    );
-    chapterReq.flush({
-      book: 'Daniel',
-      chapter: 6,
-      version: 'BLIVRE',
-      verses: [
-        { verse: 9, text: 'Assinou o rei.' },
-        { verse: 10, text: 'Daniel, pois, quando soube...' },
-        { verse: 11, text: 'Então aqueles homens...' },
-        { verse: 12, text: 'E chegaram-se ao rei...' },
-      ],
-    });
-    fixture.detectChanges();
-
-    expect(drawer.textContent).toContain('Daniel 6:10-12');
-    expect(drawer.textContent).toContain('Daniel, pois, quando soube...');
-    expect(drawer.textContent).not.toContain('Assinou o rei.');
 
     httpMock.verify();
   });
@@ -336,12 +314,12 @@ describe('ArticleDetailComponent', () => {
     httpMock.verify();
   });
 
-  it('retries failed Bible passage requests inside BibleDrawer and updates scroll progress', async () => {
+  it('highlights Bible references inline, updates scroll progress, and exports lazy routes', async () => {
     const { fixture, httpMock } = await setup('art-scroll');
 
     httpMock.expectOne('/api/articles/art-scroll').flush({
       id: 'art-scroll',
-      title: 'Progresso e Gaveta',
+      title: 'Progresso e Referência',
       summary: 'Resumo',
       content: '<p>Leia João 3:16 hoje.</p>',
       tags: [],
@@ -357,29 +335,9 @@ describe('ArticleDetailComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.readProgress()).toBeGreaterThanOrEqual(0);
 
-    const refBtn = fixture.nativeElement.querySelector('button.lmd-bible-ref-btn') as HTMLButtonElement;
-    refBtn.click();
-    fixture.detectChanges();
-
-    httpMock
-      .expectOne((r) => r.url === '/api/bible/verse')
-      .flush({ detail: 'Erro' }, { status: 500, statusText: 'Server Error' });
-    fixture.detectChanges();
-
-    const drawer = document.body.querySelector('[data-lmd-drawer-panel]') as HTMLElement;
-    const retryBtn = drawer.querySelector('[role="alert"] button') as HTMLButtonElement;
-    retryBtn.click();
-    fixture.detectChanges();
-
-    httpMock.expectOne((r) => r.url === '/api/bible/verse').flush({
-      book: 'João',
-      chapter: 3,
-      verse: 16,
-      version: 'BLIVRE',
-      text: 'Porque Deus amou o mundo...',
-    });
-    fixture.detectChanges();
-    expect(drawer.textContent).toContain('Porque Deus amou o mundo...');
+    const refSpan = fixture.nativeElement.querySelector('span.lmd-bible-ref') as HTMLElement;
+    expect(refSpan).not.toBeNull();
+    expect(refSpan.textContent?.trim()).toBe('João 3:16');
 
     // Verify lazy routes export
     expect(ARTICLES_ROUTES.map((r) => r.path)).toEqual(['artigos', 'article/:id']);

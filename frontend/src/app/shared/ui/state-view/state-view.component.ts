@@ -8,6 +8,11 @@ export type ViewState = 'loading' | 'empty' | 'error' | 'success';
   standalone: true,
   imports: [SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: block;
+    }
+  `,
   template: `
     @switch (state()) {
       @case ('loading') {

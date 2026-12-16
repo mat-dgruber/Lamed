@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import {
+  BRAZIL_MAP_VIEWBOX,
   BRAZIL_STATE_BY_CODE,
   BRAZIL_STATES,
   BrazilianStateMeta,
   computeHeatTier,
   HeatTier,
 } from './abracos.constants';
+
+const TIER_ARIA_SUFFIX: Readonly<Record<HeatTier, string>> = {
+  0: '',
+  1: ', intensidade baixa',
+  2: ', intensidade média',
+  3: ', intensidade alta',
+  4: ', intensidade destaque',
+};
 
 @Component({
   selector: 'lmd-brazil-map',
@@ -14,84 +23,61 @@ import {
   styles: `
     :host {
       display: block;
-      --lmd-map-tier-0: #fff3e0;
-      --lmd-map-tier-1: var(--lamed-parchment-200, #fed7aa);
-      --lmd-map-tier-2: var(--lamed-amber-500, #f8941b);
-      --lmd-map-tier-3: #a12e05;
-      --lmd-map-tier-4: var(--lamed-wine-700, #940312);
-      --lmd-map-stroke: var(--lamed-earth-900, #2c1e10);
-      --lmd-map-label-dark: var(--lamed-earth-900, #2c1e10);
-      --lmd-map-label-light: var(--lamed-parchment-50, #fffaf2);
-    }
-
-    :host-context([data-theme='dark']) {
-      --lmd-map-tier-0: var(--lamed-earth-800, #41301f);
-      --lmd-map-tier-1: #6b4c2a;
-      --lmd-map-tier-2: var(--lamed-amber-500, #f8941b);
-      --lmd-map-tier-3: #c2410c;
-      --lmd-map-tier-4: var(--lamed-wine-700, #940312);
-      --lmd-map-stroke: var(--lamed-earth-200, #e8d9c7);
-      --lmd-map-label-dark: var(--lamed-parchment-50, #fffaf2);
-      --lmd-map-label-light: var(--lamed-parchment-50, #fffaf2);
-    }
-
-    :host-context([data-theme='high-contrast']) {
-      --lmd-map-tier-0: #111111;
-      --lmd-map-tier-1: #41301f;
-      --lmd-map-tier-2: #a12e05;
-      --lmd-map-tier-3: #f8941b;
-      --lmd-map-tier-4: #facc15;
-      --lmd-map-stroke: #ffffff;
-      --lmd-map-label-dark: #ffffff;
-      --lmd-map-label-light: #000000;
     }
 
     .lmd-uf-path {
-      stroke: var(--lmd-map-stroke);
-      stroke-width: 1.75;
+      stroke: var(--brand-accent);
+      stroke-width: 1;
       stroke-linejoin: round;
       cursor: pointer;
-      transition:
-        fill 180ms cubic-bezier(0.22, 1, 0.36, 1),
-        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-        stroke-width 180ms cubic-bezier(0.22, 1, 0.36, 1);
-      transform-box: fill-box;
-      transform-origin: center;
     }
 
     .lmd-uf-path[data-tier='0'] {
-      fill: var(--lmd-map-tier-0);
+      fill: var(--map-tier-0);
+      stroke-dasharray: 3 2;
     }
     .lmd-uf-path[data-tier='1'] {
-      fill: var(--lmd-map-tier-1);
+      fill: var(--map-tier-1);
     }
     .lmd-uf-path[data-tier='2'] {
-      fill: var(--lmd-map-tier-2);
+      fill: var(--map-tier-2);
     }
     .lmd-uf-path[data-tier='3'] {
-      fill: var(--lmd-map-tier-3);
+      fill: var(--map-tier-3);
     }
     .lmd-uf-path[data-tier='4'] {
-      fill: var(--lmd-map-tier-4);
+      fill: var(--map-tier-4);
+      stroke-width: 2.5;
     }
 
-    @media (hover: hover) {
-      .lmd-uf-path:hover {
-        transform: scale(1.03);
-        stroke-width: 2.5;
-      }
-    }
-
+    /* O contorno nativo seria o retângulo do path; o anel de foco é desenhado por cima (ver .lmd-uf-ring). */
     .lmd-uf-path:focus-visible {
-      outline: 3px solid var(--border-focus);
-      outline-offset: 2px;
-      stroke-width: 3;
+      outline: none;
     }
 
-    .lmd-uf-path[aria-pressed='true'] {
+    /* Anel por cima de todas as UFs: traço escuro com halo claro, legível em qualquer tier e tema. */
+    .lmd-uf-ring {
+      fill: none;
+      pointer-events: none;
+      stroke-linejoin: round;
+    }
+    .lmd-uf-ring-halo {
+      stroke: var(--bg-surface);
+      stroke-width: 6;
+    }
+    .lmd-uf-ring-ink {
       stroke: var(--text-primary);
-      stroke-width: 3.5;
-      transform: scale(1.035);
+      stroke-width: 2.5;
+    }
+    .lmd-uf-ring[data-kind='hover'] .lmd-uf-ring-halo {
+      stroke-width: 4;
+    }
+    .lmd-uf-ring[data-kind='hover'] .lmd-uf-ring-ink {
+      stroke-width: 1.5;
+    }
+    .lmd-uf-ring[data-kind='focus'] .lmd-uf-ring-ink {
+      stroke: var(--border-focus);
+      stroke-width: 3;
     }
 
     .lmd-uf-label {
@@ -101,11 +87,21 @@ import {
       text-anchor: middle;
       dominant-baseline: central;
       font-variant-numeric: tabular-nums;
-      fill: var(--lmd-map-label-dark);
     }
-
-    .lmd-uf-label[data-light='true'] {
-      fill: var(--lmd-map-label-light);
+    .lmd-uf-label[data-tier='0'] {
+      fill: var(--map-tier-0-text);
+    }
+    .lmd-uf-label[data-tier='1'] {
+      fill: var(--map-tier-1-text);
+    }
+    .lmd-uf-label[data-tier='2'] {
+      fill: var(--map-tier-2-text);
+    }
+    .lmd-uf-label[data-tier='3'] {
+      fill: var(--map-tier-3-text);
+    }
+    .lmd-uf-label[data-tier='4'] {
+      fill: var(--map-tier-4-text);
     }
 
     @media (forced-colors: active) {
@@ -113,18 +109,11 @@ import {
         forced-color-adjust: none;
         stroke: ButtonText;
       }
-      .lmd-uf-path[aria-pressed='true'] {
+      .lmd-uf-ring-halo {
+        stroke: Canvas;
+      }
+      .lmd-uf-ring-ink {
         stroke: Highlight;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .lmd-uf-path {
-        transition-duration: 0.01ms;
-      }
-      .lmd-uf-path:hover,
-      .lmd-uf-path[aria-pressed='true'] {
-        transform: none;
       }
     }
   `,
@@ -155,8 +144,8 @@ import {
 
       <div class="mt-4 flex justify-center">
         <svg
-          viewBox="0 0 600 610"
-          class="h-auto w-full max-w-[30rem]"
+          [attr.viewBox]="viewBox"
+          class="h-auto w-full max-w-[40rem]"
           role="group"
           aria-label="Mapa interativo do Brasil com 27 Unidades Federativas"
         >
@@ -180,9 +169,23 @@ import {
               (keydown.space)="onStateKey($event, state.code)"
               (mouseenter)="hoveredUf.set(state.code)"
               (mouseleave)="hoveredUf.set(null)"
-              (focus)="hoveredUf.set(state.code)"
-              (blur)="hoveredUf.set(null)"
+              (pointerdown)="onPointerDown()"
+              (pointerup)="onPointerUp()"
+              (focus)="onFocus(state.code)"
+              (blur)="onBlur()"
             />
+          }
+
+          @for (ring of rings(); track ring.kind) {
+            <g
+              class="lmd-uf-ring"
+              aria-hidden="true"
+              [attr.data-kind]="ring.kind"
+              [attr.data-testid]="'map-ring-' + ring.kind"
+            >
+              <path class="lmd-uf-ring-halo" [attr.d]="ring.d" />
+              <path class="lmd-uf-ring-ink" [attr.d]="ring.d" />
+            </g>
           }
 
           @for (state of states; track state.code) {
@@ -191,7 +194,7 @@ import {
               aria-hidden="true"
               [attr.x]="state.labelX"
               [attr.y]="state.labelY"
-              [attr.data-light]="heatTier(state.code) >= 3 ? 'true' : 'false'"
+              [attr.data-tier]="heatTier(state.code)"
             >
               {{ state.code }}
             </text>
@@ -200,7 +203,7 @@ import {
       </div>
 
       <div
-        class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs"
+        class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 text-sm"
       >
         <div class="flex flex-wrap items-center gap-2" aria-label="Legenda da intensidade de abraços">
           <span class="font-bold text-[var(--text-muted)]">Intensidade:</span>
@@ -208,7 +211,10 @@ import {
             <span class="inline-flex items-center gap-1.5 text-[var(--text-body)]">
               <span
                 aria-hidden="true"
-                class="inline-block h-3.5 w-3.5 rounded-sm border border-[var(--border-strong)]"
+                data-testid="map-legend-swatch"
+                class="inline-block h-4 w-4 rounded-sm border border-[var(--brand-accent)]"
+                [class.border-dashed]="stop.tier === 0"
+                [class.border-4]="stop.tier === 4"
                 [style.backgroundColor]="stop.colorVar"
               ></span>
               <span>{{ stop.label }}</span>
@@ -220,7 +226,7 @@ import {
           role="status"
           aria-live="polite"
           data-testid="brazil-map-status"
-          class="tabular-nums font-bold text-[var(--text-primary)]"
+          class="min-h-[1.5rem] tabular-nums text-sm font-bold text-[var(--text-primary)]"
         >
           @if (activeInspectorState(); as info) {
             {{ info.name }} ({{ info.code }}): {{ info.bases }} base(s), {{ info.hugs }} abraço(s)
@@ -240,14 +246,36 @@ export class BrazilMapComponent {
   readonly ufSelect = output<string | null>();
 
   readonly states = BRAZIL_STATES;
+  readonly viewBox = BRAZIL_MAP_VIEWBOX;
   readonly hoveredUf = signal<string | null>(null);
+  readonly focusedUf = signal<string | null>(null);
+  private pointerFocus = false;
+
+  readonly rings = computed(() => {
+    const selected = (this.selectedUf() ?? '').toUpperCase();
+    const focused = this.focusedUf();
+    const hovered = this.hoveredUf();
+    const rings: Array<{ kind: 'hover' | 'selected' | 'focus'; d: string }> = [];
+    const add = (kind: 'hover' | 'selected' | 'focus', code: string | null) => {
+      const d = code ? BRAZIL_STATE_BY_CODE[code]?.path : undefined;
+      if (d) {
+        rings.push({ kind, d });
+      }
+    };
+    if (hovered && hovered !== selected && hovered !== focused) {
+      add('hover', hovered);
+    }
+    add('selected', selected || null);
+    add('focus', focused);
+    return rings;
+  });
 
   readonly legendStops = [
-    { tier: 0, label: '0', colorVar: 'var(--lmd-map-tier-0, #fff3e0)' },
-    { tier: 1, label: 'Baixo', colorVar: 'var(--lmd-map-tier-1, #fed7aa)' },
-    { tier: 2, label: 'Médio', colorVar: 'var(--lmd-map-tier-2, #f8941b)' },
-    { tier: 3, label: 'Alto', colorVar: 'var(--lmd-map-tier-3, #a12e05)' },
-    { tier: 4, label: 'Destaque', colorVar: 'var(--lmd-map-tier-4, #940312)' },
+    { tier: 0, label: '0', colorVar: 'var(--map-tier-0)' },
+    { tier: 1, label: 'Baixo', colorVar: 'var(--map-tier-1)' },
+    { tier: 2, label: 'Médio', colorVar: 'var(--map-tier-2)' },
+    { tier: 3, label: 'Alto', colorVar: 'var(--map-tier-3)' },
+    { tier: 4, label: 'Destaque', colorVar: 'var(--map-tier-4)' },
   ] as const;
 
   readonly maxHugs = computed(() => {
@@ -293,12 +321,31 @@ export class BrazilMapComponent {
     const hugs = this.hugCountFor(state.code);
     const baseLabel = bases === 1 ? 'base' : 'bases';
     const hugLabel = hugs === 1 ? 'abraço' : 'abraços';
-    return `${state.name} (${state.code}): ${bases} ${baseLabel}, ${hugs} ${hugLabel}`;
+    return `${state.name} (${state.code}): ${bases} ${baseLabel}, ${hugs} ${hugLabel}${TIER_ARIA_SUFFIX[this.heatTier(state.code)]}`;
   }
 
   toggleUf(code: string): void {
     const next = this.isSelected(code) ? null : code;
     this.ufSelect.emit(next);
+  }
+
+  onPointerDown(): void {
+    this.pointerFocus = true;
+  }
+
+  onPointerUp(): void {
+    this.pointerFocus = false;
+  }
+
+  onFocus(code: string): void {
+    this.hoveredUf.set(code);
+    // Clique já mostra o anel de seleção: anel de foco só quando o foco não veio do ponteiro.
+    this.focusedUf.set(this.pointerFocus ? null : code);
+  }
+
+  onBlur(): void {
+    this.hoveredUf.set(null);
+    this.focusedUf.set(null);
   }
 
   clearSelection(): void {

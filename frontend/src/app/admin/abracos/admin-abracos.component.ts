@@ -3,25 +3,27 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { TeenBaseItem } from '../../core/services/teen-bases.service';
 import {
-  LmdSelectComponent,
-  type LmdSelectOption,
-  ModalComponent,
-  LmdPageHeaderComponent,
-  PillButtonComponent,
-  StateViewComponent,
-  ToastService,
   DataColumn,
   LmdCellDirective,
   LmdDataTableComponent,
   LmdIconComponent,
+  LmdPageHeaderComponent,
   LmdRowActionsDirective,
+  LmdSelectComponent,
+  type LmdSelectOption,
   LmdStatusPillComponent,
+  ModalComponent,
+  PillButtonComponent,
+  StateViewComponent,
+  ToastService,
   ViewState,
 } from '../../shared/ui';
 import {
@@ -53,10 +55,10 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
       <lmd-page-header
         title="Gestão de Abraços & Bases Teen"
         headingId="admin-abracos-heading"
-        subtitle="Incremento rápido (+1) durante as gravações, fila LGPD-safe de pedidos e ferramentas administrativas de importação e merge."
+        subtitle="Incremento rápido (+1) durante as gravações, fila de pedidos do site e ferramentas de importação e mesclagem."
       />
 
-      <!-- 1. Incremento Rápido (+1) com Autocomplete -->
+      <!-- 1. Incremento Rápido (+1) -->
       <section
         aria-labelledby="quick-inc-heading"
         class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
@@ -83,10 +85,6 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             id="autocomplete-base-input"
             data-testid="autocomplete-base-input"
             type="search"
-            role="combobox"
-            aria-controls="autocomplete-base-listbox"
-            aria-autocomplete="list"
-            [attr.aria-expanded]="filteredBases().length > 0"
             [value]="baseSearch()"
             (input)="onBaseSearchInput($event)"
             placeholder="Digite nome da base, cidade ou igreja..."
@@ -103,46 +101,55 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           [errorCode]="basesErrorCode()"
           (retry)="loadBases()"
         >
-          <div id="autocomplete-base-listbox">
-          <lmd-data-table
-            [rows]="quickBases()"
-            [columns]="baseColumns"
-            [rowId]="baseRowId"
-            state="success"
-            [paginate]="false"
-            emptyTitle="Nenhuma base encontrada"
-            emptyDescription="Tente outro termo de busca ou importe a lista de bases."
-          >
-            <ng-template lmdCell="base" let-base>
-              <div class="font-bold text-[var(--text-primary)]">{{ base.name }}</div>
-              <div class="text-xs text-[var(--text-muted)]">
-                {{ base.church_or_district || 'Igreja não informada' }} · {{ base.city }} /
-                {{ base.state_code || base.country_code }}
-              </div>
-            </ng-template>
+          <div id="autocomplete-base-listbox" class="space-y-2">
+            <lmd-data-table
+              [rows]="quickBases()"
+              [columns]="baseColumns"
+              [rowId]="baseRowId"
+              state="success"
+              [paginate]="false"
+              emptyTitle="Nenhuma base encontrada"
+              emptyDescription="Tente outro termo de busca ou importe a lista de bases."
+            >
+              <ng-template lmdCell="base" let-base>
+                <div class="font-bold text-[var(--text-primary)]">{{ base.name }}</div>
+                <div class="text-xs text-[var(--text-muted)]">
+                  {{ base.church_or_district || 'Igreja não informada' }} · {{ base.city }} /
+                  {{ base.state_code || base.country_code }}
+                </div>
+              </ng-template>
 
-            <ng-template lmdCell="hugs" let-base>
-              <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">{{ base.hugs_count }} abraço(s)</span>
-            </ng-template>
+              <ng-template lmdCell="hugs" let-base>
+                <span class="tabular-nums text-sm font-extrabold text-[var(--text-primary)]">{{ base.hugs_count }} abraço(s)</span>
+              </ng-template>
 
-            <ng-template lmdRowActions let-base>
-              <button
-                type="button"
-                [attr.data-testid]="'quick-inc-' + base.id"
-                [disabled]="incrementingId() === base.id"
-                (click)="incrementBase(base)"
-                class="inline-flex min-h-[44px] min-w-[56px] items-center justify-center gap-1 rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-sm font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)] disabled:opacity-50"
+              <ng-template lmdRowActions let-base>
+                <button
+                  type="button"
+                  [attr.data-testid]="'quick-inc-' + base.id"
+                  [disabled]="incrementingId() === base.id"
+                  (click)="incrementBase(base)"
+                  class="inline-flex min-h-[44px] min-w-[56px] items-center justify-center gap-1 rounded-[var(--pill-radius)] bg-[var(--brand-action)] px-4 text-sm font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)] disabled:opacity-50"
+                >
+                  <lmd-icon name="plus" [size]="16" />
+                  +1
+                </button>
+              </ng-template>
+            </lmd-data-table>
+
+            @if (filteredBases().length > 12) {
+              <p
+                data-testid="bases-truncation-hint"
+                class="tabular-nums text-xs font-semibold text-[var(--text-muted)]"
               >
-                <lmd-icon name="plus" [size]="16" />
-                +1
-              </button>
-            </ng-template>
-          </lmd-data-table>
+                Mostrando 12 de {{ filteredBases().length }} bases — digite para filtrar.
+              </p>
+            }
           </div>
         </lmd-state-view>
       </section>
 
-      <!-- 2. Fila de Pedidos do Site (LGPD Art. 14) -->
+      <!-- 2. Fila de Pedidos do Site -->
       <section
         aria-labelledby="requests-queue-heading"
         class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
@@ -153,7 +160,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               Fila de Pedidos do Site
             </h2>
             <p class="text-xs text-[var(--text-muted)]">
-              Zero PII (LGPD Art. 14): expiração automática reduzida para +30 dias ao marcar como usado ou arquivado.
+              Sem dados pessoais sensíveis: pedidos usados ou arquivados expiram automaticamente em 30 dias.
             </p>
           </div>
 
@@ -164,14 +171,14 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 [attr.data-testid]="'req-status-' + tab.id"
                 [attr.aria-pressed]="requestStatus() === tab.id"
                 (click)="onRequestStatusChange(tab.id)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border px-3.5 text-xs font-bold"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border px-3.5 text-xs font-bold tabular-nums"
                 [class.bg-[var(--brand-action)]]="requestStatus() === tab.id"
                 [class.text-[var(--text-on-action)]]="requestStatus() === tab.id"
                 [class.border-[var(--brand-action)]]="requestStatus() === tab.id"
                 [class.border-[var(--border-control)]]="requestStatus() !== tab.id"
                 [class.text-[var(--text-primary)]]="requestStatus() !== tab.id"
               >
-                {{ tab.label }}
+                {{ tab.label }}@if (requestStatus() === tab.id && !requestsLoading()) { ({{ hugRequests().length }}) }
               </button>
             }
           </div>
@@ -264,7 +271,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 Importador CSV / JSON em Lote
               </h2>
               <p class="text-xs text-[var(--text-muted)]">
-                Execução idempotente por <code class="font-mono">normalized_key</code> em chunks de &le; 400 ops/batch.
+                Atualiza bases existentes sem duplicar registros. Simule antes para revisar conflitos.
               </p>
             </div>
 
@@ -350,11 +357,10 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           >
             <div>
               <h2 id="merge-abracos-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
-                Merge Anti-Duplicata (<code class="font-mono">source → target</code>)
+                Mesclar Bases Duplicadas
               </h2>
               <p class="text-xs text-[var(--text-muted)]">
-                Soma os abraços em <code class="font-mono">target</code>, preserva o
-                <code class="font-mono">first_hug_at</code> mais antigo e desativa a base origem.
+                Soma os abraços na base destino, preserva a data do primeiro abraço mais antiga e desativa a base origem.
               </p>
             </div>
 
@@ -376,12 +382,12 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
 
               <div class="flex flex-col gap-1">
                 <label for="merge-target-select" class="text-xs font-bold text-[var(--text-muted)]">
-                  Base Destino (soberana)
+                  Base Destino (principal)
                 </label>
                 <lmd-select
                   controlId="merge-target-select"
                   data-testid="merge-target-select"
-                  label="Base Destino (soberana)"
+                  label="Base Destino (principal)"
                   placeholder="Selecione a base destino..."
                   [options]="mergeTargetSelectOptions()"
                   [value]="mergeTargetId()"
@@ -396,15 +402,17 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               </p>
             }
 
-            <lmd-pill-button
-              data-testid="open-merge-modal-btn"
-              variant="wine"
-              size="sm"
-              [disabled]="!canOpenMergeModal()"
-              (clicked)="openMergeModal()"
-            >
-              Revisar e Mesclar Bases
-            </lmd-pill-button>
+            <div class="pt-3">
+              <lmd-pill-button
+                data-testid="open-merge-modal-btn"
+                variant="wine"
+                size="sm"
+                [disabled]="!canOpenMergeModal()"
+                (clicked)="openMergeModal()"
+              >
+                Revisar e Mesclar Bases
+              </lmd-pill-button>
+            </div>
           </section>
         </div>
       }
@@ -413,8 +421,8 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
       <lmd-modal
         [open]="mergeModalOpen()"
         (openChange)="mergeModalOpen.set($event)"
-        title="Confirmação Irreversível de Merge"
-        description="Revise o impacto antes de unir os registros no Firestore."
+        title="Confirmação Irreversível de Mesclagem"
+        description="Revise o impacto antes de unir os registros."
         size="md"
       >
         <div class="space-y-4">
@@ -426,7 +434,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 </p>
                 <p class="tabular-nums mt-1 text-xs text-[var(--text-body)]">
                   Total resultante: <strong>{{ src.hugs_count + tgt.hugs_count }} abraços</strong>.
-                  A base origem receberá <code class="font-mono">is_active = false</code>.
+                  A base origem será desativada do ranking público.
                 </p>
               </div>
             }
@@ -473,7 +481,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               (click)="confirmMerge()"
               class="min-h-[44px] rounded-[var(--pill-radius)] bg-[var(--brand-accent)] px-5 text-sm font-bold text-[var(--text-on-wine)] disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Confirmar Merge
+              Confirmar Mesclagem
             </button>
           </div>
         </div>
@@ -483,13 +491,16 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
 })
 export class AdminAbracosComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
+  private basesSubscription?: Subscription;
+  private requestsSubscription?: Subscription;
 
   readonly isAdmin = this.adminApi.isAdmin;
 
   readonly statusTabs: readonly { id: RequestStatusTab; label: string }[] = [
     { id: 'pending', label: 'Pendentes' },
-    { id: 'used', label: 'Usados (+30d TTL)' },
+    { id: 'used', label: 'Usados' },
     { id: 'archived', label: 'Arquivados' },
   ];
 
@@ -583,6 +594,10 @@ export class AdminAbracosComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.basesSubscription?.unsubscribe();
+      this.requestsSubscription?.unsubscribe();
+    });
     this.loadBases();
     this.loadHugRequests();
   }
@@ -590,7 +605,8 @@ export class AdminAbracosComponent implements OnInit {
   loadBases(): void {
     this.basesLoading.set(true);
     this.basesErrorCode.set(null);
-    this.adminApi.listTeenBases({ limit: 500 }).subscribe({
+    this.basesSubscription?.unsubscribe();
+    this.basesSubscription = this.adminApi.listTeenBases({ limit: 500 }).subscribe({
       next: (res) => {
         this.bases.set(res.items ?? []);
         this.basesLoading.set(false);
@@ -606,7 +622,8 @@ export class AdminAbracosComponent implements OnInit {
   loadHugRequests(): void {
     this.requestsLoading.set(true);
     this.requestsErrorCode.set(null);
-    this.adminApi.listHugRequests(this.requestStatus()).subscribe({
+    this.requestsSubscription?.unsubscribe();
+    this.requestsSubscription = this.adminApi.listHugRequests(this.requestStatus()).subscribe({
       next: (res) => {
         this.hugRequests.set(res.items ?? []);
         this.requestsLoading.set(false);
@@ -667,7 +684,7 @@ export class AdminAbracosComponent implements OnInit {
         this.updatingReqId.set(null);
         this.hugRequests.update((list) => list.filter((item) => item.id !== req.id));
         this.toast.success(
-          status === 'used' ? 'Pedido marcado como usado (+30d TTL).' : 'Pedido arquivado.',
+          status === 'used' ? 'Pedido marcado como usado.' : 'Pedido arquivado.',
         );
       },
       error: () => {
@@ -786,12 +803,12 @@ export class AdminAbracosComponent implements OnInit {
         this.mergeModalOpen.set(false);
         this.mergeSourceId.set('');
         this.mergeTargetId.set('');
-        this.toast.success('Merge concluído e KPIs recalculados.');
+        this.toast.success('Mesclagem concluída e indicadores recalculados.');
         this.loadBases();
       },
       error: () => {
         this.merging.set(false);
-        this.toast.danger('Erro ao executar merge das bases.', { durationMs: 0 });
+        this.toast.danger('Erro ao executar mesclagem das bases.', { durationMs: 0 });
       },
     });
   }

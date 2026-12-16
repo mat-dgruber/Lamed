@@ -110,4 +110,88 @@ describe('BrazilMapComponent', () => {
     spNode!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(emitted).toEqual(['SP', null]);
   });
+
+  it('inclui a intensidade no aria-label só quando há abraços e marca a legenda sem depender de cor', async () => {
+    const fixture = await setup({ ufCounts: { SP: 24, RJ: 12 }, ufBaseCounts: { SP: 5, RJ: 2 } });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-uf="SP"]')?.getAttribute('aria-label')).toContain(
+      'intensidade destaque',
+    );
+    expect(el.querySelector('[data-uf="AC"]')?.getAttribute('aria-label')).not.toContain(
+      'intensidade',
+    );
+
+    const swatches = el.querySelectorAll('[data-testid="map-legend-swatch"]');
+    expect(swatches).toHaveLength(5);
+    expect(swatches[0]?.classList.contains('border-dashed')).toBe(true);
+    expect(swatches[4]?.classList.contains('border-4')).toBe(true);
+  });
+
+  it('seleciona a UF com a tecla Espaço e mostra o inspetor ao focar', async () => {
+    const fixture = await setup({ ufCounts: { SP: 10 }, ufBaseCounts: { SP: 2 } });
+    const emitted: Array<string | null> = [];
+    fixture.componentInstance.ufSelect.subscribe((v) => emitted.push(v));
+
+    const sp = (fixture.nativeElement as HTMLElement).querySelector<SVGElement>('[data-uf="SP"]')!;
+    sp.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="brazil-map-status"]')
+        ?.textContent,
+    ).toContain('São Paulo (SP)');
+
+    sp.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(emitted).toEqual(['SP']);
+  });
+
+  describe('anel de seleção (segue o contorno e fica por cima dos vizinhos)', () => {
+    const ring = (el: HTMLElement, kind: string) =>
+      el.querySelector<SVGGElement>(`[data-testid="map-ring-${kind}"]`);
+
+    it('desenha o anel da UF selecionada com o mesmo path, sem interceptar o mouse', async () => {
+      const fixture = await setup({ selectedUf: 'PA' });
+      const el = fixture.nativeElement as HTMLElement;
+
+      const selected = ring(el, 'selected');
+      expect(selected).not.toBeNull();
+      expect(selected!.getAttribute('aria-hidden')).toBe('true');
+      expect(selected!.querySelector('path')?.getAttribute('d')).toBe(
+        el.querySelector('[data-uf="PA"]')?.getAttribute('d'),
+      );
+      expect(el.querySelectorAll('[data-uf]')).toHaveLength(27);
+
+      fixture.componentRef.setInput('selectedUf', null);
+      fixture.detectChanges();
+      expect(ring(el, 'selected')).toBeNull();
+    });
+
+    it('mostra um anel de hover só em outra UF que não a selecionada', async () => {
+      const fixture = await setup({ selectedUf: 'PA' });
+      const el = fixture.nativeElement as HTMLElement;
+
+      el.querySelector('[data-uf="SP"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(ring(el, 'hover')).not.toBeNull();
+
+      el.querySelector('[data-uf="PA"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(ring(el, 'hover')).toBeNull();
+      expect(ring(el, 'selected')).not.toBeNull();
+    });
+
+    it('desenha o anel de foco ao focar por teclado e o remove ao sair', async () => {
+      const fixture = await setup();
+      const el = fixture.nativeElement as HTMLElement;
+      const sp = el.querySelector<SVGElement>('[data-uf="SP"]')!;
+
+      sp.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+      expect(ring(el, 'focus')).not.toBeNull();
+
+      sp.dispatchEvent(new FocusEvent('blur'));
+      fixture.detectChanges();
+      expect(ring(el, 'focus')).toBeNull();
+    });
+  });
 });

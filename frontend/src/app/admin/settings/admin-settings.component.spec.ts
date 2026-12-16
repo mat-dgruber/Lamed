@@ -99,7 +99,7 @@ describe('AdminSettingsComponent', () => {
     (roleHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     const editorOpt = Array.from(roleHost.querySelectorAll('[role="option"]')).find((o) =>
-      o.textContent?.includes('editor'),
+      o.textContent?.includes('Editor'),
     ) as HTMLButtonElement;
     editorOpt.click();
     fixture.detectChanges();
@@ -108,6 +108,7 @@ describe('AdminSettingsComponent', () => {
     assignBtn.click();
     fixture.detectChanges();
 
+    // Ensures no double-submit occurs when clicking the type="submit" button inside <form>
     const assignReq = httpMock.expectOne('/api/admin/users/role');
     expect(assignReq.request.method).toBe('PUT');
     expect(assignReq.request.body).toEqual({ target: 'novo@lamed148.com.br', role: 'editor' });
@@ -176,7 +177,7 @@ describe('AdminSettingsComponent', () => {
     (actionHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     const createOpt = Array.from(actionHost.querySelectorAll('[role="option"]')).find((o) =>
-      o.textContent?.includes('create'),
+      o.textContent?.includes('Criar'),
     ) as HTMLButtonElement;
     createOpt.click();
     fixture.detectChanges();
@@ -275,11 +276,31 @@ describe('AdminSettingsComponent', () => {
     httpMock.verify();
   });
 
+  it('blocks self-role-change and self-revocation for the logged-in admin', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne('/api/admin/users').flush({ items: MOCK_USERS });
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/audit-logs')
+      .flush({ items: MOCK_LOGS, next_cursor: null });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="revoke-role-admin-1"]')).toBeNull();
+    expect(el.textContent).toContain('Administrador (Você)');
+
+    const comp = fixture.componentInstance;
+    comp.changeUserRole(MOCK_USERS[0], 'editor');
+    comp.openRevokeModal(MOCK_USERS[0]);
+    expect(comp.revokeModalOpen()).toBe(false);
+    httpMock.expectNone('/api/admin/users/role');
+    httpMock.verify();
+  });
+
   it('renders the page title through the shared lmd-page-header', async () => {
     const { fixture } = await setup();
     fixture.detectChanges();
 
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-settings-heading');
-    expect(heading?.textContent?.trim()).toBe('Equipe, Papéis RBAC & Auditoria');
+    expect(heading?.textContent?.trim()).toBe('Equipe & Histórico');
   });
 });

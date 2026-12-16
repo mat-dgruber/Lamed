@@ -183,16 +183,17 @@ describe('AdminArticlesComponent', () => {
     expect(adminApiMock.deleteArticle).toHaveBeenCalledWith('art-1');
   });
 
-  it('renders sanitized rich text preview, editorial fields (pillar, books, series_id, lesson_key, highlights) and Open Graph preview', () => {
+  it('renders sanitized rich text preview, editorial fields (pillar, books, series_id, lesson_key, video_url, highlights) and Open Graph preview', () => {
     const { fixture, adminApiMock } = setup({ queryParams: { action: 'new' } });
     const comp = fixture.componentInstance;
 
-    comp.patchForm('title', 'Esperança em Daniel 12');
-    comp.patchForm('slug', 'esperanca-em-daniel-12');
+    comp.onTitleChange('Esperança em Daniel 12');
+    expect(comp.form().slug).toBe('esperanca-em-daniel-12');
     comp.patchForm('summary', 'Resumo claro para redes sociais e motores de busca.');
-    comp.patchForm('pillar', 'teologia');
+    comp.patchForm('pillar', 'profecias');
     comp.patchForm('series_id', 'profecias-daniel');
     comp.patchForm('lesson_key', '2026-Q4-L12');
+    comp.patchForm('video_url', 'https://www.youtube.com/watch?v=abc123');
     comp.booksText.set('Daniel, Apocalipse');
     comp.highlightsInput.set('Os sábios resplandecerão como o fulgor do firmamento.');
     comp.addHighlight();
@@ -200,6 +201,7 @@ describe('AdminArticlesComponent', () => {
       'content',
       '<p>Veja Daniel 12:3</p><script>alert("xss")</script><blockquote>Firmeza</blockquote>',
     );
+    comp.setEditorView('preview');
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -217,10 +219,12 @@ describe('AdminArticlesComponent', () => {
     expect(adminApiMock.createArticle).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Esperança em Daniel 12',
-        pillar: 'teologia',
+        slug: 'esperanca-em-daniel-12',
+        pillar: 'profecias',
         books: ['Daniel', 'Apocalipse'],
         series_id: 'profecias-daniel',
         lesson_key: '2026-Q4-L12',
+        video_url: 'https://www.youtube.com/watch?v=abc123',
         highlights: ['Os sábios resplandecerão como o fulgor do firmamento.'],
       }),
     );
@@ -575,6 +579,44 @@ describe('AdminArticlesComponent', () => {
       fixture.componentInstance.confirmDelete();
       expect(adminApiMock.deleteArticle).toHaveBeenCalledWith('art-1');
     });
+  });
+
+  it('switches between visual, html and preview modes in the rich text editor and preserves visual content on return', () => {
+    const { fixture } = setup({ queryParams: { action: 'new' } });
+    const comp = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(comp.editorView()).toBe('visual');
+    expect(host.querySelector('#art-content-visual')).not.toBeNull();
+    expect(host.querySelector('#art-content')).toBeNull();
+    expect(host.querySelector('lmd-article-rich-text')).toBeNull();
+
+    comp.patchForm('content', '<p>Salmos 119:105</p>');
+    comp.setEditorView('preview');
+    fixture.detectChanges();
+    expect(host.querySelector('#art-content-visual')).toBeNull();
+    expect(host.querySelector('lmd-article-rich-text')).not.toBeNull();
+
+    comp.setEditorView('html');
+    fixture.detectChanges();
+    expect(host.querySelector('#art-content')).not.toBeNull();
+    expect(host.querySelector('lmd-article-rich-text')).toBeNull();
+
+    comp.setEditorView('visual');
+    fixture.detectChanges();
+    const visualEl = host.querySelector('#art-content-visual') as HTMLElement | null;
+    expect(visualEl).not.toBeNull();
+    expect(visualEl?.innerHTML).toContain('Salmos 119:105');
+
+    comp.patchForm('content', '<p>Texto seguro</p><script>alert(1)</script><img src=x onerror=alert(1)>');
+    comp.setEditorView('html');
+    fixture.detectChanges();
+    comp.setEditorView('visual');
+    fixture.detectChanges();
+    const sanitizedVisual = host.querySelector('#art-content-visual') as HTMLElement;
+    expect(sanitizedVisual.innerHTML).toContain('Texto seguro');
+    expect(sanitizedVisual.innerHTML).not.toContain('<script');
+    expect(sanitizedVisual.innerHTML).not.toContain('onerror');
   });
 
   it('renders the page title through the shared lmd-page-header', () => {

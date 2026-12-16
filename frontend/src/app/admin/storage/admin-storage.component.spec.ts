@@ -251,6 +251,26 @@ describe('AdminStorageComponent', () => {
     httpMock.verify();
   });
 
+  it('renders a single bulk bar inside data-table and filters files by search query', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne('/api/admin/storage/inventory').flush(MOCK_INVENTORY);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    comp.searchQuery.set('equipe-01');
+    fixture.detectChanges();
+    expect(comp.filteredFiles().map((f) => f.path)).toEqual(['about/equipe-01.webp']);
+
+    comp.searchQuery.set('');
+    comp.toggleFileSelection('covers/orfao-antigo.webp');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('[data-part="bulk"]').length).toBe(1);
+    expect(host.querySelectorAll('[data-testid="open-delete-orphans-btn"]').length).toBe(1);
+    httpMock.verify();
+  });
+
   it('renders page header and an icon on each cache action', async () => {
     const { fixture, httpMock } = await setup();
     httpMock.expectOne('/api/admin/storage/inventory').flush(MOCK_INVENTORY);

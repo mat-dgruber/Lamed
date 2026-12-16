@@ -32,6 +32,26 @@ export const ARTICLE_PILLARS: readonly ArticlePillarOption[] = [
     label: 'Vida Cristã',
     description: 'Devocionais, discipulado e aplicação prática das Escrituras.',
   },
+  {
+    id: 'profecias',
+    label: 'Profecias & Escatologia',
+    description: 'Daniel, Apocalipse, santuário e esperança adventista.',
+  },
+  {
+    id: 'historia-biblica',
+    label: 'História Bíblica & Arqueologia',
+    description: 'Contexto histórico, geográfico e arqueológico das Escrituras.',
+  },
+  {
+    id: 'devocional',
+    label: 'Devocional & Espiritualidade',
+    description: 'Reflexões curtas para oração, meditação e comunhão diária.',
+  },
+  {
+    id: 'apologetica',
+    label: 'Apologética & Cosmovisão',
+    description: 'Diálogo entre fé bíblica, ciência, cultura e sociedade.',
+  },
 ];
 
 const PILLAR_LABEL_MAP = new Map<string, string>(
@@ -296,7 +316,7 @@ function parseAttributes(rawAttrString: string): Record<string, string> {
   const attrPattern = /([a-zA-Z][a-zA-Z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
   let match: RegExpExecArray | null;
 
-  while ((match = attrPattern.exec(rawAttrString)) !== null) {
+  while ((match = attrPattern.exec(rawAttrString)) !== null) { // nosec: RegExp.exec, não é child_process
     const name = match[1]?.toLowerCase();
     if (!name || name.startsWith('on')) {
       continue;
@@ -434,7 +454,7 @@ export function parseSafeRichText(rawInput: string | null | undefined): RichText
   const tagPattern = /<!--[\s\S]*?-->|<(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g;
   let match: RegExpExecArray | null;
 
-  while ((match = tagPattern.exec(input)) !== null) {
+  while ((match = tagPattern.exec(input)) !== null) { // nosec: RegExp.exec, não é child_process
     if (match.index > cursor && !droppedTagDepth) {
       const slice = input.slice(cursor, match.index);
       if (stack.length > 0 || /\S/.test(slice)) {

@@ -3,10 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import {
   DataColumn,
   LmdCellDirective,
@@ -30,6 +32,27 @@ import {
   AdminUserRoleItem,
 } from '../admin-api.service';
 
+const ACTION_LABELS: Record<string, string> = {
+  create: 'Criar',
+  update: 'Atualizar',
+  delete: 'Excluir',
+  sync: 'Sincronizar',
+  import: 'Importar',
+  merge: 'Mesclar',
+  role_change: 'Alterar papel',
+  cache_rebuild: 'Recalcular cache',
+};
+
+const RESOURCE_LABELS: Record<string, string> = {
+  bundle: 'Material',
+  article: 'Artigo',
+  video: 'Vídeo',
+  teen_base: 'Base Teen',
+  hug_request: 'Pedido de abraço',
+  storage: 'Armazenamento',
+  user_role: 'Papel de usuário',
+};
+
 @Component({
   selector: 'lmd-admin-settings',
   standalone: true,
@@ -46,33 +69,12 @@ import {
     LmdStatusPillComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .admin-table-wrap {
-      display: none;
-    }
-
-    .admin-cards-wrap {
-      display: grid;
-      gap: 0.875rem;
-      grid-template-columns: 1fr;
-    }
-
-    @media (min-width: 768px) {
-      .admin-table-wrap {
-        display: block;
-      }
-
-      .admin-cards-wrap {
-        display: none;
-      }
-    }
-  `,
   template: `
     <section aria-labelledby="admin-settings-heading" class="space-y-8">
       <lmd-page-header
-        title="Equipe, Papéis RBAC & Auditoria"
+        title="Equipe & Histórico"
         headingId="admin-settings-heading"
-        subtitle="Gerencie Custom Claims (admin / editor) e inspecione os logs de escrita sem PII."
+        subtitle="Gerencie permissões da equipe (administrador ou editor) e acompanhe o histórico de alterações."
       />
 
       <!-- Gestão de Papéis -->
@@ -122,7 +124,6 @@ import {
               size="md"
               [disabled]="!targetInput().trim()"
               [loading]="savingRole()"
-              (clicked)="onAssignRole($event)"
             >
               Atribuir Papel
             </lmd-pill-button>
@@ -141,6 +142,7 @@ import {
             [rows]="users()"
             [columns]="userColumns"
             [rowId]="userRowId"
+            [scrollable]="false"
             state="success"
             emptyTitle="Nenhum membro autorizado"
           >
@@ -150,32 +152,39 @@ import {
             </ng-template>
 
             <ng-template lmdCell="role" let-user>
-              <div class="flex flex-wrap items-center gap-2">
-                <lmd-status-pill tone="neutral">{{ user.role || 'editor' }}</lmd-status-pill>
+              @if (isCurrentUser(user)) {
+                <lmd-status-pill tone="success">
+                  {{ formatRole(user.role) }} (Você)
+                </lmd-status-pill>
+              } @else {
                 <lmd-select
                   [ariaLabel]="'Alterar papel de ' + (user.email || user.uid)"
                   [options]="roleSelectOptions"
                   [value]="user.role || 'editor'"
                   (valueChange)="changeUserRole(user, $any($event))"
                 />
-              </div>
+              }
             </ng-template>
 
             <ng-template lmdRowActions let-user>
-              <button
-                type="button"
-                [attr.data-testid]="'revoke-role-' + user.uid"
-                (click)="openRevokeModal(user)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--status-danger)] px-3 text-xs font-bold text-[var(--status-danger)]"
-              >
-                Revogar Acesso
-              </button>
+              @if (isCurrentUser(user)) {
+                <span class="text-xs font-semibold text-[var(--text-muted)]">Conta atual</span>
+              } @else {
+                <button
+                  type="button"
+                  [attr.data-testid]="'revoke-role-' + user.uid"
+                  (click)="openRevokeModal(user)"
+                  class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--status-danger)] px-3 text-xs font-bold text-[var(--status-danger)]"
+                >
+                  Revogar Acesso
+                </button>
+              }
             </ng-template>
           </lmd-data-table>
         </lmd-state-view>
       </section>
 
-      <!-- Tabela Paginada de Audit Logs -->
+      <!-- Tabela Paginada de Histórico -->
       <section
         aria-labelledby="audit-logs-heading"
         class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
@@ -183,16 +192,16 @@ import {
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 id="audit-logs-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
-              Trilha de Auditoria (<code class="font-mono">audit_logs</code>)
+              Histórico de Alterações
             </h2>
             <p class="text-xs text-[var(--text-muted)]">
-              Eventos registrados sem PII usando <code class="font-mono">actor_uid_hash</code>.
+              Registros de escrita preservando privacidade por identificador anônimo.
             </p>
           </div>
 
           <div class="flex flex-wrap gap-3">
             <lmd-select
-              ariaLabel="Filtrar audit_logs por ação"
+              ariaLabel="Filtrar histórico por ação"
               data-testid="audit-action-filter"
               placeholder="Todas as ações"
               [options]="auditActionSelectOptions"
@@ -201,7 +210,7 @@ import {
             />
 
             <lmd-select
-              ariaLabel="Filtrar audit_logs por recurso"
+              ariaLabel="Filtrar histórico por recurso"
               data-testid="audit-resource-filter"
               placeholder="Todos os recursos"
               [options]="auditResourceSelectOptions"
@@ -229,11 +238,15 @@ import {
             emptyTitle="Nenhum registro encontrado"
           >
             <ng-template lmdCell="action" let-log>
-              <span class="font-mono text-xs font-bold text-[var(--text-primary)]">{{ log.action }}</span>
+              <span class="text-xs font-bold text-[var(--text-primary)]">{{ formatAction(log.action) }}</span>
+            </ng-template>
+
+            <ng-template lmdCell="resource" let-log>
+              <span class="text-xs text-[var(--text-body)]">{{ formatResource(log.resource_type) }}</span>
             </ng-template>
 
             <ng-template lmdCell="actor" let-log>
-              <span class="font-mono text-xs text-[var(--text-muted)]">{{ log.actor_uid_hash }} ({{ log.actor_role }})</span>
+              <span class="font-mono text-xs text-[var(--text-muted)]">{{ log.actor_uid_hash }} ({{ formatRole(log.actor_role) }})</span>
             </ng-template>
 
             <ng-template lmdCell="date" let-log>
@@ -242,7 +255,7 @@ import {
           </lmd-data-table>
 
           <lmd-pagination
-            label="Paginação de audit_logs"
+            label="Paginação do histórico de alterações"
             [hasPrevious]="logsCursorStack().length > 0"
             [hasNext]="!!logsNextCursor()"
             [loading]="logsLoading()"
@@ -257,7 +270,7 @@ import {
         [open]="revokeModalOpen()"
         (openChange)="revokeModalOpen.set($event)"
         title="Revogar Acesso Administrativo"
-        description="Esta ação remove as Custom Claims do usuário selecionado."
+        description="Esta ação remove as permissões administrativas do usuário selecionado."
         size="sm"
       >
         <div class="space-y-4">
@@ -293,8 +306,12 @@ import {
 })
 export class AdminSettingsComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
+  private usersSubscription?: Subscription;
+  private logsSubscription?: Subscription;
 
+  readonly currentUserUid = computed(() => this.adminApi.sessionUser()?.uid ?? null);
   readonly users = signal<readonly AdminUserRoleItem[]>([]);
   readonly usersLoading = signal<boolean>(true);
   readonly usersErrorCode = signal<number | string | null>(null);
@@ -311,8 +328,8 @@ export class AdminSettingsComponent implements OnInit {
   readonly logColumns: readonly DataColumn<AdminAuditLogItem>[] = [
     { id: 'action', header: 'Ação', value: (l) => l.action },
     { id: 'resource', header: 'Recurso', value: (l) => l.resource_type },
-    { id: 'resource_id', header: 'ID Recurso', value: (l) => l.resource_id },
-    { id: 'actor', header: 'Ator (UID Hash)', value: (l) => l.actor_uid_hash },
+    { id: 'resource_id', header: 'ID', value: (l) => l.resource_id },
+    { id: 'actor', header: 'Responsável', value: (l) => l.actor_uid_hash },
     { id: 'date', header: 'Data / Hora', align: 'end', value: (l) => l.timestamp },
   ];
   readonly logRowId = (log: AdminAuditLogItem): string => log.id;
@@ -343,14 +360,37 @@ export class AdminSettingsComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.usersSubscription?.unsubscribe();
+      this.logsSubscription?.unsubscribe();
+    });
     this.loadUsers();
     this.loadAuditLogs();
+  }
+
+  isCurrentUser(user: AdminUserRoleItem): boolean {
+    const selfUid = this.currentUserUid();
+    return Boolean(selfUid && user.uid === selfUid);
+  }
+
+  formatRole(role?: string | null): string {
+    if (role === 'admin') return 'Administrador';
+    return 'Editor';
+  }
+
+  formatAction(action: string): string {
+    return ACTION_LABELS[action] ?? action;
+  }
+
+  formatResource(resource: string): string {
+    return RESOURCE_LABELS[resource] ?? resource;
   }
 
   loadUsers(): void {
     this.usersLoading.set(true);
     this.usersErrorCode.set(null);
-    this.adminApi.listAdminUsers().subscribe({
+    this.usersSubscription?.unsubscribe();
+    this.usersSubscription = this.adminApi.listAdminUsers().subscribe({
       next: (res) => {
         this.users.set(res.items ?? []);
         this.usersLoading.set(false);
@@ -366,7 +406,8 @@ export class AdminSettingsComponent implements OnInit {
   loadAuditLogs(): void {
     this.logsLoading.set(true);
     this.logsErrorCode.set(null);
-    this.adminApi
+    this.logsSubscription?.unsubscribe();
+    this.logsSubscription = this.adminApi
       .listAuditLogs({
         action: this.actionFilter() || undefined,
         resource_type: this.resourceFilter() || undefined,
@@ -390,7 +431,7 @@ export class AdminSettingsComponent implements OnInit {
   onAssignRole(event: Event): void {
     event.preventDefault();
     const target = this.targetInput().trim();
-    if (!target) return;
+    if (!target || this.savingRole()) return;
 
     this.savingRole.set(true);
     this.adminApi.assignUserRole(target, this.roleInput()).subscribe({
@@ -401,7 +442,7 @@ export class AdminSettingsComponent implements OnInit {
           const exists = list.some((u) => u.uid === saved.uid);
           return exists ? list.map((u) => (u.uid === saved.uid ? saved : u)) : [saved, ...list];
         });
-        this.toast.success(`Papel ${saved.role} atribuído com sucesso.`);
+        this.toast.success(`Papel ${this.formatRole(saved.role)} atribuído com sucesso.`);
       },
       error: () => {
         this.savingRole.set(false);
@@ -411,12 +452,13 @@ export class AdminSettingsComponent implements OnInit {
   }
 
   changeUserRole(user: AdminUserRoleItem, role: AdminRole): void {
+    if (this.isCurrentUser(user)) return;
     this.savingRole.set(true);
     this.adminApi.assignUserRole(user.uid, role).subscribe({
       next: (updated) => {
         this.savingRole.set(false);
         this.users.update((list) => list.map((u) => (u.uid === user.uid ? updated : u)));
-        this.toast.success(`Papel atualizado para ${updated.role}.`);
+        this.toast.success(`Papel atualizado para ${this.formatRole(updated.role)}.`);
       },
       error: () => {
         this.savingRole.set(false);
@@ -426,13 +468,14 @@ export class AdminSettingsComponent implements OnInit {
   }
 
   openRevokeModal(user: AdminUserRoleItem): void {
+    if (this.isCurrentUser(user)) return;
     this.pendingRevokeUser.set(user);
     this.revokeModalOpen.set(true);
   }
 
   confirmRevokeRole(): void {
     const user = this.pendingRevokeUser();
-    if (!user) return;
+    if (!user || this.isCurrentUser(user)) return;
     this.savingRole.set(true);
     this.adminApi.assignUserRole(user.uid, null).subscribe({
       next: () => {
@@ -450,31 +493,31 @@ export class AdminSettingsComponent implements OnInit {
   }
 
   readonly roleSelectOptions: readonly LmdSelectOption[] = [
-    { value: 'editor', label: 'editor' },
-    { value: 'admin', label: 'admin' },
+    { value: 'editor', label: 'Editor' },
+    { value: 'admin', label: 'Administrador' },
   ];
 
   readonly auditActionSelectOptions: readonly LmdSelectOption[] = [
     { value: '', label: 'Todas as ações' },
-    { value: 'create', label: 'create' },
-    { value: 'update', label: 'update' },
-    { value: 'delete', label: 'delete' },
-    { value: 'sync', label: 'sync' },
-    { value: 'import', label: 'import' },
-    { value: 'merge', label: 'merge' },
-    { value: 'role_change', label: 'role_change' },
-    { value: 'cache_rebuild', label: 'cache_rebuild' },
+    { value: 'create', label: 'Criar' },
+    { value: 'update', label: 'Atualizar' },
+    { value: 'delete', label: 'Excluir' },
+    { value: 'sync', label: 'Sincronizar' },
+    { value: 'import', label: 'Importar' },
+    { value: 'merge', label: 'Mesclar' },
+    { value: 'role_change', label: 'Alterar papel' },
+    { value: 'cache_rebuild', label: 'Recalcular cache' },
   ];
 
   readonly auditResourceSelectOptions: readonly LmdSelectOption[] = [
     { value: '', label: 'Todos os recursos' },
-    { value: 'bundle', label: 'bundle' },
-    { value: 'article', label: 'article' },
-    { value: 'video', label: 'video' },
-    { value: 'teen_base', label: 'teen_base' },
-    { value: 'hug_request', label: 'hug_request' },
-    { value: 'storage', label: 'storage' },
-    { value: 'user_role', label: 'user_role' },
+    { value: 'bundle', label: 'Material' },
+    { value: 'article', label: 'Artigo' },
+    { value: 'video', label: 'Vídeo' },
+    { value: 'teen_base', label: 'Base Teen' },
+    { value: 'hug_request', label: 'Pedido de abraço' },
+    { value: 'storage', label: 'Armazenamento' },
+    { value: 'user_role', label: 'Papel de usuário' },
   ];
 
   onActionFilterChange(input: string | Event): void {

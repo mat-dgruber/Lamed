@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-export type PillButtonVariant = 'amber' | 'wine' | 'dark' | 'ghost';
+export type PillButtonVariant = 'amber' | 'wine' | 'dark' | 'ghost' | 'inverse';
 export type PillButtonSize = 'sm' | 'md' | 'lg';
 
 @Component({
@@ -67,6 +67,12 @@ export type PillButtonSize = 'sm' | 'md' | 'lg';
       border-color: var(--border-strong);
     }
 
+    .lmd-pill-btn[data-variant='inverse'] {
+      background-color: transparent;
+      color: var(--text-on-sculpt);
+      border-color: var(--text-on-sculpt);
+    }
+
     .lmd-pill-btn:active:not(:disabled):not([aria-disabled='true']) {
       transform: scale(0.98);
     }
@@ -80,7 +86,7 @@ export type PillButtonSize = 'sm' | 'md' | 'lg';
     @media (hover: hover) {
       .lmd-pill-btn[data-variant='amber']:hover:not(:disabled):not([aria-disabled='true']) {
         background-color: var(--brand-action-hover);
-        color: var(--text-on-sculpt);
+        color: var(--text-on-action);
         transform: translateY(-1px);
       }
 
@@ -89,6 +95,12 @@ export type PillButtonSize = 'sm' | 'md' | 'lg';
       .lmd-pill-btn[data-variant='ghost']:hover:not(:disabled):not([aria-disabled='true']) {
         background-color: var(--bg-surface-warm);
         color: var(--text-primary);
+        transform: translateY(-1px);
+      }
+
+      .lmd-pill-btn[data-variant='inverse']:hover:not(:disabled):not([aria-disabled='true']) {
+        background-color: var(--text-on-sculpt);
+        color: var(--bg-sculpt);
         transform: translateY(-1px);
       }
     }

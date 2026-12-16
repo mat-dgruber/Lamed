@@ -201,7 +201,7 @@ describe('AdminVideosComponent', () => {
     httpMock.verify();
   });
 
-  it('validates and saves inline lesson_key edits and toggles is_active', async () => {
+  it('selects year/quarter/lesson inline, updates quarter_key and toggles is_active', async () => {
     const { fixture, httpMock, toast } = await setup();
 
     httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
@@ -215,31 +215,35 @@ describe('AdminVideosComponent', () => {
     editBtn.click();
     fixture.detectChanges();
 
-    const input = el.querySelector('[data-testid="lesson-input-yt-102"]') as HTMLInputElement;
-    input.value = 'invalido';
-    input.dispatchEvent(new Event('input'));
+    const yearSelect = el.querySelector('[data-testid="lesson-year-yt-102"]') as HTMLSelectElement;
+    const quarterSelect = el.querySelector(
+      '[data-testid="lesson-quarter-yt-102"]',
+    ) as HTMLSelectElement;
+    const weekSelect = el.querySelector('[data-testid="lesson-week-yt-102"]') as HTMLSelectElement;
+
+    yearSelect.value = '2026';
+    yearSelect.dispatchEvent(new Event('change'));
+    quarterSelect.value = '3';
+    quarterSelect.dispatchEvent(new Event('change'));
+    weekSelect.value = '11';
+    weekSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
     const saveBtn = el.querySelector('[data-testid="save-lesson-yt-102"]') as HTMLButtonElement;
     saveBtn.click();
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('YYYY-Q#-L##');
-    httpMock.expectNone('/api/admin/videos/yt-102');
-
-    input.value = '2026-Q4-L11';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    saveBtn.click();
-    fixture.detectChanges();
-
     const patchLessonReq = httpMock.expectOne('/api/admin/videos/yt-102');
     expect(patchLessonReq.request.method).toBe('PATCH');
-    expect(patchLessonReq.request.body).toEqual({ lesson_key: '2026-Q4-L11' });
-    patchLessonReq.flush({ ...MOCK_VIDEOS[1], lesson_key: '2026-Q4-L11' });
+    expect(patchLessonReq.request.body).toEqual({
+      lesson_key: '2026-Q3-L11',
+      quarter_key: '2026-Q3',
+    });
+    patchLessonReq.flush({ ...MOCK_VIDEOS[1], lesson_key: '2026-Q3-L11', quarter_key: '2026-Q3' });
     fixture.detectChanges();
 
-    expect(el.textContent).toContain('2026-Q4-L11');
+    expect(el.textContent).toContain('2026-Q3-L11');
+    expect(el.textContent).toContain('2026-Q3');
 
     const toggleBtn = el.querySelector('[data-testid="toggle-active-yt-102"]') as HTMLButtonElement;
     toggleBtn.click();
@@ -248,7 +252,12 @@ describe('AdminVideosComponent', () => {
     const patchActiveReq = httpMock.expectOne('/api/admin/videos/yt-102');
     expect(patchActiveReq.request.method).toBe('PATCH');
     expect(patchActiveReq.request.body).toEqual({ is_active: true });
-    patchActiveReq.flush({ ...MOCK_VIDEOS[1], lesson_key: '2026-Q4-L11', is_active: true });
+    patchActiveReq.flush({
+      ...MOCK_VIDEOS[1],
+      lesson_key: '2026-Q3-L11',
+      quarter_key: '2026-Q3',
+      is_active: true,
+    });
     fixture.detectChanges();
 
     expect(toggleBtn.getAttribute('aria-checked')).toBe('true');
@@ -335,8 +344,7 @@ describe('AdminVideosComponent', () => {
     expect(comp.editingVideoId()).toBeNull();
 
     comp.startEditLesson(MOCK_VIDEOS[0]);
-    comp.onLessonDraftInput({ target: { value: '   ' } } as unknown as Event);
-    comp.saveLessonKey(MOCK_VIDEOS[0]);
+    comp.clearLessonKey(MOCK_VIDEOS[0]);
     httpMock
       .expectOne('/api/admin/videos/yt-101')
       .flush({ detail: 'Erro' }, { status: 500, statusText: 'Error' });

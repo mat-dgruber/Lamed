@@ -79,11 +79,22 @@ describe('ArticleListComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('lmd-sculpt-hero')?.textContent).toContain('Artigos Teológicos');
-    expect(el.querySelectorAll('lmd-notched-card').length).toBe(2);
+    expect(el.querySelector('h1')?.textContent).toContain('Artigos Teológicos');
+    expect(el.textContent).toContain('Último artigo em destaque');
+    expect(el.querySelectorAll('[data-articles-grid] > article.lmd-article-card').length).toBe(1);
     expect(el.textContent).toContain('A Aliança no Sinai');
     expect(el.textContent).toContain('Exegese & Hermenêutica');
     expect(el.textContent).toContain('6 min de leitura');
+    expect(el.querySelector('img[src="/assets/team/maria-izabela.jpg"]')).not.toBeNull();
+
+    // Advanced filters collapsed by default, open on button click
+    const filtersPanel = el.querySelector('#advanced-article-filters') as HTMLElement;
+    expect(filtersPanel.getAttribute('data-open')).toBe('false');
+    const toggleBtn = el.querySelector('button[data-toggle-filters]') as HTMLButtonElement;
+    expect(toggleBtn).not.toBeNull();
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(filtersPanel.getAttribute('data-open')).toBe('true');
 
     const jsonLdScripts = Array.from(
       doc.head.querySelectorAll('script[type="application/ld+json"][data-lamed-seo="jsonld"]'),

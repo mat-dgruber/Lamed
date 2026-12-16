@@ -7,6 +7,11 @@ import type { BundleDetail, BundleSummary } from './bundle.service';
 import type { TeenBasesKpis } from './teen-bases.service';
 import type { VideoItem } from './video.service';
 
+export interface HomeVideoItem extends VideoItem {
+  readonly video_id?: string | null;
+  readonly thumbnail_url?: string | null;
+}
+
 export interface HomeStats {
   readonly total_articles: number;
   readonly total_bundles: number;
@@ -17,7 +22,7 @@ export interface HomeStats {
 export interface HomeSummary {
   readonly latest_bundle: BundleSummary | BundleDetail | null;
   readonly latest_articles: readonly ArticleSummary[];
-  readonly latest_videos: readonly VideoItem[];
+  readonly latest_videos: readonly HomeVideoItem[];
   readonly stats: HomeStats;
   readonly abracos_kpis: TeenBasesKpis;
 }

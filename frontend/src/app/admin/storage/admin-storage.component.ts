@@ -8,11 +8,18 @@ import {
   signal,
 } from '@angular/core';
 import {
+  DataColumn,
   KpiCardComponent,
+  LmdBulkDirective,
+  LmdCellDirective,
+  LmdDataTableComponent,
   LmdIconComponent,
   LmdPageHeaderComponent,
+  LmdStatusPillComponent,
   ModalComponent,
   PillButtonComponent,
+  SearchBarComponent,
+  SortState,
   StateViewComponent,
   ToastService,
   ViewState,
@@ -27,38 +34,22 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
   imports: [
     KpiCardComponent,
     PillButtonComponent,
+    SearchBarComponent,
     StateViewComponent,
     ModalComponent,
     LmdIconComponent,
     LmdPageHeaderComponent,
+    LmdStatusPillComponent,
+    LmdDataTableComponent,
+    LmdCellDirective,
+    LmdBulkDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    .admin-table-wrap {
-      display: none;
-    }
-
-    .admin-cards-wrap {
-      display: grid;
-      gap: 0.875rem;
-      grid-template-columns: 1fr;
-    }
-
-    @media (min-width: 768px) {
-      .admin-table-wrap {
-        display: block;
-      }
-
-      .admin-cards-wrap {
-        display: none;
-      }
-    }
-  `,
   template: `
     <section aria-label="Armazenamento, órfãos e cache" class="space-y-6">
       <lmd-page-header
-        title="Armazenamento, Órfãos & Cache"
-        subtitle="Inventário Firebase Storage (covers/, bundles-zips/, about/), remoção segura de órfãos e rebuild dos summaries meta/*."
+        title="Arquivos & Cache"
+        subtitle="Inventário de arquivos enviados, limpeza segura de órfãos e atualização do cache do site."
       >
         <lmd-pill-button
           actions
@@ -69,7 +60,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
           (clicked)="onInvalidateCache()"
         >
           <lmd-icon name="refresh" [size]="16" />
-          Invalidar Cache In-Memory
+          Limpar Cache
         </lmd-pill-button>
 
         <lmd-pill-button
@@ -81,7 +72,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
           (clicked)="onRebuildSummaries()"
         >
           <lmd-icon name="database" [size]="16" />
-          Recalcular Cache &amp; Summaries
+          Recalcular Resumos
         </lmd-pill-button>
       </lmd-page-header>
 
@@ -90,14 +81,14 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
           role="status"
           class="flex flex-wrap items-center gap-2 rounded-[var(--card-radius)] border border-[var(--status-success)] bg-[var(--bg-surface)] px-4 py-3 text-xs font-bold text-[var(--text-primary)]"
         >
-          <span>Summaries atualizados:</span>
+          <span>Resumos atualizados:</span>
           @for (summary of rebuiltSummaries(); track summary) {
             <span class="rounded-full bg-[var(--bg-surface-warm)] px-2.5 py-0.5 font-mono">
               {{ summary }}
             </span>
           }
           @if (lastRebuiltAt()) {
-            <span class="tabular-nums text-[var(--text-muted)]">({{ lastRebuiltAt() }})</span>
+            <span class="tabular-nums text-[var(--text-muted)]">({{ formatDateTime(lastRebuiltAt()) }})</span>
           }
         </div>
       }
@@ -106,12 +97,12 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
         <lmd-kpi-card
           label="Espaço Total Ocupado"
           [value]="formatBytes(totalBytes())"
-          hint="Free Tier Storage Monitor"
+          hint="Monitor de armazenamento"
         />
         <lmd-kpi-card
           label="Arquivos Inventariados"
           [value]="files().length"
-          hint="covers/, bundles-zips/ e about/"
+          hint="Capas, pacotes .ZIP e institucional"
         />
         <lmd-kpi-card
           label="Órfãos Detectados"
@@ -120,51 +111,18 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
         />
       </div>
 
-      <!-- Toolbar / Bulk Bar -->
+      <!-- Filtros e seleção rápida de órfãos -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+        class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
       >
-        @if (selectedPaths().length > 0) {
-          <div class="flex w-full flex-wrap items-center justify-between gap-3">
-            <span class="tabular-nums text-sm font-bold text-[var(--text-primary)]">
-              {{ selectedPaths().length }} órfão(s) selecionado(s) · {{ formatBytes(selectedBytes()) }}
-            </span>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                (click)="clearSelection()"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-xs font-bold text-[var(--text-primary)]"
-              >
-                Limpar seleção
-              </button>
-              <lmd-pill-button
-                data-testid="open-delete-orphans-btn"
-                variant="wine"
-                size="sm"
-                (clicked)="openDeleteModal()"
-              >
-                Excluir Órfãos Selecionados
-              </lmd-pill-button>
-            </div>
-          </div>
-        } @else {
-          <div role="group" aria-label="Filtrar inventário por pasta" class="flex flex-wrap gap-2">
-            @for (filter of folderFilters; track filter.id) {
-              <button
-                type="button"
-                [attr.data-testid]="'folder-filter-' + filter.id"
-                [attr.aria-pressed]="activeFilter() === filter.id"
-                (click)="activeFilter.set(filter.id)"
-                class="min-h-[44px] rounded-[var(--pill-radius)] border px-3.5 text-xs font-bold"
-                [class.bg-[var(--brand-action)]]="activeFilter() === filter.id"
-                [class.text-[var(--text-on-action)]]="activeFilter() === filter.id"
-                [class.border-[var(--brand-action)]]="activeFilter() === filter.id"
-                [class.border-[var(--border-control)]]="activeFilter() !== filter.id"
-                [class.text-[var(--text-primary)]]="activeFilter() !== filter.id"
-              >
-                {{ filter.label }}
-              </button>
-            }
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="w-full max-w-sm">
+            <lmd-search-bar
+              label="Buscar arquivos pelo caminho"
+              placeholder="Buscar por nome ou caminho do arquivo..."
+              [(value)]="searchQuery"
+              (searchChange)="searchQuery.set($event)"
+            />
           </div>
 
           @if (orphans().length > 0) {
@@ -175,12 +133,31 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
                 [checked]="allOrphansSelected()"
                 [indeterminate]="someOrphansSelected()"
                 (change)="toggleSelectAllOrphans($event)"
-                class="h-4 w-4"
+                class="h-4 w-4 accent-[var(--brand-action)]"
               />
               <span>Selecionar todos os órfãos ({{ orphans().length }})</span>
             </label>
           }
-        }
+        </div>
+
+        <div role="group" aria-label="Filtrar inventário por pasta" class="flex flex-wrap gap-2">
+          @for (filter of folderFilters(); track filter.id) {
+            <button
+              type="button"
+              [attr.data-testid]="'folder-filter-' + filter.id"
+              [attr.aria-pressed]="activeFilter() === filter.id"
+              (click)="activeFilter.set(filter.id)"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border px-3.5 text-xs font-bold tabular-nums"
+              [class.bg-[var(--brand-action)]]="activeFilter() === filter.id"
+              [class.text-[var(--text-on-action)]]="activeFilter() === filter.id"
+              [class.border-[var(--brand-action)]]="activeFilter() === filter.id"
+              [class.border-[var(--border-control)]]="activeFilter() !== filter.id"
+              [class.text-[var(--text-primary)]]="activeFilter() !== filter.id"
+            >
+              {{ filter.label }} ({{ filter.count }})
+            </button>
+          }
+        </div>
       </div>
 
       <lmd-state-view
@@ -188,95 +165,60 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
         skeletonVariant="line"
         [skeletonCount]="4"
         emptyTitle="Nenhum arquivo encontrado"
-        emptyDescription="Não há arquivos nesta categoria do Firebase Storage."
+        emptyDescription="Não há arquivos nesta categoria ou filtro de busca."
         [errorCode]="errorCode()"
         (retry)="loadInventory()"
       >
-        <div
-          class="admin-table-wrap overflow-x-auto rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        <lmd-data-table
+          [rows]="filteredFiles()"
+          [columns]="columns"
+          [rowId]="fileRowId"
+          [selectable]="true"
+          [selectableRow]="isOrphanFn"
+          [selectedIds]="selectedPaths()"
+          (selectedIdsChange)="onSelectedIdsChange($event)"
+          [(sort)]="sort"
+          [paginate]="true"
+          [pageSize]="25"
+          [resetKey]="resetKey()"
+          state="success"
+          emptyTitle="Nenhum arquivo encontrado"
+          emptyDescription="Não há arquivos nesta categoria ou filtro de busca."
         >
-          <table class="w-full border-collapse text-left text-sm">
-            <thead class="sticky top-0 z-[1] bg-[var(--bg-surface-warm)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
-              <tr class="border-b border-[var(--border-subtle)]">
-                <th scope="col" class="px-4 py-3 text-left font-bold">Seleção</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Caminho</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Pasta</th>
-                <th scope="col" class="px-4 py-3 text-left font-bold">Vínculo</th>
-                <th scope="col" class="px-4 py-3 text-right font-bold">Tamanho</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (file of filteredFiles(); track file.path) {
-                <tr class="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-surface-warm)]/60">
-                  <td class="px-4 py-3">
-                    @if (isOrphan(file)) {
-                      <input
-                        type="checkbox"
-                        [attr.aria-label]="'Selecionar órfão ' + file.path"
-                        [checked]="isSelected(file.path)"
-                        (change)="toggleFileSelection(file.path)"
-                        class="h-4 w-4"
-                      />
-                    } @else {
-                      <span aria-hidden="true" class="text-[var(--text-muted)]">—</span>
-                      <span class="sr-only">Arquivo referenciado</span>
-                    }
-                  </td>
-                  <td class="px-4 py-3 font-mono text-xs text-[var(--text-primary)]">
-                    {{ file.path }}
-                  </td>
-                  <td class="px-4 py-3 text-xs text-[var(--text-body)]">{{ file.folder }}</td>
-                  <td class="px-4 py-3">
-                    @if (isOrphan(file)) {
-                      <span class="inline-flex rounded-full border border-[var(--status-warning)] px-2.5 py-0.5 text-xs font-bold text-[var(--status-warning)]">
-                        Órfão
-                      </span>
-                    } @else {
-                      <span class="inline-flex rounded-full border border-[var(--status-success)] px-2.5 py-0.5 text-xs font-bold text-[var(--status-success)]">
-                        Referenciado
-                      </span>
-                    }
-                  </td>
-                  <td class="tabular-nums px-4 py-3 text-right text-xs font-bold text-[var(--text-primary)]">
-                    {{ formatBytes(file.size_bytes) }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+          <ng-template lmdCell="path" let-file>
+            <span class="break-all font-mono text-xs text-[var(--text-primary)]">{{ file.path }}</span>
+          </ng-template>
 
-        <div class="admin-cards-wrap">
-          @for (file of filteredFiles(); track file.path) {
-            <article
-              data-testid="storage-mobile-card"
-              class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+          <ng-template lmdCell="folder" let-file>
+            <span class="text-xs text-[var(--text-body)]">{{ file.folder }}</span>
+          </ng-template>
+
+          <ng-template lmdCell="status" let-file>
+            <lmd-status-pill [tone]="isOrphan(file) ? 'warning' : 'success'">
+              {{ isOrphan(file) ? 'Órfão' : 'Referenciado' }}
+            </lmd-status-pill>
+          </ng-template>
+
+          <ng-template lmdCell="size" let-file>
+            <span class="tabular-nums text-xs font-bold text-[var(--text-primary)]">
+              {{ formatBytes(file.size_bytes) }}
+            </span>
+          </ng-template>
+
+          <ng-template lmdBulk>
+            <span class="tabular-nums text-xs font-bold text-[var(--text-on-sculpt)]">
+              {{ formatBytes(selectedBytes()) }} recuperáveis
+            </span>
+            <lmd-pill-button
+              data-testid="open-delete-orphans-btn"
+              variant="amber"
+              size="sm"
+              (clicked)="openDeleteModal()"
             >
-              <div class="flex items-start justify-between gap-2">
-                <span class="break-all font-mono text-xs font-bold text-[var(--text-primary)]">
-                  {{ file.path }}
-                </span>
-                <span class="tabular-nums shrink-0 text-xs font-bold text-[var(--text-muted)]">
-                  {{ formatBytes(file.size_bytes) }}
-                </span>
-              </div>
-              <div class="flex items-center justify-between text-xs">
-                <span>{{ file.folder }} · {{ isOrphan(file) ? 'Órfão' : 'Referenciado' }}</span>
-                @if (isOrphan(file)) {
-                  <label class="flex min-h-[44px] items-center gap-2 font-bold">
-                    <input
-                      type="checkbox"
-                      [checked]="isSelected(file.path)"
-                      (change)="toggleFileSelection(file.path)"
-                      class="h-4 w-4"
-                    />
-                    Selecionar
-                  </label>
-                }
-              </div>
-            </article>
-          }
-        </div>
+              Excluir Órfãos Selecionados
+            </lmd-pill-button>
+          </ng-template>
+        </lmd-data-table>
       </lmd-state-view>
 
       <!-- Modal com declaração explícita de impacto -->
@@ -284,7 +226,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
         [open]="deleteModalOpen()"
         (openChange)="deleteModalOpen.set($event)"
         title="Confirmar Exclusão Permanente de Órfãos"
-        description="Esta ação remove os arquivos selecionados diretamente do Firebase Storage."
+        description="Esta ação remove os arquivos selecionados diretamente do armazenamento."
         size="md"
       >
         <div class="space-y-4">
@@ -308,7 +250,7 @@ type StorageFilter = 'all' | 'covers' | 'bundles-zips' | 'about' | 'orphans';
               (change)="deleteImpactAck.set($any($event.target).checked)"
               class="mt-1 h-4 w-4"
             />
-            <span>Confirmo que estes arquivos não estão referenciados por nenhum artigo ou bundle ativo.</span>
+            <span>Confirmo que estes arquivos não estão referenciados por nenhum artigo ou material ativo.</span>
           </label>
 
           <div class="flex flex-wrap justify-end gap-3">
@@ -338,20 +280,14 @@ export class AdminStorageComponent implements OnInit {
   private readonly adminApi = inject(AdminApiService);
   private readonly toast = inject(ToastService);
 
-  readonly folderFilters: readonly { id: StorageFilter; label: string }[] = [
-    { id: 'all', label: 'Todos' },
-    { id: 'covers', label: 'covers/' },
-    { id: 'bundles-zips', label: 'bundles-zips/' },
-    { id: 'about', label: 'about/' },
-    { id: 'orphans', label: 'Somente Órfãos' },
-  ];
-
   readonly totalBytes = signal<number>(0);
   readonly files = signal<readonly AdminStorageFileItem[]>([]);
   readonly orphans = signal<readonly AdminStorageFileItem[]>([]);
   readonly loading = signal<boolean>(true);
   readonly errorCode = signal<number | string | null>(null);
   readonly activeFilter = signal<StorageFilter>('all');
+  readonly searchQuery = signal<string>('');
+  readonly sort = signal<SortState | null>(null);
 
   readonly selectedPathSet = signal<ReadonlySet<string>>(new Set());
   readonly deleteModalOpen = signal<boolean>(false);
@@ -367,16 +303,46 @@ export class AdminStorageComponent implements OnInit {
     () => new Set(this.orphans().map((o) => o.path)),
   );
 
+  readonly columns: readonly DataColumn<AdminStorageFileItem>[] = [
+    { id: 'path', header: 'Caminho', sortable: true, value: (f) => f.path },
+    { id: 'folder', header: 'Pasta', sortable: true, value: (f) => f.folder },
+    { id: 'status', header: 'Vínculo', sortable: true, value: (f) => (this.isOrphan(f) ? 'Órfão' : 'Referenciado') },
+    { id: 'size', header: 'Tamanho', sortable: true, align: 'end', value: (f) => f.size_bytes },
+  ];
+  readonly fileRowId = (file: AdminStorageFileItem): string => file.path;
+  readonly isOrphanFn = (file: AdminStorageFileItem): boolean => this.isOrphan(file);
+  readonly resetKey = computed(() => `${this.activeFilter()}|${this.searchQuery()}`);
+
+  readonly folderFilters = computed<readonly { id: StorageFilter; label: string; count: number }[]>(() => {
+    const all = this.files();
+    return [
+      { id: 'all', label: 'Todos', count: all.length },
+      { id: 'covers', label: 'covers/', count: all.filter((f) => f.folder === 'covers').length },
+      { id: 'bundles-zips', label: 'bundles-zips/', count: all.filter((f) => f.folder === 'bundles-zips').length },
+      { id: 'about', label: 'about/', count: all.filter((f) => f.folder === 'about').length },
+      { id: 'orphans', label: 'Somente Órfãos', count: all.filter((f) => this.isOrphan(f)).length },
+    ];
+  });
+
   readonly orphanBytes = computed(() =>
     this.orphans().reduce((acc, item) => acc + item.size_bytes, 0),
   );
 
   readonly filteredFiles = computed<readonly AdminStorageFileItem[]>(() => {
     const filter = this.activeFilter();
-    const list = this.files();
-    if (filter === 'all') return list;
-    if (filter === 'orphans') return list.filter((f) => this.isOrphan(f));
-    return list.filter((f) => f.folder === filter);
+    const query = this.searchQuery().trim().toLowerCase();
+    let list = this.files();
+    if (filter === 'orphans') {
+      list = list.filter((f) => this.isOrphan(f));
+    } else if (filter !== 'all') {
+      list = list.filter((f) => f.folder === filter);
+    }
+    if (query) {
+      list = list.filter(
+        (f) => f.path.toLowerCase().includes(query) || f.folder.toLowerCase().includes(query),
+      );
+    }
+    return list;
   });
 
   readonly selectedPaths = computed<readonly string[]>(() => Array.from(this.selectedPathSet()));
@@ -437,6 +403,15 @@ export class AdminStorageComponent implements OnInit {
     return this.selectedPathSet().has(path);
   }
 
+  onSelectedIdsChange(ids: readonly string[]): void {
+    const allowed = this.orphanPathSet();
+    const onlyOrphans = ids.filter((id) => {
+      const file = this.files().find((f) => f.path === id);
+      return allowed.has(id) || Boolean(file?.is_orphan);
+    });
+    this.selectedPathSet.set(new Set(onlyOrphans));
+  }
+
   toggleFileSelection(path: string): void {
     this.selectedPathSet.update((prev) => {
       const next = new Set(prev);
@@ -491,11 +466,11 @@ export class AdminStorageComponent implements OnInit {
     this.adminApi.invalidateCache().subscribe({
       next: () => {
         this.invalidating.set(false);
-        this.toast.success('Cache in-memory do FastAPI invalidado.');
+        this.toast.success('Cache do servidor limpo com sucesso.');
       },
       error: () => {
         this.invalidating.set(false);
-        this.toast.danger('Erro ao invalidar cache.', { durationMs: 0 });
+        this.toast.danger('Erro ao limpar cache.', { durationMs: 0 });
       },
     });
   }
@@ -507,11 +482,11 @@ export class AdminStorageComponent implements OnInit {
         this.rebuilding.set(false);
         this.rebuiltSummaries.set(res.summaries ?? []);
         this.lastRebuiltAt.set(res.updated_at ?? '');
-        this.toast.success('Cache & Summaries (meta/*) recalculados com sucesso.');
+        this.toast.success('Cache e resumos recalculados com sucesso.');
       },
       error: () => {
         this.rebuilding.set(false);
-        this.toast.danger('Falha ao recalcular summaries.', { durationMs: 0 });
+        this.toast.danger('Falha ao recalcular resumos.', { durationMs: 0 });
       },
     });
   }
@@ -526,5 +501,12 @@ export class AdminStorageComponent implements OnInit {
       idx++;
     }
     return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+  }
+
+  formatDateTime(iso: string): string {
+    if (!iso) return '—';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    return parsed.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   }
 }

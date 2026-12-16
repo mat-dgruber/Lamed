@@ -92,8 +92,9 @@ export const NEUTRAL_AUTH_ERROR =
                 type="button"
                 [attr.aria-pressed]="showPassword()"
                 (click)="showPassword.set(!showPassword())"
-                class="inline-flex min-h-[36px] items-center rounded-full px-2.5 text-xs font-bold text-[var(--brand-accent)] hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-xs font-bold text-[var(--brand-accent)] hover:bg-[var(--bg-surface-warm)]"
               >
+                <lmd-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="14" />
                 {{ showPassword() ? 'Ocultar senha' : 'Mostrar senha' }}
               </button>
             </div>
@@ -108,9 +109,6 @@ export const NEUTRAL_AUTH_ERROR =
               placeholder="Cole ou digite sua senha"
               class="min-h-[48px] w-full rounded-2xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-4 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
-            <p class="mt-1.5 text-xs text-[var(--text-muted)]">
-              Compatível com gerenciadores de senha e colagem (Ctrl/Cmd + V).
-            </p>
           </div>
 
           <lmd-pill-button
@@ -125,25 +123,8 @@ export const NEUTRAL_AUTH_ERROR =
           </lmd-pill-button>
         </form>
 
-        <div class="my-5 flex items-center gap-3">
-          <div class="h-px flex-1 bg-[var(--border-subtle)]"></div>
-          <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">ou</span>
-          <div class="h-px flex-1 bg-[var(--border-subtle)]"></div>
-        </div>
-
-        <lmd-pill-button
-          variant="ghost"
-          size="md"
-          [fullWidth]="true"
-          [loading]="submitting()"
-          (clicked)="onGoogleSignIn()"
-        >
-          Entrar com Google
-        </lmd-pill-button>
-
         <p class="mt-5 text-center text-xs text-[var(--text-muted)]">
-          Sessão protegida via cookie HttpOnly SameSite=Strict. Contas são habilitadas apenas pela
-          coordenação.
+          Acesso restrito. Contas são habilitadas apenas pela coordenação editorial.
         </p>
       </section>
     </div>
@@ -191,24 +172,6 @@ export class AdminLoginComponent implements OnInit {
 
     try {
       const idToken = await this.authGateway.signInWithEmailPassword(emailValue, passwordValue);
-      await this.exchangeTokenAndRedirect(idToken);
-    } catch {
-      this.errorMessage.set(NEUTRAL_AUTH_ERROR);
-    } finally {
-      this.submitting.set(false);
-    }
-  }
-
-  async onGoogleSignIn(): Promise<void> {
-    if (this.submitting()) {
-      return;
-    }
-
-    this.errorMessage.set(null);
-    this.submitting.set(true);
-
-    try {
-      const idToken = await this.authGateway.signInWithGoogle();
       await this.exchangeTokenAndRedirect(idToken);
     } catch {
       this.errorMessage.set(NEUTRAL_AUTH_ERROR);

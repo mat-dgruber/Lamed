@@ -9,7 +9,7 @@ import {
 import { firstValueFrom, isObservable, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminApiService, AdminSessionUser } from './admin-api.service';
-import { adminGuard, adminRoleGuard } from './admin.guard';
+import { adminGuard, adminRoleGuard, sanitizeAdminRedirect, unsavedChangesGuard } from './admin.guard';
 
 describe('adminGuard & adminRoleGuard', () => {
   function runGuard(
@@ -110,5 +110,28 @@ describe('adminGuard & adminRoleGuard', () => {
 
     const resolved = isObservable(result) ? await firstValueFrom(result) : result;
     expect(resolved).toBe(true);
+  });
+
+  it('hardens sanitizeAdminRedirect against prefix spoofing, backslashes and login loops', () => {
+    expect(sanitizeAdminRedirect('/admin')).toBe('/admin');
+    expect(sanitizeAdminRedirect('/admin/bundles')).toBe('/admin/bundles');
+    expect(sanitizeAdminRedirect('/admin?tab=1')).toBe('/admin?tab=1');
+    expect(sanitizeAdminRedirect('/admin#topo')).toBe('/admin#topo');
+    expect(sanitizeAdminRedirect('/admin-evil')).toBeNull();
+    expect(sanitizeAdminRedirect('/admin\\evil')).toBeNull();
+    expect(sanitizeAdminRedirect('/admin/login')).toBeNull();
+    expect(sanitizeAdminRedirect('/admin/login?redirect=/admin')).toBeNull();
+  });
+
+  it('unsavedChangesGuard allows clean navigation and confirms when dirty', () => {
+    const route = {} as ActivatedRouteSnapshot;
+    const state = { url: '/admin/articles/1' } as RouterStateSnapshot;
+    expect(unsavedChangesGuard({ hasUnsavedChanges: () => false }, route, state, state)).toBe(true);
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect(unsavedChangesGuard({ hasUnsavedChanges: () => true }, route, state, state)).toBe(false);
+    expect(unsavedChangesGuard({ hasUnsavedChanges: () => true }, route, state, state)).toBe(true);
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    confirmSpy.mockRestore();
   });
 });

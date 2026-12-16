@@ -84,7 +84,7 @@ export class TabPanelComponent {
           >
             <span>{{ tab.label }}</span>
             @if (tab.badge !== undefined) {
-              <span class="tabular-nums rounded-full bg-[var(--bg-surface-warm)] px-2 py-0.5 text-xs">
+              <span class="tabular-nums rounded-full bg-[var(--bg-surface-warm)] px-2 py-0.5 text-xs text-[var(--text-primary)]">
                 {{ tab.badge }}
               </span>
             }

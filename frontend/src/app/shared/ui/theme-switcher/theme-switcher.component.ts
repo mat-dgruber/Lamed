@@ -58,7 +58,7 @@ function isValidTheme(value: string | null): value is LamedTheme {
       <div
         role="radiogroup"
         aria-label="Selecionar tema visual"
-        class="inline-flex items-center gap-1 rounded-[var(--pill-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+        class="inline-flex h-[44px] items-center gap-0.5 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] p-1"
       >
         @for (option of options; track option.id) {
           <button
@@ -67,10 +67,12 @@ function isValidTheme(value: string | null): value is LamedTheme {
             [attr.aria-checked]="theme() === option.id"
             [attr.aria-label]="option.label"
             (click)="selectTheme(option.id, originFromEvent($event))"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--pill-radius)] px-3 text-xs font-bold transition-colors"
+            class="inline-flex h-9 items-center justify-center rounded-full px-3 text-xs font-extrabold leading-none whitespace-nowrap transition-colors"
             [class.bg-[var(--brand-action)]]="theme() === option.id"
             [class.text-[var(--text-on-action)]]="theme() === option.id"
+            [class.shadow-xs]="theme() === option.id"
             [class.text-[var(--text-primary)]]="theme() !== option.id"
+            [class.hover:bg-[var(--bg-surface-warm)]]="theme() !== option.id"
           >
             {{ compact() ? option.shortLabel : option.label }}
           </button>

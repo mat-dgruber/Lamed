@@ -13,10 +13,9 @@ export type KpiTone = 'default' | 'amber' | 'wine' | 'sculpt';
     }
 
     .lmd-kpi-card {
-      border-radius: var(--card-radius, 1.5rem);
+      border-radius: 1rem;
       padding: 1.25rem;
       border: 1px solid var(--border-subtle);
-      box-shadow: var(--shadow-card);
       background-color: var(--bg-surface);
       color: var(--text-body);
     }
@@ -24,6 +23,7 @@ export type KpiTone = 'default' | 'amber' | 'wine' | 'sculpt';
     .lmd-kpi-card[data-tone='sculpt'] {
       background-color: var(--bg-sculpt);
       color: var(--text-on-sculpt);
+      border-color: transparent;
     }
 
     .lmd-kpi-card[data-tone='amber'] {

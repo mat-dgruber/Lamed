@@ -105,4 +105,20 @@ export class ToastService {
     this.timers.clear();
     this._toasts.set([]);
   }
+
+  clearByTone(tone: ToastTone): void {
+    const matchingIds = this._toasts()
+      .filter((item) => item.tone === tone)
+      .map((item) => item.id);
+    for (const id of matchingIds) {
+      const timer = this.timers.get(id);
+      if (timer) {
+        clearTimeout(timer);
+        this.timers.delete(id);
+      }
+    }
+    if (matchingIds.length > 0) {
+      this._toasts.update((items) => items.filter((item) => item.tone !== tone));
+    }
+  }
 }

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   HostListener,
   inject,
   Injector,
@@ -69,44 +70,70 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       color: var(--text-body);
     }
 
+    .lmd-admin-sidebar-spacer {
+      display: none;
+      flex-shrink: 0;
+      transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     .lmd-admin-sidebar {
       display: none;
       flex-direction: column;
-      border-right: 1px solid var(--border-subtle);
-      background-color: var(--bg-surface);
-      transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      border-right: 1px solid var(--admin-sidebar-border);
+      background-color: var(--admin-sidebar-bg);
+      color: var(--admin-sidebar-text);
+      transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
       flex-shrink: 0;
+      overflow-x: hidden;
     }
 
     @media (min-width: 768px) {
-      .lmd-admin-sidebar {
-        display: flex;
-        width: 4rem;
+      .lmd-admin-sidebar-spacer {
+        display: block;
+        width: 4.25rem;
       }
 
-      .lmd-admin-sidebar[data-collapsed='false'] {
-        width: 4rem;
-      }
-    }
-
-    @media (min-width: 1024px) {
-      .lmd-admin-sidebar[data-collapsed='false'] {
+      .lmd-admin-sidebar-spacer[data-pinned='true'] {
         width: 16rem;
       }
 
-      .lmd-admin-sidebar[data-collapsed='true'] {
-        width: 4rem;
+      .lmd-admin-sidebar {
+        display: flex;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: var(--z-drawer, 200);
+        width: 4.25rem;
+      }
+
+      .lmd-admin-sidebar[data-expanded='true'] {
+        width: 16rem;
+      }
+
+      .lmd-admin-sidebar[data-floating='true'] {
+        box-shadow: var(--shadow-elevated);
       }
     }
 
-    .lmd-admin-rail-label {
+    .lmd-admin-sidebar[data-expanded='false'] .lmd-admin-rail-label {
       display: none;
     }
 
-    @media (min-width: 1024px) {
-      .lmd-admin-sidebar[data-collapsed='false'] .lmd-admin-rail-label {
-        display: inline;
-      }
+    .lmd-admin-nav-link {
+      color: var(--admin-sidebar-text);
+      border: 1px solid transparent;
+    }
+
+    .lmd-admin-nav-link:hover {
+      background-color: var(--admin-sidebar-hover);
+    }
+
+    .lmd-admin-nav-link.is-active {
+      background-color: var(--admin-sidebar-active-bg);
+      color: var(--admin-sidebar-active-text);
+      border-color: var(--admin-sidebar-border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
     }
 
     .lmd-admin-topbar {
@@ -116,6 +143,14 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       background-color: var(--glass-bg);
       backdrop-filter: var(--glass-blur);
       border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .lmd-admin-topbar::before {
+      content: '';
+      display: block;
+      height: 3px;
+      width: 100%;
+      background: var(--admin-topbar-stripe);
     }
 
     .lmd-admin-drawer-backdrop {
@@ -132,14 +167,18 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       left: 0;
       z-index: calc(var(--z-backdrop, 300) + 1);
       width: min(18.5rem, 86vw);
-      background-color: var(--bg-surface);
-      border-right: 1px solid var(--border-strong);
+      background-color: var(--admin-sidebar-bg);
+      color: var(--admin-sidebar-text);
+      border-right: 1px solid var(--admin-sidebar-border);
       padding: 1rem;
+      display: flex;
+      flex-direction: column;
       overflow-y: auto;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .lmd-admin-sidebar {
+      .lmd-admin-sidebar,
+      .lmd-admin-sidebar-spacer {
         transition-duration: 0.01ms;
       }
     }
@@ -147,19 +186,34 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   template: `
     <div class="lmd-admin-frame">
       <lmd-admin-command-palette #palette [items]="paletteItems()" />
+      <div
+        class="lmd-admin-sidebar-spacer"
+        aria-hidden="true"
+        [attr.data-pinned]="!sidebarCollapsed()"
+      ></div>
       <aside
         aria-label="Menu administrativo"
         class="lmd-admin-sidebar"
-        [attr.data-collapsed]="sidebarCollapsed()"
+        [attr.data-collapsed]="!sidebarExpanded()"
+        [attr.data-expanded]="sidebarExpanded()"
+        [attr.data-floating]="sidebarCollapsed() && (sidebarHovered() || sidebarFocused())"
+        (mouseenter)="onSidebarMouseEnter()"
+        (mouseleave)="onSidebarMouseLeave()"
+        (focusin)="onSidebarFocusIn()"
+        (focusout)="onSidebarFocusOut($event)"
       >
-        <div class="flex h-16 items-center justify-between border-b border-[var(--border-subtle)] px-3">
+        <div
+          class="flex h-16 items-center border-b border-[var(--admin-sidebar-border)] px-2.5"
+          [class.justify-between]="sidebarExpanded()"
+          [class.justify-center]="!sidebarExpanded()"
+        >
           <a
             routerLink="/admin"
-            class="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl px-1 font-extrabold text-[var(--text-primary)]"
+            class="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl px-1 font-extrabold text-[var(--admin-sidebar-text)]"
             aria-label="Lamed Admin — Visão Geral"
           >
             <span
-              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)] text-sm font-extrabold text-[var(--text-on-action)]"
+              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)] text-sm font-extrabold text-[var(--text-on-action)] shadow-sm"
               aria-hidden="true"
             >
               L
@@ -167,82 +221,67 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
             <span class="lmd-admin-rail-label truncate text-base">Lamed Admin</span>
           </a>
 
-          <button
-            type="button"
-            aria-label="Alternar largura da barra lateral"
-            [attr.aria-expanded]="!sidebarCollapsed()"
-            (click)="toggleSidebar()"
-            class="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)] lg:inline-flex"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          @if (sidebarExpanded()) {
+            <button
+              type="button"
+              [attr.aria-label]="sidebarCollapsed() ? 'Fixar barra lateral aberta' : 'Recolher barra lateral'"
+              [attr.title]="sidebarCollapsed() ? 'Fixar menu aberto' : 'Recolher menu (abrir no hover)'"
+              [attr.aria-expanded]="!sidebarCollapsed()"
+              (click)="toggleSidebar()"
+              class="hidden min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-[var(--admin-sidebar-muted)] transition-colors hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)] md:inline-flex"
             >
-              @if (sidebarCollapsed()) {
-                <path d="m9 18 6-6-6-6" />
-              } @else {
-                <path d="m15 18-6-6 6-6" />
-              }
-            </svg>
-          </button>
+              <lmd-icon [name]="sidebarCollapsed() ? 'chevron-right' : 'chevron-left'" [size]="18" />
+            </button>
+          }
         </div>
 
-        <nav aria-label="Seções do painel" class="flex-1 p-2">
+        <nav aria-label="Seções do painel" class="flex-1 overflow-y-auto p-2">
           @for (group of navGroups(); track group.id) {
-            <div [attr.data-part]="'group-' + group.id" class="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-3 first:mt-0 first:border-t-0 first:pt-0">
-              <p class="lmd-admin-rail-label px-3 pb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">{{ group.label }}</p>
+            <div [attr.data-part]="'group-' + group.id" class="mt-3 space-y-1 border-t border-[var(--admin-sidebar-border)] pt-3 first:mt-0 first:border-t-0 first:pt-0">
+              <p class="lmd-admin-rail-label px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--admin-sidebar-muted)]">{{ group.label }}</p>
               @for (item of group.items; track item.id) {
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)] border-[var(--border-control)]"
-              [routerLinkActiveOptions]="{ exact: item.exact }"
-              [attr.title]="item.label"
-              class="flex min-h-[44px] items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
-            >
-              <lmd-icon [name]="item.icon" [size]="18" />
-              <span class="lmd-admin-rail-label truncate">{{ item.label }}</span>
-              @if (countFor(item.id); as count) {
-                <span class="lmd-admin-rail-label ml-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-2 text-xs font-extrabold tabular-nums text-[var(--text-muted)]">{{ count }}</span>
-              }
-            </a>
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="is-active"
+                  [routerLinkActiveOptions]="{ exact: item.exact }"
+                  [attr.title]="item.label"
+                  class="lmd-admin-nav-link flex min-h-[42px] items-center gap-3 rounded-xl px-3 text-sm font-bold transition-colors"
+                  [class.justify-center]="!sidebarExpanded()"
+                >
+                  <lmd-icon [name]="item.icon" [size]="18" />
+                  <span class="lmd-admin-rail-label truncate">{{ item.label }}</span>
+                  @if (countFor(item.id); as count) {
+                    <span class="lmd-admin-rail-label ml-auto rounded-full border border-[var(--admin-sidebar-border)] bg-[var(--admin-sidebar-surface)] px-2 text-xs font-extrabold tabular-nums text-[var(--admin-sidebar-text)]">{{ count }}</span>
+                  }
+                </a>
               }
             </div>
           }
         </nav>
 
-        <div class="border-t border-[var(--border-subtle)] p-2">
+        <div class="border-t border-[var(--admin-sidebar-border)] p-2">
           <a
             routerLink="/"
             title="Voltar ao site público"
-            class="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-xs font-bold text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] hover:text-[var(--text-primary)]"
+            class="flex min-h-[42px] items-center gap-3 rounded-xl px-3 text-xs font-bold text-[var(--admin-sidebar-muted)] transition-colors hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)]"
+            [class.justify-center]="!sidebarExpanded()"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-              <polyline points="15 3 21 3 21 9" />
-              <line x1="10" y1="14" x2="21" y2="3" />
-            </svg>
+            <lmd-icon name="external" [size]="16" />
             <span class="lmd-admin-rail-label truncate">Ver site público</span>
           </a>
         </div>
 
         @if (userDisplayName()) {
-          <div data-testid="admin-user-footer" class="flex items-center gap-3 border-t border-[var(--border-subtle)] p-3">
+          <div data-testid="admin-user-footer" class="flex items-center gap-3 border-t border-[var(--admin-sidebar-border)] p-3" [class.justify-center]="!sidebarExpanded()">
             <span
-              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-warm)] text-xs font-extrabold text-[var(--text-primary)]"
+              class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--admin-sidebar-surface)] text-xs font-extrabold text-[var(--admin-sidebar-text)] ring-1 ring-[var(--admin-sidebar-border)]"
               aria-hidden="true"
             >
               {{ userInitials() }}
             </span>
             <div class="lmd-admin-rail-label min-w-0">
-              <p class="truncate text-sm font-extrabold text-[var(--text-primary)]">{{ userDisplayName() }}</p>
-              <p class="truncate text-xs text-[var(--text-muted)]">{{ userRoleLabel() }}</p>
+              <p class="truncate text-sm font-extrabold text-[var(--admin-sidebar-text)]">{{ userDisplayName() }}</p>
+              <p class="truncate text-xs text-[var(--admin-sidebar-muted)]">{{ userRoleLabel() }}</p>
             </div>
           </div>
         }
@@ -262,43 +301,66 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
           aria-label="Menu administrativo móvel"
           class="lmd-admin-drawer-panel md:hidden"
         >
-          <div class="mb-4 flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-            <span class="text-base font-extrabold text-[var(--text-primary)]">Lamed Admin</span>
+          <div class="mb-4 flex items-center justify-between border-b border-[var(--admin-sidebar-border)] pb-3">
+            <span class="text-base font-extrabold text-[var(--admin-sidebar-text)]">Lamed Admin</span>
             <button
               type="button"
               aria-label="Fechar menu administrativo"
               (click)="closeDrawer()"
-              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-primary)]"
+              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--admin-sidebar-border)] text-[var(--admin-sidebar-text)]"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
+              <lmd-icon name="close" [size]="18" />
             </button>
           </div>
 
-          <nav aria-label="Navegação móvel do painel" class="space-y-4">
+          <nav aria-label="Navegação móvel do painel" class="flex-1 space-y-4">
             @for (group of navGroups(); track group.id) {
               <div class="space-y-1">
-                <p class="px-3 pb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">{{ group.label }}</p>
+                <p class="px-3 pb-1 text-xs font-extrabold uppercase tracking-wider text-[var(--admin-sidebar-muted)]">{{ group.label }}</p>
                 @for (item of group.items; track item.id) {
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
-                [routerLinkActiveOptions]="{ exact: item.exact }"
-                (click)="closeDrawer()"
-                class="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
-              >
-                <lmd-icon [name]="item.icon" [size]="18" />
-                <span class="truncate">{{ item.label }}</span>
-                @if (countFor(item.id); as count) {
-                  <span class="ml-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-2 text-xs font-extrabold tabular-nums text-[var(--text-muted)]">{{ count }}</span>
-                }
-              </a>
+                  <a
+                    [routerLink]="item.path"
+                    routerLinkActive="is-active"
+                    [routerLinkActiveOptions]="{ exact: item.exact }"
+                    (click)="closeDrawer()"
+                    class="lmd-admin-nav-link flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-bold"
+                  >
+                    <lmd-icon [name]="item.icon" [size]="18" />
+                    <span class="truncate">{{ item.label }}</span>
+                    @if (countFor(item.id); as count) {
+                      <span class="ml-auto rounded-full border border-[var(--admin-sidebar-border)] bg-[var(--admin-sidebar-surface)] px-2 text-xs font-extrabold tabular-nums text-[var(--admin-sidebar-text)]">{{ count }}</span>
+                    }
+                  </a>
                 }
               </div>
             }
           </nav>
+
+          <div class="mt-4 border-t border-[var(--admin-sidebar-border)] pt-3">
+            <a
+              routerLink="/"
+              (click)="closeDrawer()"
+              class="flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-xs font-bold text-[var(--admin-sidebar-muted)] hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)]"
+            >
+              <lmd-icon name="external" [size]="16" />
+              <span class="truncate">Ver site público</span>
+            </a>
+          </div>
+
+          @if (userDisplayName()) {
+            <div class="mt-2 flex items-center gap-3 border-t border-[var(--admin-sidebar-border)] pt-3">
+              <span
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--admin-sidebar-surface)] text-xs font-extrabold text-[var(--admin-sidebar-text)]"
+                aria-hidden="true"
+              >
+                {{ userInitials() }}
+              </span>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-extrabold text-[var(--admin-sidebar-text)]">{{ userDisplayName() }}</p>
+                <p class="truncate text-xs text-[var(--admin-sidebar-muted)]">{{ userRoleLabel() }}</p>
+              </div>
+            </div>
+          }
         </aside>
       }
 
@@ -313,41 +375,47 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 (click)="openDrawer($event)"
                 class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] md:hidden"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <line x1="3" y1="12" x2="21" y2="12" />
-                  <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
+                <lmd-icon name="menu" [size]="20" />
               </button>
 
               <nav aria-label="Você está em" class="hidden min-w-0 md:block">
-                <p class="truncate text-sm text-[var(--text-muted)]">
-                  Admin / <strong class="font-extrabold text-[var(--text-primary)]">{{ currentLabel() }}</strong>
-                </p>
+                <ol class="flex items-center gap-1.5 truncate text-sm text-[var(--text-muted)]">
+                  <li>
+                    <a routerLink="/admin" class="hover:text-[var(--text-primary)] hover:underline">Admin</a>
+                  </li>
+                  <li aria-hidden="true">/</li>
+                  @if (currentSubLabel(); as subLabel) {
+                    <li>
+                      <a [routerLink]="currentSection().path" class="hover:text-[var(--text-primary)] hover:underline">
+                        {{ currentSection().label }}
+                      </a>
+                    </li>
+                    <li aria-hidden="true">/</li>
+                    <li aria-current="page" class="truncate font-extrabold text-[var(--text-primary)]">
+                      {{ subLabel }}
+                    </li>
+                  } @else {
+                    <li aria-current="page" class="truncate font-extrabold text-[var(--text-primary)]">
+                      {{ currentSection().label }}
+                    </li>
+                  }
+                </ol>
               </nav>
 
               <button
                 type="button"
                 aria-label="Buscar no painel (Ctrl ou Cmd K)"
-                class="hidden min-h-[44px] w-full max-w-xs items-center gap-2 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] sm:flex"
+                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-warm)] sm:w-full sm:max-w-xs sm:justify-start sm:px-4"
                 (click)="palette.openPalette()"
               >
                 <lmd-icon name="search" [size]="16" />
-                <span class="truncate">Buscar no painel</span>
-                <kbd class="ml-auto rounded-md border border-[var(--border-subtle)] px-1.5 text-xs">⌘K</kbd>
+                <span class="hidden truncate sm:inline">Buscar no painel</span>
+                <kbd class="ml-auto hidden rounded-md border border-[var(--border-subtle)] px-1.5 text-xs sm:inline">⌘K</kbd>
               </button>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
               <lmd-theme-switcher [compact]="true" />
-
-              @if (userRoleLabel()) {
-                <span
-                  class="inline-flex min-h-[36px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-extrabold uppercase tracking-wider text-[var(--text-primary)]"
-                >
-                  {{ userRoleLabel() }}
-                </span>
-              }
 
               <lmd-pill-button
                 variant="ghost"
@@ -356,6 +424,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
                 ariaLabel="Encerrar sessão administrativa"
                 (clicked)="onLogout()"
               >
+                <lmd-icon name="logout" [size]="15" />
                 Sair
               </lmd-pill-button>
             </div>
@@ -376,12 +445,18 @@ export class AdminShellComponent implements OnInit {
   private readonly seo = inject(SeoService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly injector = inject(Injector);
   private readonly drawerPanel = viewChild<ElementRef<HTMLElement>>('drawerPanel');
   private drawerTrigger: HTMLElement | null = null;
 
-  readonly sidebarCollapsed = signal(false);
+  readonly sidebarCollapsed = signal(true);
+  readonly sidebarHovered = signal(false);
+  readonly sidebarFocused = signal(false);
+  readonly sidebarExpanded = computed(
+    () => !this.sidebarCollapsed() || this.sidebarHovered() || this.sidebarFocused(),
+  );
   readonly mobileDrawerOpen = signal(false);
   readonly loggingOut = signal(false);
   readonly quickQuery = signal('');
@@ -391,18 +466,64 @@ export class AdminShellComponent implements OnInit {
   });
   private readonly currentPath = signal(this.router.url);
 
-  readonly currentLabel = computed(() => {
+  readonly currentSection = computed<AdminNavItem>(() => {
     const path = this.currentPath().split('?')[0];
-    const match = ADMIN_NAV_ITEMS.find((item) =>
-      item.exact ? path === item.path : path.startsWith(item.path),
+    return (
+      ADMIN_NAV_ITEMS.find((item) => (item.exact ? path === item.path : path.startsWith(item.path))) ??
+      ADMIN_NAV_ITEMS[0]
     );
-    return match?.label ?? 'Visão Geral';
   });
 
+  readonly currentLabel = computed(() => this.currentSection().label);
+
+  readonly currentSubLabel = computed<string | null>(() => {
+    const fullUrl = this.currentPath();
+    const [path, queryString = ''] = fullUrl.split('?');
+    const section = this.currentSection();
+    if (section.exact || path === section.path) {
+      if (queryString.includes('action=new') || queryString.includes('importDrive=1')) {
+        return 'Novo';
+      }
+      return null;
+    }
+    const suffix = path.slice(section.path.length).replace(/^\/+/, '');
+    if (suffix === 'new') return 'Novo';
+    if (suffix.length > 0) return 'Editar';
+    return null;
+  });
+
+  private static readonly PALETTE_KEYWORDS: Record<string, readonly string[]> = {
+    overview: ['dashboard', 'inicio', 'resumo', 'metricas'],
+    bundles: ['bundles', 'materiais', 'kit', 'drive', 'zip', 'licao'],
+    articles: ['artigos', 'estudos', 'exegese', 'devocional'],
+    videos: ['videos', 'youtube', 'shorts', 'aulas'],
+    abracos: ['abracos', 'bases', 'teen', 'pedidos'],
+    storage: ['storage', 'arquivos', 'cache', 'orfaos', 'buckets'],
+    settings: ['configuracoes', 'equipe', 'usuarios', 'auditoria', 'logs', 'papeis'],
+  };
+
   readonly paletteItems = computed<readonly PaletteItem[]>(() => [
-    ...this.visibleNavItems().map((item) => ({ label: item.label, path: item.path })),
-    { label: 'Novo artigo', path: '/admin/articles?action=new' },
-    { label: 'Importar do Drive', path: '/admin/bundles?importDrive=1' },
+    ...this.visibleNavItems().map((item) => ({
+      label: item.label,
+      path: item.path,
+      icon: item.icon,
+      category: item.group === 'admin' ? 'Administração' : 'Editorial',
+      keywords: AdminShellComponent.PALETTE_KEYWORDS[item.id] ?? [],
+    })),
+    {
+      label: 'Novo artigo',
+      path: '/admin/articles?action=new',
+      icon: 'plus',
+      category: 'Ação rápida',
+      keywords: ['criar', 'escrever', 'estudo', 'artigo'],
+    },
+    {
+      label: 'Importar pasta do Drive',
+      path: '/admin/bundles?importDrive=1',
+      icon: 'upload',
+      category: 'Ação rápida',
+      keywords: ['drive', 'bundle', 'material', 'zip', 'novo'],
+    },
   ]);
 
   constructor() {
@@ -458,6 +579,7 @@ export class AdminShellComponent implements OnInit {
       .pipe(
         timeout(OVERVIEW_TIMEOUT_MS),
         catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((overview) => {
         if (overview) {
@@ -509,6 +631,26 @@ export class AdminShellComponent implements OnInit {
 
   toggleSidebar(): void {
     this.sidebarCollapsed.update((prev) => !prev);
+  }
+
+  onSidebarMouseEnter(): void {
+    this.sidebarHovered.set(true);
+  }
+
+  onSidebarMouseLeave(): void {
+    this.sidebarHovered.set(false);
+  }
+
+  onSidebarFocusIn(): void {
+    this.sidebarFocused.set(true);
+  }
+
+  onSidebarFocusOut(event: FocusEvent): void {
+    const container = event.currentTarget as HTMLElement | null;
+    const nextTarget = event.relatedTarget as Node | null;
+    if (!container || !nextTarget || !container.contains(nextTarget)) {
+      this.sidebarFocused.set(false);
+    }
   }
 
   onQuickSearch(term: string): void {

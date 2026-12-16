@@ -61,7 +61,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
             class="mb-6 rounded-2xl border border-[var(--status-warning)] bg-[var(--bg-surface-warm)] px-4 py-3 text-sm text-[var(--text-primary)]"
           >
             <strong class="font-extrabold">Telemetria GA4 indisponível:</strong>
-            {{ overview()?.ga4_status_message || 'Exibindo contadores do Firestore e atalhos semanais em modo degradado.' }}
+            {{ overview()?.ga4_status_message || 'Exibindo contadores do banco e atalhos semanais em modo degradado.' }}
           </div>
         }
 
@@ -89,7 +89,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               <a
                 routerLink="/admin/bundles"
                 [queryParams]="{ importDrive: '1' }"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--brand-action)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)]"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)]"
               >
                 <lmd-icon name="upload" [size]="16" />
                 Importar Pasta do Drive
@@ -97,21 +97,21 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               <a
                 routerLink="/admin/articles"
                 [queryParams]="{ action: 'new' }"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="doc" [size]="16" />
                 Novo Artigo
               </a>
               <a
                 routerLink="/admin/videos"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="video" [size]="16" />
                 Sincronizar YouTube
               </a>
               <a
                 routerLink="/admin/abracos"
-                class="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
               >
                 <lmd-icon name="heart" [size]="16" />
                 +1 Abraço
@@ -132,7 +132,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               [hint]="ga4Degraded() ? 'Sem leitura ao vivo' : 'Ativos nos últimos 30 min'"
             />
             <lmd-kpi-card
-              label="Bundles & Artigos"
+              label="Materiais & Artigos"
               [value]="formattedTotalCatalog()"
               [hint]="catalogBreakdown()"
             />
@@ -236,18 +236,18 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
               <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Firestore (/readyz)
+                Banco de Dados (Firestore)
               </p>
               <p class="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
-                <lmd-status-pill [tone]="health()?.firestore_ok ? 'success' : 'warning'">{{ health()?.firestore_ok ? 'Funcionando' : 'Degradado' }}</lmd-status-pill>
+                <lmd-status-pill [tone]="firestoreStatus().tone">{{ firestoreStatus().label }}</lmd-status-pill>
               </p>
             </div>
             <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
               <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Google Drive API
+                Google Drive
               </p>
               <p class="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
-                <lmd-status-pill [tone]="health()?.drive_ok ? 'success' : 'danger'">{{ health()?.drive_ok ? 'Funcionando' : 'Indisponível' }}</lmd-status-pill>
+                <lmd-status-pill [tone]="driveStatus().tone">{{ driveStatus().label }}</lmd-status-pill>
               </p>
             </div>
             <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
@@ -314,7 +314,27 @@ export class AdminDashboardComponent implements OnInit {
     if (!data) {
       return 'Aguardando leitura';
     }
-    return `${data.total_bundles} bundles · ${data.total_articles} artigos`;
+    return `${data.total_bundles} materiais · ${data.total_articles} artigos`;
+  });
+
+  readonly firestoreStatus = computed((): { tone: 'success' | 'warning' | 'neutral'; label: string } => {
+    const current = this.health();
+    if (!current) {
+      return { tone: 'neutral', label: 'Sem leitura' };
+    }
+    return current.firestore_ok
+      ? { tone: 'success', label: 'Funcionando' }
+      : { tone: 'warning', label: 'Degradado' };
+  });
+
+  readonly driveStatus = computed((): { tone: 'success' | 'danger' | 'neutral'; label: string } => {
+    const current = this.health();
+    if (!current) {
+      return { tone: 'neutral', label: 'Sem leitura' };
+    }
+    return current.drive_ok
+      ? { tone: 'success', label: 'Funcionando' }
+      : { tone: 'danger', label: 'Indisponível' };
   });
 
   readonly formattedBasesReached = computed(() => {

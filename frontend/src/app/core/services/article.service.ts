@@ -3,7 +3,15 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from './api.utils';
 
-export type ArticlePillar = 'exegese' | 'escola-sabatina' | 'teologia' | 'vida-crista';
+export type ArticlePillar =
+  | 'exegese'
+  | 'escola-sabatina'
+  | 'teologia'
+  | 'vida-crista'
+  | 'profecias'
+  | 'historia-biblica'
+  | 'devocional'
+  | 'apologetica';
 
 export interface ArticleSummary {
   readonly id: string;
@@ -23,6 +31,7 @@ export interface ArticleSummary {
   readonly books?: readonly string[];
   readonly series_id?: string | null;
   readonly lesson_key?: string | null;
+  readonly video_url?: string | null;
 }
 
 export interface ArticleDetail extends ArticleSummary {

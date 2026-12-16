@@ -4,6 +4,7 @@ import {
   formatBundleEyebrow,
   getResourceTypeLabel,
   OTHER_RESOURCE_KEY,
+  resolveAudioSource,
   resolveBundleThumbnail,
   resolveResourceTypeKey,
   splitTextWithLinks,
@@ -97,5 +98,17 @@ describe('bundle-ui.utils', () => {
       .map((segment) => (segment.type === 'link' ? segment.href : segment.text))
       .join('');
     expect(joined).toBe(input);
+  });
+
+  it('turns Drive share links of audio into the direct download URL and keeps other URLs', () => {
+    expect(resolveAudioSource('https://drive.google.com/open?id=1AudioId_9')).toBe(
+      'https://drive.google.com/uc?export=download&id=1AudioId_9',
+    );
+    expect(resolveAudioSource('https://drive.google.com/file/d/1AudioId_9/view?usp=sharing')).toBe(
+      'https://drive.google.com/uc?export=download&id=1AudioId_9',
+    );
+    expect(resolveAudioSource('https://cdn.example.com/podcast.mp3')).toBe(
+      'https://cdn.example.com/podcast.mp3',
+    );
   });
 });
