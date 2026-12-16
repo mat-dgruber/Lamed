@@ -11,6 +11,7 @@ dependencies = [
     "httpx>=0.28.0",
     "nh3>=0.2.21",
     "firebase-admin>=6.6.0",
+    "scalar-fastapi>=1.14.1",
 ]
 
 [dependency-groups]
@@ -20,6 +21,8 @@ dev = [
     "pytest-cov>=6.0.0",
     "ruff>=0.9.0",
     "mypy>=1.14.0",
+    "import-linter>=2.17",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]
@@ -29,6 +32,13 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "--cov=app --cov-report=term-missing --cov-fail-under=80"
 
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
 [tool.ruff]
 target-version = "py312"
 line-length = 100
@@ -36,6 +46,31 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S"]
 ignore = ["S101"]
+
+[tool.importlinter]
+root_packages = ["app"]
+
+[[tool.importlinter.contracts]]
+name = "Camadas por módulo (ddd-pragmatico)"
+type = "layers"
+containers = [
+    "app.modules.admin",
+    "app.modules.articles",
+    "app.modules.bible",
+    "app.modules.bundles",
+    "app.modules.health",
+    "app.modules.home",
+    "app.modules.seo",
+    "app.modules.teen_bases",
+    "app.modules.videos",
+]
+layers = [
+    "router",
+    "(use_cases)",
+    "(repository) | (repositories)",
+    "(domain)",
+    "(schemas)",
+]
 
 [tool.mypy]
 python_version = "3.12"
