@@ -31,7 +31,8 @@ Antes de aprovar Pull Requests ou subir novas rotas de integração para produç
 
 - [ ] **Timeouts Granulares & Distributed Deadlines:** Todos os clientes HTTP externos e conexões possuem limites rígidos de socket/conexão/leitura e propagam prazo residual via W3C Baggage para fail-fast pró-ativo?
 - [ ] **Tratamento de 5xx:** Os retries automáticos filtram estritamente erros $\ge 500$ e utilizam _Backoff Exponencial_ com _Jitter_?
-- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`?
+- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`, escopada por tenant + usuário + rota, com hash do payload (`422` se divergir) e reservada só depois da autorização?
+- [ ] **Concorrência em Aprovações:** Transições de estado usam `WHERE status = <origem>` ou lock otimista (`version`/`If-Match`), tratam conflito como `409`/`412` e aplicam segregação de funções (quem solicita não aprova)?
 - [ ] **Isolamento & Concorrência Adaptativa:** Endpoints pesados possuem Bulkhead isolado e limites adaptativos de concorrência (Little's Law) para prevenir colapso de memória?
 - [ ] **Cache Stampede Defensivo:** Chaves de alta concorrência utilizam algoritmo XFetch probabilístico ou Single-Flight Mutex distribuído com lease de renovação?
 - [ ] **Outbox Pattern:** Eventos de mensageria críticos são persistidos na mesma transação atômica do banco de dados?

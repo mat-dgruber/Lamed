@@ -60,6 +60,17 @@
             "statusMessage": "Inspecionando riscos de arquitetura e segredos..."
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; if [ -f \"$ROOT/.claude/verify-security.sh\" ]; then exec bash \"$ROOT/.claude/verify-security.sh\"; else echo '🔴 [BLOQUEIO DE SEGURANÇA] .claude/verify-security.sh ausente — reinstale o harness via /setup.' >&2; exit 2; fi",
+            "statusMessage": "Executando verificação obrigatória de segurança...",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [

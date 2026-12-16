@@ -74,7 +74,8 @@ def _state_lock(path: Path, timeout_s: float = 2.0, stale_s: float = 5.0):
                 os.close(fd)
                 acquired = True
                 break
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
+                # Windows: O_EXCL sobre arquivo em remoção por outro processo retorna PermissionError
                 try:
                     if time.time() - lock_path.stat().st_mtime > stale_s:
                         lock_path.unlink()
@@ -89,10 +90,14 @@ def _state_lock(path: Path, timeout_s: float = 2.0, stale_s: float = 5.0):
         yield
     finally:
         if acquired:
-            try:
-                lock_path.unlink()
-            except FileNotFoundError:
-                pass
+            for _ in range(len(_LOCK_BACKOFF_STEPS) + 1):
+                try:
+                    lock_path.unlink()
+                    break
+                except FileNotFoundError:
+                    break
+                except PermissionError:
+                    time.sleep(0.01)
 
 DEFAULT_SKILLS = [
     "answer-first",

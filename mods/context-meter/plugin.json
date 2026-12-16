@@ -1,0 +1,11 @@
+{
+  "name": "context-meter",
+  "version": "1.0.0",
+  "description": "Monitor visual de saturação de contexto (headroom) e taxa de prompt cache hits com alertas proativos pré-refatoração.",
+  "author": {
+    "name": "AI Guides & Antigravity Engineering"
+  },
+  "commands": [
+    "./commands/context-meter.md"
+  ]
+}
