@@ -49,8 +49,8 @@ class GetHomeSummary:
 
             return HomeSummaryResponse(
                 latest_bundle=summary_meta.latest_bundle,
-                latest_articles=summary_meta.latest_articles[:3],
-                latest_videos=summary_meta.latest_videos[:3],
+                latest_articles=summary_meta.latest_articles[:5],
+                latest_videos=summary_meta.latest_videos[:7],
                 stats=stats,
                 abracos_kpis=kpis,
                 updated_at=summary_meta.updated_at or kpis.updated_at or stats.updated_at,

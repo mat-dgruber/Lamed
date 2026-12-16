@@ -1,10 +1,12 @@
 """Factory principal e instância global da aplicação FastAPI Lamed."""
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from scalar_fastapi import Layout, Theme, get_scalar_api_reference
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.auth import ProblemHTTPException
@@ -21,19 +23,20 @@ from app.modules.seo.router import router as seo_router
 from app.modules.teen_bases.router import router as teen_bases_router
 from app.modules.videos.router import router as videos_router
 
-_SCALAR_HTML = """<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lamed API — Scalar</title>
-  </head>
-  <body>
-    <script id="api-reference" data-url="/openapi.json"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
-  </body>
-</html>
-"""
+_SECURITY_SCHEMES: dict[str, Any] = {
+    "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__session",
+        "description": "Firebase Session Cookie (HttpOnly) usado nas rotas /admin.",
+    },
+    "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Double-Submit CSRF: deve igualar o cookie csrf_token nas mutações.",
+    },
+}
 
 
 def create_app(
@@ -52,6 +55,15 @@ def create_app(
         redoc_url=None,
     )
 
+    default_openapi = application.openapi
+
+    def openapi_with_security() -> dict[str, Any]:
+        schema = default_openapi()
+        schema.setdefault("components", {})["securitySchemes"] = _SECURITY_SCHEMES
+        return schema
+
+    application.openapi = openapi_with_security  # type: ignore[method-assign]
+
     @application.middleware("http")
     async def add_security_headers(
         request: Request,
@@ -66,9 +78,7 @@ def create_app(
             "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         )
         if is_production:
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     @application.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
@@ -78,8 +88,15 @@ def create_app(
     if not is_production:
 
         @application.get("/scalar", response_class=HTMLResponse, include_in_schema=False)
-        async def scalar_docs() -> str:
-            return _SCALAR_HTML
+        async def scalar_docs() -> HTMLResponse:
+            return get_scalar_api_reference(
+                openapi_url=application.openapi_url or "/openapi.json",
+                title="Lamed API — Scalar",
+                layout=Layout.MODERN,
+                theme=Theme.KEPLER,
+                show_sidebar=True,
+                persist_auth=False,
+            )
 
     @application.exception_handler(ProblemHTTPException)
     async def handle_problem_exception(

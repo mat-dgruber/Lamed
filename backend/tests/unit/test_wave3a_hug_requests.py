@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.modules.teen_bases.admin_store import DEFAULT_IN_MEMORY_STORE
 from app.modules.teen_bases.normalization import normalize_key
 from app.modules.teen_bases.repository import (
     InMemoryHugRequestsRepository,
@@ -23,6 +24,7 @@ from app.modules.teen_bases.router import (
 )
 from app.modules.teen_bases.schemas import (
     BRAZILIAN_UFS,
+    PII_ERROR,
     HugRequestCreate,
     HugRequestRecord,
     TeenBasePublic,
@@ -279,6 +281,56 @@ def test_post_hug_request_route_rejects_honeypot_invalid_uf_and_rate_limit_rfc94
     assert len(repo._records) == 0
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("base_name", "Base com email joao@x.com"),
+        ("church_or_district", "Falar com 11987654321"),
+        ("message", "Minha mae tem 912345678"),
+    ],
+)
+def test_hug_request_create_rejects_pii_by_schema(field: str, value: str) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        HugRequestCreate(**_valid_payload(**{field: value}))
+    assert PII_ERROR in str(excinfo.value)
+
+
+def test_post_hug_request_route_rejects_pii_with_422_rfc9457() -> None:
+    app, repo = _build_test_app()
+    client = TestClient(app)
+
+    resp = client.post(
+        "/teen-bases/requests",
+        json=_valid_payload(message="Meu email joao@exemplo.com"),
+        headers={"X-Firebase-AppCheck": "tok-pii"},
+    )
+
+    assert resp.status_code == 422
+    assert PII_ERROR in resp.text
+    assert len(repo._records) == 0
+
+
+def test_hug_request_create_accepts_clean_message_and_words_numbers() -> None:
+    # "zero oito um" não é dígito — passa (a defesa é barata, não garantia).
+    payload = _valid_payload(
+        message="Meu nome e escrito por extenso: zero oito um, cinco nove dois"
+    )
+    assert HugRequestCreate(**payload).message.startswith("Meu nome")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Encontro de 2020 2021 na igreja",
+        "Salmo 119:105-112 e 2025 2026",
+        "Mais de 1000 2000 adolescentes",
+    ],
+)
+def test_hug_request_create_allows_years_and_numbers_without_false_positive(message: str) -> None:
+    payload = _valid_payload(message=message)
+    assert HugRequestCreate(**payload).message == message
+
+
 def test_get_ranking_accepts_country_code_alias_for_frontend_compatibility() -> None:
     read_repo = InMemoryTeenBasesRepository(
         bases=[
@@ -346,7 +398,7 @@ async def test_hug_request_edge_validations_security_and_default_di(
     assert await limiter.acquire("198.51.100.1") == (True, 0)
 
     # Default DI providers
-    assert isinstance(get_hug_requests_repository(), InMemoryHugRequestsRepository)
+    assert get_hug_requests_repository() is DEFAULT_IN_MEMORY_STORE
     assert isinstance(get_app_check_verifier(), InMemoryAppCheckVerifier)
     assert isinstance(get_hug_request_rate_limiter(), InMemoryRateLimiter)
     assert isinstance(get_teen_bases_settings(), Settings)

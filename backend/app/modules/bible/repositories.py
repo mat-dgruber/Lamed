@@ -125,9 +125,7 @@ class InMemoryStudyTrailsRepository:
     """Implementação in-memory injetável para fonte de trilhas de estudo."""
 
     def __init__(self, articles: Sequence[StudySourceArticle] | None = None) -> None:
-        self._articles = (
-            _default_study_articles() if articles is None else list(articles)
-        )
+        self._articles = _default_study_articles() if articles is None else list(articles)
 
     async def list_study_articles(self) -> list[StudySourceArticle]:
         """Retorna cópia dos artigos-fonte em memória."""

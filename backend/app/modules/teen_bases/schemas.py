@@ -1,9 +1,27 @@
 """Schemas Pydantic v2 do módulo teen_bases (zero PII)."""
 
+import re
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_EMAIL_RE = re.compile(r"\S+@\S+\.\S+")
+_PHONE_RE = re.compile(
+    r"(?:\+\d{1,3}[\s.-]?)?\(?\d{2,3}\)?[\s.-]?\d{4,5}[\s.-]\d{4}\b"
+    r"|\b\d{4,5}-\d{4}\b"
+    r"|\+\d{10,15}\b"
+    r"|\b0?[1-9]\d9\d{8}\b"
+    r"|\b[1-9]\d[2-9]\d{7}\b"
+    r"|\b9\d{8}\b"
+)
+PII_ERROR = "Não inclua telefone ou e-mail."
+
+
+def contains_pii(value: str) -> bool:
+    """Detecta e-mail ou telefone provável sem bloquear anos/referências bíblicas."""
+    return bool(_EMAIL_RE.search(value) or _PHONE_RE.search(value))
+
 
 BRAZILIAN_UFS: frozenset[str] = frozenset(
     {
@@ -116,6 +134,17 @@ class HugRequestCreate(BaseModel):
             raise ValueError("country_code deve seguir ISO-3166-1 alpha-2.")
         return cleaned
 
+    @field_validator("base_name", "church_or_district", "message")
+    @classmethod
+    def _reject_contact_data(cls, value: str | None) -> str | None:
+        # Defesa barata, não garantia: números por extenso ("zero oito um") passam
+        # (LGPD Art. 14 — o sistema não pede e não guarda identificação do solicitante).
+        if value is None:
+            return value
+        if contains_pii(value):
+            raise ValueError(PII_ERROR)
+        return value
+
 
 class HugRequestRecord(BaseModel):
     """Registro persistido na coleção hug_requests com TTL Firestore de 90 dias."""
@@ -133,3 +162,4 @@ class HugRequestRecord(BaseModel):
     created_at: datetime
     resolved_at: datetime | None = None
     expire_at: datetime
+    base_id: str | None = None

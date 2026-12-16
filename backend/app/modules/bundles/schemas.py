@@ -1,8 +1,9 @@
 """Schemas Pydantic v2 do módulo de bundles."""
 
 from datetime import datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class BundleResource(BaseModel):
@@ -14,6 +15,7 @@ class BundleResource(BaseModel):
     type: str
     url: str
     preview_url: str | None = None
+    file_name: str | None = None  # nome original do arquivo na pasta do Drive
 
 
 class BundleSummary(BaseModel):
@@ -36,6 +38,16 @@ class BundleSummary(BaseModel):
     resources_count: int = 0
     published_at: datetime | None = None
 
+    @field_validator("description", "author", mode="before")
+    @classmethod
+    def _none_to_empty_str(cls, v: Any) -> Any:
+        return "" if v is None else v
+
+    @field_validator("resource_types", mode="before")
+    @classmethod
+    def _none_to_empty_list(cls, v: Any) -> Any:
+        return [] if v is None else v
+
 
 class BundleDetail(BundleSummary):
     """Detalhe completo do bundle com conteúdo complementar e anexos."""
@@ -44,6 +56,16 @@ class BundleDetail(BundleSummary):
     article_url: str | None = None
     resources: list[BundleResource] = Field(default_factory=list)
     related_video_urls: list[str] = Field(default_factory=list)
+
+    @field_validator("article_content", mode="before")
+    @classmethod
+    def _none_article_content_to_empty(cls, v: Any) -> Any:
+        return "" if v is None else v
+
+    @field_validator("resources", "related_video_urls", mode="before")
+    @classmethod
+    def _none_detail_lists_to_empty(cls, v: Any) -> Any:
+        return [] if v is None else v
 
 
 class BundleRecord(BundleDetail):

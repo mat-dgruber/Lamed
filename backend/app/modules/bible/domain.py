@@ -89,9 +89,7 @@ def parse_verse_spec(raw_verse: str) -> tuple[int, int]:
     start = int(parts[0])
     end = int(parts[1]) if len(parts) == 2 else start
     if start < 1 or end < start:
-        raise BibleValidationError(
-            f"Faixa de versículos inválida: '{raw_verse}'."
-        )
+        raise BibleValidationError(f"Faixa de versículos inválida: '{raw_verse}'.")
     return start, end
 
 
@@ -118,9 +116,7 @@ def aggregate_study_trails(
     grouped: dict[str, list[StudySourceArticle]] = defaultdict(list)
     for article in active:
         group_key = (
-            f"series:{article.series_id}"
-            if article.series_id
-            else f"pillar:{article.pillar}"
+            f"series:{article.series_id}" if article.series_id else f"pillar:{article.pillar}"
         )
         grouped[group_key].append(article)
 
@@ -178,9 +174,7 @@ def aggregate_study_trails(
         filtered = [t for t in filtered if t.pillar.casefold() == norm_pillar]
     if book is not None:
         norm_book = _normalize_compact(book)
-        filtered = [
-            t for t in filtered if any(_normalize_compact(b) == norm_book for b in t.books)
-        ]
+        filtered = [t for t in filtered if any(_normalize_compact(b) == norm_book for b in t.books)]
 
     return StudyTrailsResponse(
         trails=filtered,

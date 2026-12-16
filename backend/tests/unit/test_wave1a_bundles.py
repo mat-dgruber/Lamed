@@ -211,3 +211,42 @@ def test_list_bundles_edge_cases_and_default_di() -> None:
     assert client.get("/bundles/?q=inexistente").json()["items"] == []
     assert isinstance(get_bundle_repository(), InMemoryBundleRepository)
     assert isinstance(get_bundle_cache(), SingleFlightCache)
+
+
+def test_legacy_bundle_without_year_quarter_is_ordered_by_created_at_fallback() -> None:
+    # Arrange
+    legacy = BundleRecord(
+        id="bun-legacy",
+        title="Lição 12 — Sem período",
+        created_at=datetime(2026, 12, 7, 9, 0, tzinfo=UTC),
+        resource_types=["pdf"],
+        is_active=True,
+    )
+    repo = InMemoryBundleRepository([*_seed_bundles()[:2], legacy])
+    client = TestClient(_build_test_app(repo))
+
+    # Act
+    items = client.get("/bundles/").json()["items"]
+
+    # Assert: legado criado em 2026-12-07 é mais recente que bun-2 (publicado em 2026-12-05)
+    assert [item["id"] for item in items] == ["bun-legacy", "bun-2", "bun-1"]
+
+
+def test_bundle_with_year_but_without_quarter_derives_quarter_from_published_at() -> None:
+    # Arrange
+    year_only = BundleRecord(
+        id="bun-year-only",
+        title="Lição 12 — Ano sem trimestre",
+        year=2026,
+        published_at=datetime(2026, 12, 7, 9, 0, tzinfo=UTC),
+        resource_types=["pdf"],
+        is_active=True,
+    )
+    repo = InMemoryBundleRepository([*_seed_bundles()[:2], year_only])
+    client = TestClient(_build_test_app(repo))
+
+    # Act
+    items = client.get("/bundles/").json()["items"]
+
+    # Assert: 2026 + T4 derivado de 2026-12-07 supera bun-2 (2026 T4, 2026-12-05)
+    assert [item["id"] for item in items] == ["bun-year-only", "bun-2", "bun-1"]

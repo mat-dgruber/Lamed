@@ -9,6 +9,8 @@ from typing import Annotated, Any, Literal, Protocol
 from fastapi import Cookie, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
 
+from app.core.firestore_client import should_use_firestore
+
 AdminRole = Literal["admin", "editor"]
 VALID_ADMIN_ROLES: frozenset[str] = frozenset({"admin", "editor"})
 
@@ -234,9 +236,7 @@ _default_firebase_session_verifier = FirebaseSessionVerifier()
 
 def get_session_verifier() -> SessionVerifier:
     """Provedor DI padrão do verificador de Session Cookie."""
-    from app.core.config import Settings
-
-    if Settings().env != "development":
+    if should_use_firestore():
         return _default_firebase_session_verifier
     return _default_session_verifier
 

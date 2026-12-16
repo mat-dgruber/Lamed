@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from pydantic import ValidationError
@@ -13,17 +13,24 @@ from app.modules.bundles.schemas import BundleRecord, BundleSummary
 logger = logging.getLogger(__name__)
 
 
-def _bundle_sort_key(record: BundleRecord) -> tuple[int, int, int, float, str]:
-    dt = record.published_at
-    ts = 0.0
-    if dt is not None:
-        aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
-        ts = aware.timestamp()
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _bundle_sort_key(record: BundleRecord) -> tuple[int, int, float, int, str]:
+    # ponytail: legado sem year usa published_at/created_at; timestamp antes de week.
+    reference = record.published_at or record.created_at
+    year, quarter = record.year, record.quarter
+    if reference is not None:
+        aware = _as_utc(reference)
+        year = year or aware.year
+        quarter = quarter or (aware.month - 1) // 3 + 1
+    ts = _as_utc(reference).timestamp() if reference is not None else 0.0
     return (
-        record.year or 0,
-        record.quarter or 0,
-        record.week_number or 0,
+        year or 0,
+        quarter or 0,
         ts,
+        record.week_number or 0,
         record.id,
     )
 

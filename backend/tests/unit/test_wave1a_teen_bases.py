@@ -6,12 +6,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.cache import SingleFlightCache
+from app.modules.teen_bases.admin_store import DEFAULT_IN_MEMORY_STORE
 from app.modules.teen_bases.normalization import normalize_key
 from app.modules.teen_bases.repository import InMemoryTeenBasesRepository
 from app.modules.teen_bases.router import get_teen_bases_cache, get_teen_bases_repository, router
 from app.modules.teen_bases.schemas import AbracosKpis, TeenBasePublic
 
-EXPECTED_CACHE_CONTROL = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+EXPECTED_CACHE_CONTROL = "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
 
 
 def _build_test_app(
@@ -136,8 +137,20 @@ def test_get_teen_bases_ranking_filters_and_contains_zero_pii() -> None:
     by_q = client.get("/teen-bases/ranking?q=niteroi%20agape").json()["items"]
     assert [b["id"] for b in by_q] == ["tb-2"]
 
-    limited = client.get("/teen-bases/ranking?limit=2").json()["items"]
-    assert len(limited) == 2
+    limited = client.get("/teen-bases/ranking?limit=2").json()
+    assert len(limited["items"]) == 2
+    assert limited["total"] == 3
+
+    country_limited = client.get("/teen-bases/ranking?country=br&limit=1").json()
+    assert len(country_limited["items"]) == 1
+    assert country_limited["total"] == 2
+
+    combined = client.get("/teen-bases/ranking?uf=sp&q=alfa&limit=1").json()
+    assert [b["id"] for b in combined["items"]] == ["tb-1"]
+    assert combined["total"] == 1
+
+    assert client.get("/teen-bases/ranking?q=" + "a" * 100).status_code == 200
+    assert client.get("/teen-bases/ranking?q=" + "a" * 101).status_code == 422
 
 
 def test_teen_bases_endpoints_use_single_flight_cache() -> None:
@@ -176,5 +189,5 @@ def test_teen_bases_empty_and_default_di() -> None:
     assert kpis["total_hugs"] == 0
     assert kpis["total_bases"] == 0
     assert client.get("/teen-bases/ranking?q=nada").json()["items"] == []
-    assert isinstance(get_teen_bases_repository(), InMemoryTeenBasesRepository)
+    assert get_teen_bases_repository() is DEFAULT_IN_MEMORY_STORE
     assert isinstance(get_teen_bases_cache(), SingleFlightCache)

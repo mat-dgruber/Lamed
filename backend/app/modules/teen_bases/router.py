@@ -8,12 +8,12 @@ from app.core.cache import SingleFlightCache
 from app.core.config import Settings
 from app.core.errors import problem_response
 from app.core.firestore_client import should_use_firestore
+from app.modules.teen_bases.admin_store import DEFAULT_IN_MEMORY_STORE
+from app.modules.teen_bases.deps import get_teen_bases_cache
 from app.modules.teen_bases.repository import (
     FirestoreHugRequestsRepository,
     FirestoreTeenBasesRepository,
     HugRequestsRepository,
-    InMemoryHugRequestsRepository,
-    InMemoryTeenBasesRepository,
     TeenBasesReadRepository,
 )
 from app.modules.teen_bases.schemas import (
@@ -39,13 +39,10 @@ from app.modules.teen_bases.use_cases import (
     TeenBasesRankingQuery,
 )
 
-CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+CACHE_CONTROL_PUBLIC = "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
 
-_default_repository = InMemoryTeenBasesRepository()
 _default_firestore_repository = FirestoreTeenBasesRepository()
-_default_hug_requests_repository = InMemoryHugRequestsRepository()
 _default_firestore_hug_requests_repository = FirestoreHugRequestsRepository()
-_default_cache = SingleFlightCache(default_ttl_seconds=60.0, jitter_ratio=0.1)
 _default_app_check_verifier = InMemoryAppCheckVerifier(require_token=True)
 _default_firebase_app_check_verifier = FirebaseAppCheckVerifier()
 _default_rate_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=60.0)
@@ -53,22 +50,17 @@ _default_settings = Settings()
 
 
 def get_teen_bases_repository() -> TeenBasesReadRepository:
-    """Provedor DI padrão do repositório de bases teen."""
+    """Provedor DI padrão do repositório de bases teen (instância única em dev)."""
     if should_use_firestore():
         return _default_firestore_repository
-    return _default_repository
+    return DEFAULT_IN_MEMORY_STORE
 
 
 def get_hug_requests_repository() -> HugRequestsRepository:
-    """Provedor DI padrão do repositório de pedidos de abraço."""
+    """Provedor DI padrão do repositório de pedidos de abraço (instância única em dev)."""
     if should_use_firestore():
         return _default_firestore_hug_requests_repository
-    return _default_hug_requests_repository
-
-
-def get_teen_bases_cache() -> SingleFlightCache:
-    """Provedor DI padrão do cache Single-Flight de bases teen."""
-    return _default_cache
+    return DEFAULT_IN_MEMORY_STORE
 
 
 def get_app_check_verifier() -> AppCheckVerifier:
@@ -111,7 +103,7 @@ async def get_ranking(
     uf: Annotated[str | None, Query()] = None,
     country: Annotated[str | None, Query()] = None,
     country_code: Annotated[str | None, Query()] = None,
-    q: Annotated[str | None, Query()] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> TeenBaseRankingResponse:
     """Lista ranking pesquisável de bases teen ativas (zero PII)."""
@@ -121,9 +113,9 @@ async def get_ranking(
         q=q,
         limit=limit,
     )
-    items = await ListTeenBasesRanking(repository=repository, cache=cache).execute(query)
+    items, total = await ListTeenBasesRanking(repository=repository, cache=cache).execute(query)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
-    return TeenBaseRankingResponse(items=items, total=len(items))
+    return TeenBaseRankingResponse(items=items, total=total)
 
 
 @router.post(

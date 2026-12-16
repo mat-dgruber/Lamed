@@ -170,8 +170,9 @@ def rebuild_meta_summaries(store: BackfillStore, *, dry_run: bool = True) -> dic
 
     home_summary = {
         "latest_bundle_summary": active_bundles[0] if active_bundles else None,
-        "latest_articles": active_articles[:3],
-        "latest_videos": active_videos[:3],
+        "latest_articles": active_articles[:5],
+        "latest_videos": [v for v in active_videos if not v.get("is_short")][:3]
+        + [v for v in active_videos if v.get("is_short")][:4],
         "updated_at": now_iso,
     }
     stats = {

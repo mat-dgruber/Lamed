@@ -18,6 +18,7 @@ class VideoItem(BaseModel):
     quarter_key: str | None = None
     playlist_title: str | None = None
     lesson_key: str | None = None
+    description: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
     @property

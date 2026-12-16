@@ -21,13 +21,16 @@ from app.modules.admin.router import (
     get_audit_log_repository,
     get_role_manager,
     get_storage_client,
+    get_teen_bases_admin_store,
 )
 from app.modules.admin.router import (
     router as admin_router,
 )
 from app.modules.articles.schemas import ArticleRecord
 from app.modules.bundles.schemas import BundleRecord
+from app.modules.teen_bases.admin_store import InMemoryTeenBasesAdminStore
 from app.modules.teen_bases.normalization import normalize_key
+from app.modules.teen_bases.router import get_teen_bases_cache
 from app.modules.teen_bases.schemas import HugRequestRecord, TeenBasePublic
 from scripts.bootstrap_admin import InMemoryClaimsGateway, assign_admin_role
 from scripts.bootstrap_admin import main as cli_main
@@ -55,20 +58,27 @@ def _build_app(
     verifier.register_cookie("admin-cookie", uid="adm-uid", role="admin")
 
     resolved_store = store or InMemoryAdminContentStore()
+    resolved_teen_store = InMemoryTeenBasesAdminStore(
+        bases=list(resolved_store.teen_bases.values()),
+        hug_requests=list(resolved_store.hug_requests.values()),
+    )
     resolved_storage = storage or InMemoryStorageClient()
     resolved_roles = role_manager or InMemoryRoleManager()
     resolved_audit = audit_repo or InMemoryAuditLogRepository()
 
     app = FastAPI()
+    app.state.teen_store = resolved_teen_store
     app.dependency_overrides[get_session_verifier] = lambda: verifier
     app.dependency_overrides[get_admin_settings] = lambda: Settings(
         allowed_origin="https://lamed148.com.br"
     )
     app.dependency_overrides[get_admin_store] = lambda: resolved_store
+    app.dependency_overrides[get_teen_bases_admin_store] = lambda: resolved_teen_store
     app.dependency_overrides[get_storage_client] = lambda: resolved_storage
     app.dependency_overrides[get_role_manager] = lambda: resolved_roles
     app.dependency_overrides[get_audit_log_repository] = lambda: resolved_audit
     app.dependency_overrides[get_admin_cache] = lambda: SingleFlightCache()
+    app.dependency_overrides[get_teen_bases_cache] = lambda: SingleFlightCache()
     app.include_router(admin_router)
     return app, resolved_store, resolved_storage, resolved_roles, resolved_audit
 
@@ -110,7 +120,16 @@ def test_teen_bases_increment_and_hug_requests_queue_for_editor() -> None:
     assert inc.json()["base"]["hugs_count"] == 6
     assert inc.json()["kpis"]["total_hugs"] == 6
 
-    queue = client.get("/admin/teen-bases/requests", cookies={"__session": "editor-cookie"})
+    # Fila é restrita a admin (editor recebe 403)
+    assert (
+        client.get(
+            "/admin/teen-bases/requests",
+            cookies={"__session": "editor-cookie"},
+        ).status_code
+        == 403
+    )
+
+    queue = client.get("/admin/teen-bases/requests", cookies={"__session": "admin-cookie"})
     assert queue.status_code == 200
     assert len(queue.json()) == 1
 
@@ -123,13 +142,17 @@ def test_teen_bases_increment_and_hug_requests_queue_for_editor() -> None:
     assert patched.status_code == 200
     body = patched.json()
     assert body["status"] == "used"
+    assert body["base_id"] == "tb-1"
     resolved_at = datetime.fromisoformat(body["resolved_at"])
     expire_at = datetime.fromisoformat(body["expire_at"])
     assert expire_at - resolved_at == timedelta(days=30)
+    # aprovação incrementa a base existente pela normalized_key (spec 4.4)
+    assert app.state.teen_store.teen_bases["tb-1"].hugs_count == 7
 
 
 def test_teen_bases_import_chunks_le_400_and_merge_require_admin() -> None:
-    app, store, _, _, _ = _build_app()
+    app, *_ = _build_app()
+    store = app.state.teen_store
     client = TestClient(app)
 
     items = [
@@ -297,7 +320,8 @@ def test_bootstrap_admin_merges_role_preserving_existing_claims() -> None:
 
 
 def test_teen_bases_csv_import_and_analytics_healthy() -> None:
-    app, store, *_ = _build_app()
+    app, *_ = _build_app()
+    store = app.state.teen_store
     client = TestClient(app)
 
     csv_text = (

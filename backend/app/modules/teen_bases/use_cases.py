@@ -102,13 +102,13 @@ class ListTeenBasesRanking:
         self._repository = repository
         self._cache = cache
 
-    async def execute(self, query: TeenBasesRankingQuery) -> list[TeenBasePublic]:
+    async def execute(self, query: TeenBasesRankingQuery) -> tuple[list[TeenBasePublic], int]:
         bases = await self._cache.get_or_set(
             TEENS_RANKING_CACHE_KEY,
             self._repository.list_active_bases,
         )
         filtered = [base for base in bases if _matches_ranking_filters(base, query)]
-        return filtered[: query.limit]
+        return filtered[: query.limit], len(filtered)
 
 
 class CreateHugRequest:
@@ -148,9 +148,7 @@ class CreateHugRequest:
         country = payload.country_code.strip().upper()
         state = payload.state_code.strip().upper() if payload.state_code else None
         if country == "BR" and (not state or state not in BRAZILIAN_UFS):
-            raise HugRequestValidationError(
-                "Informe uma UF brasileira válida (27 estados ou DF)."
-            )
+            raise HugRequestValidationError("Informe uma UF brasileira válida (27 estados ou DF).")
 
         now = self._clock()
         record = HugRequestRecord(

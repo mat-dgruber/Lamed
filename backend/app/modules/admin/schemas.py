@@ -1,14 +1,40 @@
 """Schemas Pydantic v2 do painel administrativo (/admin)."""
 
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import parse_qs, urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.core.auth import AdminRole
 from app.modules.articles.schemas import ArticlePillar
 from app.modules.bundles.schemas import BundleResource
 from app.modules.teen_bases.schemas import AbracosKpis, HugRequestStatus, TeenBasePublic
+
+_LESSON_KEY_PATTERN = r"^\d{4}-Q[1-4]-L\d{2}$"
+_SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+# Título sem espaços nas pontas e nunca vazio (só espaços passava em min_length).
+NonBlankTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
+
+def _safe_image_ref(value: str | None) -> str | None:
+    """Capa: URL http(s) ou caminho absoluto do site (nunca ``javascript:``/``data:``)."""
+    if value and not (
+        value.lower().startswith(("http://", "https://"))
+        or (value.startswith("/") and not value.startswith("//"))
+    ):
+        raise ValueError("a imagem deve ser um link http(s) ou caminho iniciado por /")
+    return value
 
 
 class SessionLoginRequest(BaseModel):
@@ -26,6 +52,7 @@ class SessionLoginResponse(BaseModel):
     uid_hash: str
     role: AdminRole
     csrf_token: str
+    authenticated: bool = True
 
 
 class SessionInfoResponse(BaseModel):
@@ -34,6 +61,7 @@ class SessionInfoResponse(BaseModel):
     uid: str
     uid_hash: str
     role: AdminRole
+    authenticated: bool = True
 
 
 class SessionLogoutResponse(BaseModel):
@@ -106,13 +134,41 @@ class AnalyticsTrafficSourcesResponse(BaseModel):
     source: str = "ga4"
 
 
+_DRIVE_FOLDER_PATH_RE = re.compile(r"/folders/([A-Za-z0-9_-]+)")
+
+
+def _extract_drive_folder_id(raw: str) -> str:
+    value = raw.strip()
+    if value.startswith(("http://", "https://")):
+        parsed = urlparse(value)
+        path_match = _DRIVE_FOLDER_PATH_RE.search(parsed.path)
+        if path_match:
+            return path_match.group(1)
+        query_id = parse_qs(parsed.query).get("id", [])
+        if query_id and query_id[0].strip():
+            return query_id[0].strip()
+    return value
+
+
 class DriveImportRequest(BaseModel):
     """Payload para importação da Pasta Mágica do Google Drive."""
 
     model_config = ConfigDict(extra="forbid")
 
-    folder_id: str = Field(min_length=1, max_length=128)
+    folder_id: str = Field(default="", max_length=512)
+    folder_id_or_url: str | None = Field(default=None, max_length=512)
     lesson_key: str = Field(min_length=1, max_length=32)
+    # Automação: cria o bundle como rascunho já preenchido (vincula vídeo pela lesson_key).
+    create_draft: bool = False
+
+    @model_validator(mode="after")
+    def _normalize_folder_id(self) -> "DriveImportRequest":
+        raw = (self.folder_id or self.folder_id_or_url or "").strip()
+        extracted = _extract_drive_folder_id(raw) if raw else ""
+        if not extracted:
+            raise ValueError("folder_id ou folder_id_or_url é obrigatório.")
+        self.folder_id = extracted
+        return self
 
 
 class DriveImportResponse(BaseModel):
@@ -131,6 +187,10 @@ class DriveImportResponse(BaseModel):
     resources: list[BundleResource] = Field(default_factory=list)
     related_video_urls: list[str] = Field(default_factory=list)
     thumbnail_url: str | None = None
+    bundle_id: str | None = None
+    video_id: str | None = None
+    video_title: str | None = None
+    video_description: str | None = None
 
 
 class AdminArticleCreate(BaseModel):
@@ -138,22 +198,28 @@ class AdminArticleCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=1, max_length=200)
+    title: NonBlankTitle
     subtitle: str | None = None
     summary: str = ""
     content: str = ""
     cover_image: str | None = None
     tags: list[str] = Field(default_factory=list)
     author: str = ""
-    slug: str | None = None
+    slug: str | None = Field(default=None, max_length=120, pattern=_SLUG_PATTERN)
     reading_time_minutes: int | None = Field(default=None, ge=1)
     pillar: ArticlePillar | None = None
     books: list[str] = Field(default_factory=list)
     series_id: str | None = None
-    lesson_key: str | None = None
+    lesson_key: str | None = Field(default=None, pattern=_LESSON_KEY_PATTERN)
+    video_url: str | None = None
     highlights: list[str] = Field(default_factory=list)
     published_at: datetime | None = None
     is_active: bool = False
+
+    @field_validator("cover_image")
+    @classmethod
+    def _cover_is_safe(cls, value: str | None) -> str | None:
+        return _safe_image_ref(value)
 
 
 class AdminArticleUpdate(BaseModel):
@@ -161,22 +227,39 @@ class AdminArticleUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: NonBlankTitle | None = None
     subtitle: str | None = None
     summary: str | None = None
     content: str | None = None
     cover_image: str | None = None
     tags: list[str] | None = None
     author: str | None = None
-    slug: str | None = None
+    slug: str | None = Field(default=None, max_length=120, pattern=_SLUG_PATTERN)
     reading_time_minutes: int | None = Field(default=None, ge=1)
     pillar: ArticlePillar | None = None
     books: list[str] | None = None
     series_id: str | None = None
-    lesson_key: str | None = None
+    lesson_key: str | None = Field(default=None, pattern=_LESSON_KEY_PATTERN)
+    video_url: str | None = None
     highlights: list[str] | None = None
     published_at: datetime | None = None
     is_active: bool | None = None
+
+    @field_validator("cover_image")
+    @classmethod
+    def _cover_is_safe(cls, value: str | None) -> str | None:
+        return _safe_image_ref(value)
+
+
+class AdminBundleResource(BundleResource):
+    """Material de bundle recebido do painel: links só http(s) (zero-trust)."""
+
+    @field_validator("url", "preview_url")
+    @classmethod
+    def _http_only(cls, value: str | None) -> str | None:
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("o link deve começar com http:// ou https://")
+        return value
 
 
 class AdminBundleCreate(BaseModel):
@@ -184,12 +267,12 @@ class AdminBundleCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=1, max_length=200)
+    title: NonBlankTitle
     description: str = ""
     week_number: int | None = Field(default=None, ge=1, le=53)
     year: int | None = Field(default=None, ge=2020, le=2100)
     quarter: int | None = Field(default=None, ge=1, le=4)
-    lesson_key: str | None = None
+    lesson_key: str | None = Field(default=None, pattern=_LESSON_KEY_PATTERN)
     author: str = ""
     video_id: str | None = None
     thumbnail_url: str | None = None
@@ -197,7 +280,7 @@ class AdminBundleCreate(BaseModel):
     resource_types: list[str] = Field(default_factory=list)
     article_content: str = ""
     article_url: str | None = None
-    resources: list[BundleResource] = Field(default_factory=list)
+    resources: list[AdminBundleResource] = Field(default_factory=list)
     related_video_urls: list[str] = Field(default_factory=list)
     published_at: datetime | None = None
     is_active: bool = False
@@ -208,12 +291,12 @@ class AdminBundleUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: NonBlankTitle | None = None
     description: str | None = None
     week_number: int | None = Field(default=None, ge=1, le=53)
     year: int | None = Field(default=None, ge=2020, le=2100)
     quarter: int | None = Field(default=None, ge=1, le=4)
-    lesson_key: str | None = None
+    lesson_key: str | None = Field(default=None, pattern=_LESSON_KEY_PATTERN)
     author: str | None = None
     video_id: str | None = None
     thumbnail_url: str | None = None
@@ -221,10 +304,27 @@ class AdminBundleUpdate(BaseModel):
     resource_types: list[str] | None = None
     article_content: str | None = None
     article_url: str | None = None
-    resources: list[BundleResource] | None = None
+    resources: list[AdminBundleResource] | None = None
     related_video_urls: list[str] | None = None
     published_at: datetime | None = None
     is_active: bool | None = None
+
+
+class StatusPatch(BaseModel):
+    """Alterna publicação (ativo/rascunho) de artigo ou bundle."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: bool
+
+
+class StorageUploadResponse(BaseModel):
+    """Resultado do upload de imagem para o Storage."""
+
+    url: str
+    path: str
+    content_type: str
+    size_bytes: int
 
 
 class DeleteResultResponse(BaseModel):
@@ -249,6 +349,8 @@ class YouTubeSyncResponse(BaseModel):
     synced_count: int
     batches: int
     updated_at: datetime
+    linked_bundles: int = 0
+    created_draft_bundles: int = 0
 
 
 class AdminVideoPatch(BaseModel):
@@ -259,7 +361,6 @@ class AdminVideoPatch(BaseModel):
     lesson_key: str | None = None
     is_active: bool | None = None
     quarter_key: str | None = None
-    title: str | None = None
 
 
 class TeenBaseIncrementRequest(BaseModel):
@@ -268,6 +369,7 @@ class TeenBaseIncrementRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     delta: int = Field(default=1, ge=1, le=100)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class TeenBaseIncrementResponse(BaseModel):
@@ -282,12 +384,13 @@ class TeenBaseImportRow(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=150)
-    city: str = Field(min_length=1, max_length=100)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    city: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     state_code: str | None = Field(default=None, max_length=20)
     country_code: str = Field(default="BR", min_length=2, max_length=2)
     church_or_district: str | None = Field(default=None, max_length=150)
-    hugs_count: int = Field(default=1, ge=0)
+    # None = não mexer na contagem de uma base existente (nova começa em 1).
+    hugs_count: int | None = Field(default=None, ge=0, le=100_000)
     is_active: bool = True
 
 
@@ -296,8 +399,9 @@ class TeenBaseImportRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    items: list[TeenBaseImportRow] | None = None
-    csv_content: str | None = None
+    items: list[TeenBaseImportRow] | None = Field(default=None, max_length=2000)
+    csv_content: str | None = Field(default=None, max_length=1_000_000)
+    dry_run: bool = False
 
 
 class TeenBaseImportResponse(BaseModel):
@@ -307,7 +411,9 @@ class TeenBaseImportResponse(BaseModel):
     created_count: int
     updated_count: int
     batches: int
-    kpis: AbracosKpis
+    kpis: AbracosKpis | None = None
+    dry_run: bool = False
+    conflicts: list[str] = Field(default_factory=list)
 
 
 class TeenBaseMergeRequest(BaseModel):
@@ -342,6 +448,7 @@ class StorageFileInfo(BaseModel):
     folder: str
     size_bytes: int
     content_type: str = "application/octet-stream"
+    updated_at: datetime | None = None
 
 
 class StorageInventoryResponse(BaseModel):
@@ -412,8 +519,19 @@ class UserRoleAssignRequest(BaseModel):
     role: AdminRole | None = None
 
 
+class UserRoleAssignAliasRequest(BaseModel):
+    """Alias PUT /admin/users/role aceitando uid ou target."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    uid: str | None = None
+    target: str | None = None
+    role: AdminRole | None = None
+
+
 class UserRoleAssignResponse(BaseModel):
     """Confirmação de atribuição/revogação de papel."""
 
+    uid: str = ""
     uid_hash: str
     role: AdminRole | None

@@ -179,7 +179,7 @@ def test_post_and_delete_admin_session_cookies_and_revocation() -> None:
 
     set_cookies = login_resp.headers.get_list("set-cookie")
     session_header = next(c for c in set_cookies if c.startswith("__session="))
-    csrf_header = next(c for c in set_cookies if c.startswith("csrf_token="))
+    csrf_header = next(c for c in set_cookies if c.startswith("csrf_token="))  # nosec: busca o nome do cookie, sem segredo
     assert "HttpOnly" in session_header
     assert "Secure" in session_header
     assert "SameSite=strict" in session_header or "SameSite=Strict" in session_header
@@ -211,3 +211,15 @@ def test_post_and_delete_admin_session_cookies_and_revocation() -> None:
         cookies={"__session": session_cookie_val},
     )
     assert after_logout.status_code == 401
+
+
+def test_get_session_verifier_uses_firebase_in_runtime_and_inmemory_under_pytest(
+    monkeypatch,
+) -> None:
+    import app.core.auth as auth_mod
+    from app.core.auth import FirebaseSessionVerifier
+
+    assert isinstance(get_session_verifier(), InMemorySessionVerifier)
+
+    monkeypatch.setattr(auth_mod, "should_use_firestore", lambda: True)
+    assert isinstance(get_session_verifier(), FirebaseSessionVerifier)

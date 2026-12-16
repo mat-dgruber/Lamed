@@ -1,11 +1,24 @@
 """Schemas Pydantic v2 do módulo de artigos."""
 
+import math
+import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ArticlePillar = Literal["exegese", "escola-sabatina", "teologia", "vida-crista"]
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+ArticlePillar = Literal[
+    "exegese",
+    "escola-sabatina",
+    "teologia",
+    "vida-crista",
+    "profecias",
+    "historia-biblica",
+    "devocional",
+    "apologetica",
+]
 
 
 class ArticleSummary(BaseModel):
@@ -27,6 +40,7 @@ class ArticleSummary(BaseModel):
     books: list[str] = Field(default_factory=list)
     series_id: str | None = None
     lesson_key: str | None = None
+    video_url: str | None = None
 
 
 class ArticleDetail(ArticleSummary):
@@ -34,6 +48,14 @@ class ArticleDetail(ArticleSummary):
 
     content: str = ""
     highlights: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ensure_reading_time(self) -> "ArticleDetail":
+        if (self.reading_time_minutes is None or self.reading_time_minutes < 1) and self.content:
+            plain = _HTML_TAG_RE.sub(" ", self.content)
+            words = len(plain.split())
+            self.reading_time_minutes = max(1, math.ceil(words / 200))
+        return self
 
 
 class ArticleRecord(ArticleDetail):

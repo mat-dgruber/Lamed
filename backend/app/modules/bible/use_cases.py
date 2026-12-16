@@ -164,8 +164,7 @@ class ListStudyTrails:
     ) -> StudyTrailsResponse:
         """Executa agregação de trilhas com cache Single-Flight."""
         cache_key = (
-            f"study_trails:list:series={series_id or ''}:"
-            f"pillar={pillar or ''}:book={book or ''}"
+            f"study_trails:list:series={series_id or ''}:pillar={pillar or ''}:book={book or ''}"
         )
 
         async def _load() -> StudyTrailsResponse:

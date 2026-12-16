@@ -20,6 +20,7 @@ from app.modules.admin.schemas import (
 from app.modules.articles.schemas import ArticleRecord, ArticleSummary
 from app.modules.bundles.schemas import BundleRecord, BundleSummary
 from app.modules.home.schemas import HomeStats, HomeSummaryMeta, HomeVideoSummary
+from app.modules.teen_bases.repository import compute_abracos_kpis
 from app.modules.teen_bases.schemas import AbracosKpis, HugRequestRecord, TeenBasePublic
 from app.modules.videos.schemas import VideoItem
 
@@ -48,6 +49,27 @@ _PII_BLOCKLIST_KEYS: frozenset[str] = frozenset(
 
 class AnalyticsUnavailableError(Exception):
     """Erro disparado quando a API GA4 está indisponível ou não configurada."""
+
+
+class DriveError(Exception):
+    """Falha ao consultar o Google Drive (``status`` HTTP do upstream)."""
+
+    def __init__(self, status: int, message: str, reason: str = "") -> None:
+        super().__init__(message)
+        self.status = status
+        self.reason = reason
+
+
+class YouTubeSyncError(Exception):
+    """Falha ao consultar a YouTube Data API ou integração não configurada."""
+
+    def __init__(self, message: str, *, configured: bool = True) -> None:
+        super().__init__(message)
+        self.configured = configured
+
+
+class RoleTargetNotFoundError(LookupError):
+    """UID/e-mail informado não corresponde a nenhum usuário do Firebase Auth."""
 
 
 class DriveExportTooLargeError(Exception):
@@ -178,17 +200,13 @@ class InMemoryDriveClient:
 class AnalyticsProvider(Protocol):
     """Contrato injetável para métricas GA4 do painel administrativo."""
 
-    async def get_overview(self) -> AnalyticsOverviewResponse:
-        ...
+    async def get_overview(self) -> AnalyticsOverviewResponse: ...
 
-    async def get_realtime(self) -> AnalyticsRealtimeResponse:
-        ...
+    async def get_realtime(self) -> AnalyticsRealtimeResponse: ...
 
-    async def get_top_content(self) -> AnalyticsTopContentResponse:
-        ...
+    async def get_top_content(self) -> AnalyticsTopContentResponse: ...
 
-    async def get_traffic_sources(self) -> AnalyticsTrafficSourcesResponse:
-        ...
+    async def get_traffic_sources(self) -> AnalyticsTrafficSourcesResponse: ...
 
 
 class InMemoryAnalyticsProvider:
@@ -263,11 +281,18 @@ class InMemoryYouTubeSyncClient:
 class RoleManager(Protocol):
     """Contrato injetável para gestão de Custom Claims RBAC no Firebase Auth."""
 
-    async def get_custom_claims(self, uid: str) -> dict[str, Any]:
-        ...
+    async def get_custom_claims(self, uid: str) -> dict[str, Any]: ...
 
     async def set_role(self, uid: str, role: AdminRole | None) -> dict[str, Any]:
         """Atribui ou revoga ``role`` preservando demais claims."""
+        ...
+
+    async def resolve_uid(self, target: str) -> str:
+        """Resolve UID ou e-mail para UID (``RoleTargetNotFoundError`` se inexistente)."""
+        ...
+
+    async def list_roles(self) -> list[dict[str, Any]]:
+        """Lista usuários com papel admin/editor (``uid``, ``role``, ``email``)."""
         ...
 
 
@@ -286,6 +311,16 @@ class InMemoryRoleManager:
     async def get_custom_claims(self, uid: str) -> dict[str, Any]:
         return dict(self._claims.get(uid, {}))
 
+    async def resolve_uid(self, target: str) -> str:
+        return target.strip()
+
+    async def list_roles(self) -> list[dict[str, Any]]:
+        return [
+            {"uid": uid, "role": claims["role"]}
+            for uid, claims in self._claims.items()
+            if claims.get("role") in ("admin", "editor")
+        ]
+
     async def set_role(self, uid: str, role: AdminRole | None) -> dict[str, Any]:
         merged = dict(self._claims.get(uid, {}))
         if role is None:
@@ -299,8 +334,7 @@ class InMemoryRoleManager:
 class AuditLogRepository(Protocol):
     """Contrato imutável de gravação e consulta de audit_logs sem PII."""
 
-    async def append(self, entry: AuditLogEntry) -> AuditLogEntry:
-        ...
+    async def append(self, entry: AuditLogEntry) -> AuditLogEntry: ...
 
     async def list_logs(
         self,
@@ -309,8 +343,7 @@ class AuditLogRepository(Protocol):
         resource_type: str | None = None,
         limit: int = 50,
         offset: int = 0,
-    ) -> tuple[list[AuditLogEntry], int]:
-        ...
+    ) -> tuple[list[AuditLogEntry], int]: ...
 
 
 def _sanitize_audit_metadata(
@@ -319,9 +352,7 @@ def _sanitize_audit_metadata(
     if not metadata:
         return {}
     return {
-        key: value
-        for key, value in metadata.items()
-        if key.casefold() not in _PII_BLOCKLIST_KEYS
+        key: value for key, value in metadata.items() if key.casefold() not in _PII_BLOCKLIST_KEYS
     }
 
 
@@ -332,9 +363,7 @@ class InMemoryAuditLogRepository:
         self.items: list[AuditLogEntry] = []
 
     async def append(self, entry: AuditLogEntry) -> AuditLogEntry:
-        sanitized = entry.model_copy(
-            update={"metadata": _sanitize_audit_metadata(entry.metadata)}
-        )
+        sanitized = entry.model_copy(update={"metadata": _sanitize_audit_metadata(entry.metadata)})
         self.items.append(sanitized)
         return sanitized
 
@@ -356,130 +385,73 @@ class InMemoryAuditLogRepository:
         return filtered[offset : offset + limit], total
 
 
-def compute_abracos_kpis(
-    bases: Sequence[TeenBasePublic],
-    *,
-    updated_at: datetime | None = None,
-) -> AbracosKpis:
-    """Recalcula meta/abracos_kpis de forma determinística a partir das bases ativas."""
-    active = [base for base in bases if base.is_active]
-    uf_counts: dict[str, int] = {}
-    international_counts: dict[str, int] = {}
-    countries: set[str] = set()
-    total_hugs = 0
-
-    for base in active:
-        total_hugs += base.hugs_count
-        country = (base.country_code or "BR").upper()
-        countries.add(country)
-        if country == "BR" and base.state_code:
-            uf = base.state_code.upper()
-            uf_counts[uf] = uf_counts.get(uf, 0) + base.hugs_count
-        elif country != "BR":
-            international_counts[country] = international_counts.get(country, 0) + base.hugs_count
-
-    return AbracosKpis(
-        total_hugs=total_hugs,
-        total_bases=len(active),
-        ufs_reached=len(uf_counts),
-        countries_reached=len(countries),
-        uf_counts=uf_counts,
-        international_counts=international_counts,
-        updated_at=updated_at,
-    )
-
-
 class AdminContentStore(Protocol):
     """Contrato unificado de persistência administrativa e recálculo de meta/*."""
 
-    async def create_article(self, record: ArticleRecord) -> ArticleRecord:
-        ...
+    async def create_article(self, record: ArticleRecord) -> ArticleRecord: ...
 
-    async def get_article(self, article_id: str) -> ArticleRecord | None:
-        ...
+    async def get_article(self, article_id: str) -> ArticleRecord | None: ...
 
-    async def save_article(self, record: ArticleRecord) -> ArticleRecord:
-        ...
+    async def save_article(self, record: ArticleRecord) -> ArticleRecord: ...
 
-    async def delete_article(self, article_id: str) -> bool:
-        ...
+    async def delete_article(self, article_id: str) -> bool: ...
 
-    async def list_articles(self) -> list[ArticleRecord]:
-        ...
+    async def list_articles(self) -> list[ArticleRecord]: ...
 
-    async def create_bundle(self, record: BundleRecord) -> BundleRecord:
-        ...
+    async def create_bundle(self, record: BundleRecord) -> BundleRecord: ...
 
-    async def get_bundle(self, bundle_id: str) -> BundleRecord | None:
-        ...
+    async def get_bundle(self, bundle_id: str) -> BundleRecord | None: ...
 
-    async def save_bundle(self, record: BundleRecord) -> BundleRecord:
-        ...
+    async def save_bundle(self, record: BundleRecord) -> BundleRecord: ...
 
-    async def delete_bundle(self, bundle_id: str) -> bool:
-        ...
+    async def delete_bundle(self, bundle_id: str) -> bool: ...
 
-    async def list_bundles(self) -> list[BundleRecord]:
-        ...
+    async def list_bundles(self) -> list[BundleRecord]: ...
 
-    async def upsert_videos_chunk(self, chunk: Sequence[VideoItem]) -> int:
-        ...
+    async def upsert_videos_chunk(self, chunk: Sequence[VideoItem]) -> int: ...
 
-    async def get_video(self, video_id: str) -> VideoItem | None:
-        ...
+    async def get_video(self, video_id: str) -> VideoItem | None: ...
 
-    async def save_video(self, video: VideoItem) -> VideoItem:
-        ...
+    async def save_video(self, video: VideoItem) -> VideoItem: ...
 
-    async def list_videos(self) -> list[VideoItem]:
-        ...
+    async def list_videos(self) -> list[VideoItem]: ...
 
-    async def get_teen_base(self, base_id: str) -> TeenBasePublic | None:
-        ...
+    async def get_teen_base(self, base_id: str) -> TeenBasePublic | None: ...
 
     async def save_teen_base(
         self,
         base: TeenBasePublic,
         *,
         first_hug_at: datetime | None = None,
-    ) -> TeenBasePublic:
-        ...
+    ) -> TeenBasePublic: ...
 
-    async def get_first_hug_at(self, base_id: str) -> datetime | None:
-        ...
+    async def get_first_hug_at(self, base_id: str) -> datetime | None: ...
 
     async def upsert_teen_bases_chunk(
         self,
         chunk: Sequence[TeenBasePublic],
-    ) -> tuple[int, int]:
-        ...
+    ) -> tuple[int, int]: ...
 
-    async def list_teen_bases(self) -> list[TeenBasePublic]:
-        ...
+    async def list_teen_bases(self) -> list[TeenBasePublic]: ...
 
-    async def list_hug_requests(self, status_filter: str | None = None) -> list[HugRequestRecord]:
-        ...
+    async def list_hug_requests(
+        self, status_filter: str | None = None
+    ) -> list[HugRequestRecord]: ...
 
-    async def get_hug_request(self, request_id: str) -> HugRequestRecord | None:
-        ...
+    async def get_hug_request(self, request_id: str) -> HugRequestRecord | None: ...
 
-    async def save_hug_request(self, record: HugRequestRecord) -> HugRequestRecord:
-        ...
+    async def save_hug_request(self, record: HugRequestRecord) -> HugRequestRecord: ...
 
-    async def recalculate_abracos_kpis(self, now: datetime) -> AbracosKpis:
-        ...
+    async def recalculate_abracos_kpis(self, now: datetime) -> AbracosKpis: ...
 
     async def recalculate_all_meta(
         self,
         now: datetime,
-    ) -> tuple[HomeSummaryMeta, HomeStats, AbracosKpis]:
-        ...
+    ) -> tuple[HomeSummaryMeta, HomeStats, AbracosKpis]: ...
 
-    async def mark_youtube_sync(self, synced_at: datetime) -> None:
-        ...
+    async def mark_youtube_sync(self, synced_at: datetime) -> None: ...
 
-    async def get_system_timestamps(self) -> tuple[datetime | None, datetime | None]:
-        ...
+    async def get_system_timestamps(self) -> tuple[datetime | None, datetime | None]: ...
 
 
 class InMemoryAdminContentStore:
@@ -504,9 +476,7 @@ class InMemoryAdminContentStore:
         self._first_hug_at: dict[str, datetime] = {
             item.id: item.last_hug_at for item in teen_bases if item.last_hug_at is not None
         }
-        self.hug_requests: dict[str, HugRequestRecord] = {
-            item.id: item for item in hug_requests
-        }
+        self.hug_requests: dict[str, HugRequestRecord] = {item.id: item for item in hug_requests}
         self.abracos_kpis: AbracosKpis = compute_abracos_kpis(list(self.teen_bases.values()))
         self.home_stats: HomeStats = HomeStats()
         self.home_summary_meta: HomeSummaryMeta = HomeSummaryMeta()
@@ -657,13 +627,14 @@ class InMemoryAdminContentStore:
         active_videos.sort(key=lambda v: (_dt_key(v.published_at), v.id), reverse=True)
 
         latest_bundle = (
-            BundleSummary.model_validate(active_bundles[0].model_dump())
-            if active_bundles
-            else None
+            BundleSummary.model_validate(active_bundles[0].model_dump()) if active_bundles else None
         )
         latest_articles = [
-            ArticleSummary.model_validate(a.model_dump()) for a in active_articles[:3]
+            ArticleSummary.model_validate(a.model_dump()) for a in active_articles[:5]
         ]
+        home_videos = [v for v in active_videos if not v.is_short][:3] + [
+            v for v in active_videos if v.is_short
+        ][:4]
         latest_videos = [
             HomeVideoSummary(
                 id=v.id,
@@ -675,7 +646,7 @@ class InMemoryAdminContentStore:
                 lesson_key=v.lesson_key,
                 published_at=v.published_at,
             )
-            for v in active_videos[:3]
+            for v in home_videos
         ]
 
         self.home_summary_meta = HomeSummaryMeta(

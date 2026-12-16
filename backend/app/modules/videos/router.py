@@ -50,7 +50,11 @@ def create_videos_router(
 
     videos_router = APIRouter(prefix="/videos", tags=["videos"])
 
-    @videos_router.get("/", response_model=VideoListResponse)
+    @videos_router.get(
+        "/",
+        response_model=VideoListResponse,
+        response_model_exclude={"items": {"__all__": {"description"}}},
+    )
     async def list_videos(
         response: Response,
         limit: int = Query(default=24, ge=1, le=100),
@@ -78,7 +82,9 @@ def create_videos_router(
             q=_clean_opt_str(q),
         )
 
-    @videos_router.get("/{video_id}", response_model=VideoItem)
+    @videos_router.get(
+        "/{video_id}", response_model=VideoItem, response_model_exclude={"description"}
+    )
     async def get_video(video_id: str, response: Response) -> VideoItem | Response:
         try:
             video = await get_video_uc.execute(video_id)

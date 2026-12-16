@@ -15,3 +15,7 @@ class Settings(BaseSettings):
     trusted_proxy_count: int = Field(default=1, ge=0)
     allowed_origin: str = "https://lamed148.com.br"
     firebase_project_id: str = "lamed-148"
+    storage_bucket: str = "lamed-148.firebasestorage.app"
+    # Segredos: injetar via `op run` (nunca versionar).
+    youtube_api_key: str = ""
+    youtube_channel: str = "@Lamed148"

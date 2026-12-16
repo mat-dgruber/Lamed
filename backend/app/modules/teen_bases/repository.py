@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Protocol
 
 from pydantic import ValidationError
@@ -12,7 +13,12 @@ from app.modules.teen_bases.schemas import AbracosKpis, HugRequestRecord, TeenBa
 logger = logging.getLogger(__name__)
 
 
-def _compute_kpis(bases: Sequence[TeenBasePublic]) -> AbracosKpis:
+def compute_abracos_kpis(
+    bases: Sequence[TeenBasePublic],
+    *,
+    updated_at: datetime | None = None,
+) -> AbracosKpis:
+    """Recalcula meta/abracos_kpis de forma determinística a partir das bases ativas."""
     active = [base for base in bases if base.is_active]
     uf_counts: dict[str, int] = {}
     international_counts: dict[str, int] = {}
@@ -36,6 +42,7 @@ def _compute_kpis(bases: Sequence[TeenBasePublic]) -> AbracosKpis:
         countries_reached=len(countries),
         uf_counts=uf_counts,
         international_counts=international_counts,
+        updated_at=updated_at,
     )
 
 
@@ -59,15 +66,13 @@ class InMemoryTeenBasesRepository:
         bases: Sequence[TeenBasePublic] = (),
         kpis: AbracosKpis | None = None,
     ) -> None:
-        self._bases: list[TeenBasePublic] = [
-            TeenBasePublic.model_validate(base) for base in bases
-        ]
+        self._bases: list[TeenBasePublic] = [TeenBasePublic.model_validate(base) for base in bases]
         self._kpis = kpis
 
     async def get_kpis(self) -> AbracosKpis:
         if self._kpis is not None:
             return self._kpis
-        return _compute_kpis(self._bases)
+        return compute_abracos_kpis(self._bases)
 
     async def list_active_bases(self) -> list[TeenBasePublic]:
         active = [base for base in self._bases if base.is_active]
@@ -121,7 +126,7 @@ class FirestoreTeenBasesRepository:
         snap = self._db().collection("meta").document("abracos_kpis").get()
         if snap.exists:
             return AbracosKpis.model_validate(snap.to_dict() or {})
-        return _compute_kpis(self._list_active_sync())
+        return compute_abracos_kpis(self._list_active_sync())
 
     async def get_kpis(self) -> AbracosKpis:
         return await asyncio.to_thread(self._get_kpis_sync)
