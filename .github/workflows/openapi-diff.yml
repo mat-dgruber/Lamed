@@ -1,0 +1,30 @@
+# Fonte canônica: templates/integrations/openapi-diff.yml (guia-scalar-openapi-dx.md §8) — instalado por SCALAR-04
+# Compara docs/api/openapi.json da branch base com o da PR via oasdiff (oasdiff/oasdiff-action v0.2.4, fixada por SHA) e falha em breaking changes de severidade ERR.
+# review: 'false' impede o upload da spec para oasdiff.com (Zero-Cloud); a detecção e as anotações continuam locais.
+# Em upgrades de FastAPI/Pydantic, exporte app.openapi() para docs/api/openapi.json antes e depois para auditar regressões.
+name: openapi-diff
+on:
+  pull_request:
+    paths: ["docs/api/openapi.json"]
+permissions:
+  contents: read
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Extrai a spec da branch base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git show "origin/${BASE_REF}:docs/api/openapi.json" > openapi.base.json
+      - name: Detecta breaking changes (oasdiff)
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        with:
+          base: openapi.base.json
+          revision: docs/api/openapi.json
+          fail-on: ERR
+          review: 'false'

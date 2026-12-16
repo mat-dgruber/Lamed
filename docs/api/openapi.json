@@ -521,7 +521,8 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 100
                 },
                 {
                   "type": "null"
@@ -1304,6 +1305,58 @@
         }
       }
     },
+    "/admin/health": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Health",
+        "description": "Alias de saúde do sistema esperado pelo painel administrativo.",
+        "operationId": "admin_health_admin_health_get",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Admin Health Admin Health Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/analytics/top-content": {
       "get": {
         "tags": [
@@ -1410,7 +1463,7 @@
           "admin"
         ],
         "summary": "Import Drive Folder",
-        "description": "Importa Pasta Mágica do Google Drive e gera ZIP único <= 80 MB.",
+        "description": "Importa Pasta Mágica do Drive (ZIP <= 80 MB); com ``create_draft`` já cria o bundle.",
         "operationId": "import_drive_folder_admin_bundles_import_drive_folder_post",
         "parameters": [
           {
@@ -1465,6 +1518,121 @@
       }
     },
     "/admin/articles": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Articles",
+        "description": "Lista artigos do catálogo administrativo com busca e filtros.",
+        "operationId": "list_articles_admin_articles_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "pillar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pillar"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Articles Admin Articles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "admin"
@@ -1525,6 +1693,63 @@
       }
     },
     "/admin/articles/{article_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Article",
+        "description": "Obtém detalhes de um artigo pelo ID.",
+        "operationId": "get_article_admin_articles__article_id__get",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Article Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "admin"
@@ -1565,6 +1790,73 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AdminArticleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Patch Article Status",
+        "description": "Publica/despublica o artigo.",
+        "operationId": "patch_article_status_admin_articles__article_id__patch",
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Article Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusPatch"
               }
             }
           }
@@ -1651,6 +1943,105 @@
       }
     },
     "/admin/bundles": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Bundles",
+        "description": "Lista materiais semanais (bundles) com busca e filtro de status.",
+        "operationId": "list_bundles_admin_bundles_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Bundles Admin Bundles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "admin"
@@ -1711,6 +2102,63 @@
       }
     },
     "/admin/bundles/{bundle_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Bundle",
+        "description": "Obtém detalhes de um material semanal pelo ID.",
+        "operationId": "get_bundle_admin_bundles__bundle_id__get",
+        "parameters": [
+          {
+            "name": "bundle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bundle Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": [
           "admin"
@@ -1751,6 +2199,73 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AdminBundleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Patch Bundle Status",
+        "description": "Publica/despublica o material semanal.",
+        "operationId": "patch_bundle_status_admin_bundles__bundle_id__patch",
+        "parameters": [
+          {
+            "name": "bundle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bundle Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusPatch"
               }
             }
           }
@@ -1836,15 +2351,118 @@
         }
       }
     },
-    "/admin/sync-youtube": {
-      "post": {
+    "/admin/videos": {
+      "get": {
         "tags": [
           "admin"
         ],
-        "summary": "Sync Youtube",
-        "description": "Sincroniza vídeos (incremental para editor; histórico 27 playlists só admin).",
-        "operationId": "sync_youtube_admin_sync_youtube_post",
+        "summary": "List Admin Videos",
+        "description": "Lista vídeos (mais recentes primeiro) com paginação por cursor ``start_after_id``.",
+        "operationId": "list_admin_videos_admin_videos_get",
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "quarter_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quarter Key"
+            }
+          },
+          {
+            "name": "lesson_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lesson Key"
+            }
+          },
+          {
+            "name": "is_short",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Short"
+            }
+          },
+          {
+            "name": "start_after_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start After Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 24,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
           {
             "name": "__session",
             "in": "cookie",
@@ -1862,30 +2480,15 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/YouTubeSyncRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/YouTubeSyncResponse"
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Admin Videos Admin Videos Get"
                 }
               }
             }
@@ -1904,6 +2507,63 @@
       }
     },
     "/admin/videos/{video_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Admin Video",
+        "description": "Detalhe de um vídeo sincronizado (usado para vincular por link/ID).",
+        "operationId": "get_admin_video_admin_videos__video_id__get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "admin"
@@ -1972,6 +2632,164 @@
         }
       }
     },
+    "/admin/sync-youtube": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sync Youtube",
+        "description": "Sincroniza vídeos (incremental para editor; histórico 27 playlists só admin).",
+        "operationId": "sync_youtube_admin_sync_youtube_post",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/YouTubeSyncRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YouTubeSyncResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/teen-bases": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Admin Teen Bases",
+        "description": "Lista bases teen cadastradas para incremento rápido no painel.",
+        "operationId": "list_admin_teen_bases_admin_teen_bases_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 500,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Admin Teen Bases Admin Teen Bases Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/teen-bases/{base_id}/increment": {
       "post": {
         "tags": [
@@ -1988,6 +2806,22 @@
             "schema": {
               "type": "string",
               "title": "Base Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           },
           {
@@ -2168,6 +3002,155 @@
         }
       }
     },
+    "/admin/hug-requests": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Hug Requests Wrapped",
+        "description": "Lista pedidos de abraço no formato paginado esperado pelo painel.",
+        "operationId": "list_hug_requests_wrapped_admin_hug_requests_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Hug Requests Wrapped Admin Hug Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/hug-requests/{request_id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Update Hug Request Alias",
+        "description": "Atualiza status de pedido de abraço.",
+        "operationId": "update_hug_request_alias_admin_hug_requests__request_id__patch",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HugRequestStatusPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HugRequestRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/teen-bases/requests": {
       "get": {
         "tags": [
@@ -2191,6 +3174,18 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
             }
           },
           {
@@ -2290,6 +3285,81 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HugRequestRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/storage/upload": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Upload Storage Image",
+        "description": "Upload de imagem (corpo binário bruto: WebP/PNG/JPEG até 5 MB).",
+        "operationId": "upload_storage_image_admin_storage_upload_post",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Filename"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "covers",
+                "about"
+              ],
+              "type": "string",
+              "default": "covers",
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUploadResponse"
                 }
               }
             }
@@ -2424,6 +3494,73 @@
         }
       }
     },
+    "/admin/storage/delete-orphans": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete Storage Orphans Post",
+        "description": "Alias POST para exclusão segura de órfãos no Storage.",
+        "operationId": "delete_storage_orphans_post_admin_storage_delete_orphans_post",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StorageOrphansDeleteRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOrphansDeleteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/cache/rebuild": {
       "post": {
         "tags": [
@@ -2457,6 +3594,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CacheRebuildResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cache/invalidate": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Invalidate Cache Alias",
+        "description": "Alias de invalidação de cache in-memory.",
+        "operationId": "invalidate_cache_alias_admin_cache_invalidate_post",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Invalidate Cache Alias Admin Cache Invalidate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cache/rebuild-summaries": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rebuild Summaries Alias",
+        "description": "Alias de recálculo de summaries para o painel administrativo.",
+        "operationId": "rebuild_summaries_alias_admin_cache_rebuild_summaries_post",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Rebuild Summaries Alias Admin Cache Rebuild Summaries Post"
                 }
               }
             }
@@ -2579,6 +3820,58 @@
         }
       }
     },
+    "/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List Admin Users",
+        "description": "Lista usuários com permissões administrativas atribuídas.",
+        "operationId": "list_admin_users_admin_users_get",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Admin Users Admin Users Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/users/roles": {
       "post": {
         "tags": [
@@ -2611,6 +3904,66 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UserRoleAssignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRoleAssignResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/role": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Assign User Role Put Alias",
+        "description": "Alias PUT /users/role aceitando target ou uid.",
+        "operationId": "assign_user_role_put_alias_admin_users_role_put",
+        "parameters": [
+          {
+            "name": "__session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "  Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRoleAssignAliasRequest"
               }
             }
           }
@@ -2750,7 +4103,9 @@
           "slug": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
               },
               {
                 "type": "null"
@@ -2778,7 +4133,11 @@
                   "exegese",
                   "escola-sabatina",
                   "teologia",
-                  "vida-crista"
+                  "vida-crista",
+                  "profecias",
+                  "historia-biblica",
+                  "devocional",
+                  "apologetica"
                 ]
               },
               {
@@ -2808,13 +4167,25 @@
           "lesson_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-Q[1-4]-L\\d{2}$"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Lesson Key"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           },
           "highlights": {
             "items": {
@@ -2936,7 +4307,9 @@
           "slug": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
               },
               {
                 "type": "null"
@@ -2964,7 +4337,11 @@
                   "exegese",
                   "escola-sabatina",
                   "teologia",
-                  "vida-crista"
+                  "vida-crista",
+                  "profecias",
+                  "historia-biblica",
+                  "devocional",
+                  "apologetica"
                 ]
               },
               {
@@ -3001,13 +4378,25 @@
           "lesson_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-Q[1-4]-L\\d{2}$"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Lesson Key"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           },
           "highlights": {
             "anyOf": [
@@ -3107,7 +4496,8 @@
           "lesson_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-Q[1-4]-L\\d{2}$"
               },
               {
                 "type": "null"
@@ -3178,7 +4568,7 @@
           },
           "resources": {
             "items": {
-              "$ref": "#/components/schemas/BundleResource"
+              "$ref": "#/components/schemas/AdminBundleResource"
             },
             "type": "array",
             "title": "Resources"
@@ -3215,6 +4605,52 @@
         ],
         "title": "AdminBundleCreate",
         "description": "Payload de criação de bundle semanal."
+      },
+      "AdminBundleResource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "type",
+          "url"
+        ],
+        "title": "AdminBundleResource",
+        "description": "Material de bundle recebido do painel: links só http(s) (zero-trust)."
       },
       "AdminBundleUpdate": {
         "properties": {
@@ -3284,7 +4720,8 @@
           "lesson_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^\\d{4}-Q[1-4]-L\\d{2}$"
               },
               {
                 "type": "null"
@@ -3376,7 +4813,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/BundleResource"
+                  "$ref": "#/components/schemas/AdminBundleResource"
                 },
                 "type": "array"
               },
@@ -3463,17 +4900,6 @@
               }
             ],
             "title": "Quarter Key"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
           }
         },
         "additionalProperties": false,
@@ -3740,7 +5166,11 @@
                   "exegese",
                   "escola-sabatina",
                   "teologia",
-                  "vida-crista"
+                  "vida-crista",
+                  "profecias",
+                  "historia-biblica",
+                  "devocional",
+                  "apologetica"
                 ]
               },
               {
@@ -3777,6 +5207,17 @@
               }
             ],
             "title": "Lesson Key"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           },
           "content": {
             "type": "string",
@@ -3920,7 +5361,11 @@
                   "exegese",
                   "escola-sabatina",
                   "teologia",
-                  "vida-crista"
+                  "vida-crista",
+                  "profecias",
+                  "historia-biblica",
+                  "devocional",
+                  "apologetica"
                 ]
               },
               {
@@ -3957,6 +5402,17 @@
               }
             ],
             "title": "Lesson Key"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           },
           "content": {
             "type": "string",
@@ -4099,7 +5555,11 @@
                   "exegese",
                   "escola-sabatina",
                   "teologia",
-                  "vida-crista"
+                  "vida-crista",
+                  "profecias",
+                  "historia-biblica",
+                  "devocional",
+                  "apologetica"
                 ]
               },
               {
@@ -4136,6 +5596,17 @@
               }
             ],
             "title": "Lesson Key"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           }
         },
         "type": "object",
@@ -4819,6 +6290,17 @@
               }
             ],
             "title": "Preview Url"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
           }
         },
         "type": "object",
@@ -5028,21 +6510,37 @@
         "properties": {
           "folder_id": {
             "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Folder Id"
+            "maxLength": 512,
+            "title": "Folder Id",
+            "default": ""
+          },
+          "folder_id_or_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id Or Url"
           },
           "lesson_key": {
             "type": "string",
             "maxLength": 32,
             "minLength": 1,
             "title": "Lesson Key"
+          },
+          "create_draft": {
+            "type": "boolean",
+            "title": "Create Draft",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "folder_id",
           "lesson_key"
         ],
         "title": "DriveImportRequest",
@@ -5122,6 +6620,50 @@
               }
             ],
             "title": "Thumbnail Url"
+          },
+          "bundle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle Id"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          },
+          "video_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Title"
+          },
+          "video_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Description"
           }
         },
         "type": "object",
@@ -5462,6 +7004,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Expire At"
+          },
+          "base_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Id"
           }
         },
         "type": "object",
@@ -5513,6 +7066,11 @@
               "editor"
             ],
             "title": "Role"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": true
           }
         },
         "type": "object",
@@ -5561,6 +7119,11 @@
           "csrf_token": {
             "type": "string",
             "title": "Csrf Token"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated",
+            "default": true
           }
         },
         "type": "object",
@@ -5586,6 +7149,21 @@
         "title": "SessionLogoutResponse",
         "description": "Resposta de encerramento de sessão."
       },
+      "StatusPatch": {
+        "properties": {
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "is_active"
+        ],
+        "title": "StatusPatch",
+        "description": "Alterna publicação (ativo/rascunho) de artigo ou bundle."
+      },
       "StorageFileInfo": {
         "properties": {
           "path": {
@@ -5604,6 +7182,18 @@
             "type": "string",
             "title": "Content Type",
             "default": "application/octet-stream"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -5707,6 +7297,35 @@
         ],
         "title": "StorageOrphansDeleteResponse",
         "description": "Resultado da limpeza de arquivos órfãos."
+      },
+      "StorageUploadResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "path",
+          "content_type",
+          "size_bytes"
+        ],
+        "title": "StorageUploadResponse",
+        "description": "Resultado do upload de imagem para o Storage."
       },
       "StudyTrail": {
         "properties": {
@@ -5890,7 +7509,8 @@
                 "items": {
                   "$ref": "#/components/schemas/TeenBaseImportRow"
                 },
-                "type": "array"
+                "type": "array",
+                "maxItems": 2000
               },
               {
                 "type": "null"
@@ -5901,13 +7521,19 @@
           "csv_content": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000000
               },
               {
                 "type": "null"
               }
             ],
             "title": "Csv Content"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -5934,7 +7560,26 @@
             "title": "Batches"
           },
           "kpis": {
-            "$ref": "#/components/schemas/AbracosKpis"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbracosKpis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Conflicts"
           }
         },
         "type": "object",
@@ -5942,8 +7587,7 @@
           "imported_count",
           "created_count",
           "updated_count",
-          "batches",
-          "kpis"
+          "batches"
         ],
         "title": "TeenBaseImportResponse",
         "description": "Resultado da importação em lote (chunks <= 400 ops)."
@@ -5994,10 +7638,17 @@
             "title": "Church Or District"
           },
           "hugs_count": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Hugs Count",
-            "default": 1
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hugs Count"
           },
           "is_active": {
             "type": "boolean",
@@ -6022,6 +7673,19 @@
             "minimum": 1.0,
             "title": "Delta",
             "default": 1
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
           }
         },
         "additionalProperties": false,
@@ -6235,6 +7899,51 @@
         "title": "TrafficSourceItem",
         "description": "Item de origem de tráfego."
       },
+      "UserRoleAssignAliasRequest": {
+        "properties": {
+          "uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uid"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "editor"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UserRoleAssignAliasRequest",
+        "description": "Alias PUT /admin/users/role aceitando uid ou target."
+      },
       "UserRoleAssignRequest": {
         "properties": {
           "uid": {
@@ -6268,6 +7977,11 @@
       },
       "UserRoleAssignResponse": {
         "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid",
+            "default": ""
+          },
           "uid_hash": {
             "type": "string",
             "title": "Uid Hash"
@@ -6397,6 +8111,11 @@
             ],
             "title": "Lesson Key"
           },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
           "thumbnail_url": {
             "type": "string",
             "title": "Thumbnail Url",
@@ -6501,6 +8220,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "linked_bundles": {
+            "type": "integer",
+            "title": "Linked Bundles",
+            "default": 0
+          },
+          "created_draft_bundles": {
+            "type": "integer",
+            "title": "Created Draft Bundles",
+            "default": 0
           }
         },
         "type": "object",
@@ -6512,6 +8241,20 @@
         ],
         "title": "YouTubeSyncResponse",
         "description": "Resultado da sincronização de vídeos do YouTube."
+      }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__session",
+        "description": "Firebase Session Cookie (HttpOnly) usado nas rotas /admin."
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Double-Submit CSRF: deve igualar o cookie csrf_token nas mutações."
       }
     }
   }
