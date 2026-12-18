@@ -517,15 +517,68 @@ describe('AbracosPageComponent', () => {
     httpMock.verify();
   });
 
-  it('ranking: com 100 itens não afirma total (limite do backend)', async () => {
+  it('ranking: pagina 20 por página, envia offset ao avançar e reinicia página ao buscar', async () => {
     const { fixture, httpMock } = await setup();
-    const many = Array.from({ length: 100 }, (_, i) => ({ ...MOCK_BASES[0]!, id: `tb-${i}` }));
-    flushInitial(httpMock, many);
+    const page1 = Array.from({ length: 20 }, (_, i) => ({
+      ...MOCK_BASES[0]!,
+      id: `tb-${i + 1}`,
+      name: `Base ${i + 1}`,
+    }));
+    const page2 = Array.from({ length: 20 }, (_, i) => ({
+      ...MOCK_BASES[0]!,
+      id: `tb-${i + 21}`,
+      name: `Base ${i + 21}`,
+    }));
+
+    httpMock.expectOne('/api/teen-bases/kpis').flush(MOCK_KPIS);
+    const req1 = httpMock.expectOne(
+      (r) => r.url === '/api/teen-bases/ranking' && r.params.get('limit') === '20',
+    );
+    req1.flush({ items: page1, total: 45 });
     fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="abracos-ranking-count"]')
-        ?.textContent,
-    ).toContain('Mostrando as 100 primeiras bases');
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="abracos-ranking-count"]')?.textContent).toContain(
+      'Mostrando 1–20 de 45 bases',
+    );
+    expect(el.querySelector('[data-testid="abracos-pagination"]')?.textContent).toContain(
+      'Página 1 de 3',
+    );
+
+    const nextBtn = el.querySelector<HTMLButtonElement>('[data-testid="ranking-next-page"]')!;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    const req2 = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/teen-bases/ranking' &&
+        r.params.get('limit') === '20' &&
+        r.params.get('offset') === '20',
+    );
+    req2.flush({ items: page2, total: 45 });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="abracos-ranking-count"]')?.textContent).toContain(
+      'Mostrando 21–40 de 45 bases',
+    );
+    expect(el.querySelector('[data-testid="abracos-ranking-table"]')?.textContent).toContain('21º');
+
+    // Buscar reseta para página 1 (sem offset)
+    fixture.componentInstance.onSearchChange('Base 42');
+    fixture.detectChanges();
+    const reqSearch = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/teen-bases/ranking' &&
+        r.params.get('q') === 'Base 42' &&
+        !r.params.has('offset'),
+    );
+    reqSearch.flush({ items: [{ ...MOCK_BASES[0]!, id: 'tb-42', name: 'Base 42' }], total: 1 });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="abracos-ranking-count"]')?.textContent).toContain(
+      '1 base encontrada',
+    );
+    expect(el.querySelector('[data-testid="abracos-pagination"]')).toBeNull();
     httpMock.verify();
   });
 
@@ -665,6 +718,72 @@ describe('AbracosPageComponent', () => {
       .flush([MOCK_BASES[0]]);
     fixture.detectChanges();
     expect(list.getAttribute('aria-busy')).toBe('false');
+    httpMock.verify();
+  });
+
+  it('setas de países no mapa e nos filtros alternam mapas, chips e ranking em sincronia', async () => {
+    const { fixture, httpMock } = await setup();
+    flushInitial(httpMock);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="map-country-title"]')?.textContent).toContain(
+      'Mapa dos Abraços — Brasil',
+    );
+    expect(el.querySelectorAll('lmd-brazil-map [data-uf]')).toHaveLength(27);
+
+    // Avança pelo botão de seta junto aos filtros -> Portugal (PT)
+    el.querySelector<HTMLButtonElement>('[data-testid="filter-next-country"]')!.click();
+    fixture.detectChanges();
+
+    const ptBases: TeenBaseItem[] = [
+      MOCK_BASES[2]!,
+      {
+        id: 'tb-pt-2',
+        name: 'Base Tomar',
+        church_or_district: 'IASD Tomar',
+        city: 'Tomar',
+        state_code: null,
+        country_code: 'PT',
+        hugs_count: 4,
+      },
+    ];
+    httpMock
+      .expectOne(
+        (r) => r.url === '/api/teen-bases/ranking' && r.params.get('country_code') === 'PT',
+      )
+      .flush(ptBases);
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="map-country-title"]')?.textContent).toContain(
+      'Mapa dos Abraços — Portugal',
+    );
+    expect(el.querySelectorAll('lmd-brazil-map [data-region]')).toHaveLength(18);
+    expect(
+      el.querySelector('[data-testid="intl-country-PT"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    // Clica no distrito de Lisboa (LX) no mapa de Portugal -> filtra client-side sem nova requisição
+    el.querySelector<SVGElement>('lmd-brazil-map [data-region="LX"]')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    const table = el.querySelector('[data-testid="abracos-ranking-table"]');
+    expect(table?.textContent).toContain('Base Tejo');
+    expect(table?.textContent).not.toContain('Base Tomar');
+
+    // Volta para o Brasil usando a seta esquerda dos filtros
+    el.querySelector<HTMLButtonElement>('[data-testid="filter-prev-country"]')!.click();
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === '/api/teen-bases/ranking' && !r.params.has('country_code'))
+      .flush(MOCK_BASES);
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="map-country-title"]')?.textContent).toContain(
+      'Mapa dos Abraços — Brasil',
+    );
+    expect(el.querySelectorAll('lmd-brazil-map [data-uf]')).toHaveLength(27);
     httpMock.verify();
   });
 });

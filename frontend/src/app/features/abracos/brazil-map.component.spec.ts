@@ -87,6 +87,19 @@ describe('BrazilMapComponent', () => {
     expect(acNode?.getAttribute('data-tier')).toBe('0');
   });
 
+  it('distribui tiers de forma gradual (logarítmica) quando líderes têm centenas de abraços', async () => {
+    const fixture = await setup({
+      ufCounts: { BA: 400, MG: 60, GO: 18, RR: 2, AC: 0 },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-uf="BA"]')?.getAttribute('data-tier')).toBe('4');
+    expect(el.querySelector('[data-uf="MG"]')?.getAttribute('data-tier')).toBe('3');
+    expect(el.querySelector('[data-uf="GO"]')?.getAttribute('data-tier')).toBe('2');
+    expect(el.querySelector('[data-uf="RR"]')?.getAttribute('data-tier')).toBe('1');
+    expect(el.querySelector('[data-uf="AC"]')?.getAttribute('data-tier')).toBe('0');
+  });
+
   it('emits ufSelect on click and Enter key and toggles off when already selected', async () => {
     const fixture = await setup({
       ufCounts: { SP: 10, MG: 5 },
@@ -192,6 +205,99 @@ describe('BrazilMapComponent', () => {
       sp.dispatchEvent(new FocusEvent('blur'));
       fixture.detectChanges();
       expect(ring(el, 'focus')).toBeNull();
+    });
+  });
+
+  describe('mapas internacionais e navegação entre países', () => {
+    const setupIntl = async (inputs: {
+      activeCountry: string;
+      availableCountries?: readonly string[];
+      regionCounts?: Record<string, number>;
+      regionBaseCounts?: Record<string, number>;
+      selectedRegion?: string | null;
+    }) => {
+      await TestBed.configureTestingModule({
+        imports: [BrazilMapComponent],
+      }).compileComponents();
+
+      const fixture = TestBed.createComponent(BrazilMapComponent);
+      fixture.componentRef.setInput('activeCountry', inputs.activeCountry);
+      if (inputs.availableCountries) {
+        fixture.componentRef.setInput('availableCountries', inputs.availableCountries);
+      }
+      if (inputs.regionCounts) {
+        fixture.componentRef.setInput('regionCounts', inputs.regionCounts);
+      }
+      if (inputs.regionBaseCounts) {
+        fixture.componentRef.setInput('regionBaseCounts', inputs.regionBaseCounts);
+      }
+      if (inputs.selectedRegion !== undefined) {
+        fixture.componentRef.setInput('selectedRegion', inputs.selectedRegion);
+      }
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('renderiza mapa de Portugal (18 distritos), título com nome do país e tiers de calor', async () => {
+      const fixture = await setupIntl({
+        activeCountry: 'PT',
+        availableCountries: ['BR', 'PT', 'US'],
+        regionCounts: { LX: 12, SA: 3 },
+        regionBaseCounts: { LX: 4, SA: 1 },
+      });
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="map-country-title"]')?.textContent).toContain(
+        'Mapa dos Abraços — Portugal',
+      );
+      expect(el.querySelector('[data-testid="map-country-counter"]')?.textContent?.trim()).toBe(
+        '2 / 3',
+      );
+
+      const regions = el.querySelectorAll('[data-region]');
+      expect(regions).toHaveLength(18);
+      expect(el.querySelector('[data-region="LX"]')?.getAttribute('data-tier')).toBe('4');
+      expect(el.querySelector('[data-region="AV"]')?.getAttribute('data-tier')).toBe('0');
+
+      const emitted: Array<string | null> = [];
+      fixture.componentInstance.regionSelect.subscribe((v) => emitted.push(v));
+      el.querySelector<SVGElement>('[data-region="LX"]')!.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
+      expect(emitted).toEqual(['LX']);
+    });
+
+    it('renderiza mapa dos Estados Unidos (49 regiões) e navega com setas com wrap-around', async () => {
+      const fixture = await setupIntl({
+        activeCountry: 'US',
+        availableCountries: ['BR', 'PT', 'US'],
+        regionCounts: { FL: 8, MA: 2 },
+        regionBaseCounts: { FL: 3, MA: 1 },
+      });
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="map-country-title"]')?.textContent).toContain(
+        'Mapa dos Abraços — Estados Unidos',
+      );
+      expect(el.querySelectorAll('[data-region]')).toHaveLength(49);
+
+      const changes: string[] = [];
+      fixture.componentInstance.countryChange.subscribe((c) => changes.push(c));
+
+      el.querySelector<HTMLButtonElement>('[data-testid="map-next-country"]')!.click();
+      el.querySelector<HTMLButtonElement>('[data-testid="map-prev-country"]')!.click();
+      expect(changes).toEqual(['BR', 'PT']);
+    });
+
+    it('exibe fallback elegante quando o país não possui mapa SVG pré-gerado', async () => {
+      const fixture = await setupIntl({
+        activeCountry: 'JP',
+        availableCountries: ['BR', 'JP'],
+      });
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="map-fallback-card"]')).not.toBeNull();
+      expect(el.querySelectorAll('[data-region]')).toHaveLength(0);
     });
   });
 });

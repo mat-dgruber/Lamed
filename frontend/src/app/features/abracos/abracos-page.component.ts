@@ -24,6 +24,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, EMPTY, of, Subject, switchMap, tap } from 'rxjs';
+import { AnalyticsService } from '../../core/analytics/analytics.service';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import {
   CreateHugRequestPayload,
@@ -49,9 +50,10 @@ import {
 } from '../../shared/ui';
 import { BRAZIL_STATES, formatCountryName } from './abracos.constants';
 import { BrazilMapComponent } from './brazil-map.component';
+import { resolveBaseRegionCode } from './country-maps.data';
 
 const SITE_ORIGIN = 'https://lamed148.com.br';
-const DEFAULT_RANKING_LIMIT = 100;
+const RANKING_PAGE_SIZE = 20;
 
 interface InternationalEntry {
   readonly code: string;
@@ -191,10 +193,17 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
       >
         <div data-testid="abracos-map-col" class="space-y-6">
           <lmd-brazil-map
+            [activeCountry]="activeMapCountry()"
+            [availableCountries]="availableMapCountries()"
             [ufCounts]="ufCounts()"
             [ufBaseCounts]="ufBaseCounts()"
             [selectedUf]="selectedUf()"
+            [regionCounts]="activeRegionCounts()"
+            [regionBaseCounts]="activeRegionBaseCounts()"
+            [selectedRegion]="selectedRegion()"
             (ufSelect)="onUfSelected($event)"
+            (regionSelect)="onRegionSelected($event)"
+            (countryChange)="onMapCountryChange($event)"
           />
 
           @if (internationalEntries().length > 0) {
@@ -314,14 +323,40 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
               >
                 País / Internacional
               </label>
-              <lmd-select
-                controlId="abracos-country-filter"
-                label="País / Internacional"
-                placeholder="Todos os países"
-                [options]="countryFilterSelectOptions()"
-                [value]="selectedCountry() ?? ''"
-                (valueChange)="onCountrySelectChange($event)"
-              />
+              <div class="flex items-center gap-1.5">
+                @if (availableMapCountries().length > 1) {
+                  <button
+                    type="button"
+                    data-testid="filter-prev-country"
+                    aria-label="País anterior"
+                    (click)="stepCountry(-1)"
+                    class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-base font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
+                  >
+                    <span aria-hidden="true">‹</span>
+                  </button>
+                }
+                <div class="min-w-0 flex-1">
+                  <lmd-select
+                    controlId="abracos-country-filter"
+                    label="País / Internacional"
+                    placeholder="Todos os países"
+                    [options]="countryFilterSelectOptions()"
+                    [value]="selectedCountry() ?? ''"
+                    (valueChange)="onCountrySelectChange($event)"
+                  />
+                </div>
+                @if (availableMapCountries().length > 1) {
+                  <button
+                    type="button"
+                    data-testid="filter-next-country"
+                    aria-label="Próximo país"
+                    (click)="stepCountry(1)"
+                    class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-base font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
+                  >
+                    <span aria-hidden="true">›</span>
+                  </button>
+                }
+              </div>
             </div>
           </div>
 
@@ -402,7 +437,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
             data-sticky-offset
             class="abracos-ranking-list transition-opacity motion-reduce:transition-none"
             [attr.aria-busy]="rankingLoading() ? 'true' : 'false'"
-            [class.opacity-60]="rankingLoading() && rankingBases().length > 0"
+            [class.opacity-60]="rankingLoading() && displayedRankingBases().length > 0"
           >
           <lmd-state-view
             [state]="rankingViewState()"
@@ -433,10 +468,10 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--border-subtle)]">
-                  @for (base of rankingBases(); track base.id; let idx = $index) {
+                  @for (base of displayedRankingBases(); track base.id; let idx = $index) {
                     <tr class="hover:bg-[var(--bg-surface-warm)]/60">
                       <td class="tabular-nums px-4 py-3.5 font-extrabold text-[var(--brand-accent)]">
-                        {{ idx + 1 }}º
+                        {{ pageStartIndex() + idx + 1 }}º
                       </td>
                       <td class="px-4 py-3.5 font-bold text-[var(--text-primary)]">
                         {{ base.name }}
@@ -457,14 +492,14 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
             </div>
 
             <ul data-testid="abracos-ranking-cards" class="abracos-ranking-cards">
-              @for (base of rankingBases(); track base.id; let idx = $index) {
+              @for (base of displayedRankingBases(); track base.id; let idx = $index) {
                 <li
                   class="rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]"
                 >
                   <div class="flex items-start justify-between gap-3">
                     <div>
                       <p class="tabular-nums text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
-                        {{ idx + 1 }}º lugar
+                        {{ pageStartIndex() + idx + 1 }}º lugar
                       </p>
                       <h3 class="mt-0.5 text-base font-extrabold text-[var(--text-primary)]">
                         {{ base.name }}
@@ -494,6 +529,39 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
               }
             </ul>
           </lmd-state-view>
+
+          @if (rankingViewState() === 'success' && totalPages() > 1) {
+            <nav
+              aria-label="Paginação do ranking de Bases Teen"
+              data-testid="abracos-pagination"
+              class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+            >
+              <p class="tabular-nums text-xs font-bold text-[var(--text-muted)]">
+                Página {{ currentPage() }} de {{ totalPages() }}
+              </p>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="ranking-prev-page"
+                  [disabled]="currentPage() <= 1 || rankingLoading()"
+                  (click)="prevPage()"
+                  class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  data-testid="ranking-next-page"
+                  [disabled]="currentPage() >= totalPages() || rankingLoading()"
+                  (click)="nextPage()"
+                  class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-control)] px-4 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Próxima
+                </button>
+              </div>
+            </nav>
+          }
           </div>
         </section>
         </div>
@@ -754,6 +822,7 @@ const BRAZILIAN_UF_SET = new Set<string>(BRAZIL_STATES.map((s) => s.code));
 export class AbracosPageComponent implements OnInit {
   private readonly teenBasesService = inject(TeenBasesService);
   private readonly seoService = inject(SeoService);
+  private readonly analytics = inject(AnalyticsService);
   private readonly toastService = inject(ToastService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -775,13 +844,35 @@ export class AbracosPageComponent implements OnInit {
 
   readonly rankingBases = signal<readonly TeenBaseItem[]>([]);
   readonly allBases = signal<readonly TeenBaseItem[]>([]);
+  private readonly countryBasesByCode = signal<Readonly<Record<string, readonly TeenBaseItem[]>>>({});
+  readonly rankingTotal = signal<number>(0);
+  readonly currentPage = signal<number>(1);
+  readonly selectedUf = signal<string | null>(null);
+  readonly selectedCountry = signal<string | null>(null);
+  readonly selectedRegion = signal<string | null>(null);
+  readonly searchTerm = signal<string>('');
+
+  readonly displayedRankingBases = computed<readonly TeenBaseItem[]>(() => {
+    const items = this.rankingBases();
+    const country = this.selectedCountry();
+    const region = this.selectedRegion();
+    if (!region || !country || country === 'BR') {
+      return items;
+    }
+    return items.filter((base) => resolveBaseRegionCode(country, base) === region);
+  });
+
+  readonly displayedRankingTotal = computed<number>(() =>
+    this.selectedRegion() ? this.displayedRankingBases().length : this.rankingTotal(),
+  );
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.displayedRankingTotal() / RANKING_PAGE_SIZE)),
+  );
+  readonly pageStartIndex = computed(() => (this.currentPage() - 1) * RANKING_PAGE_SIZE);
   readonly rankingLoading = signal<boolean>(true);
   readonly rankingErrorCode = signal<number | string | null>(null);
   readonly rankingErrorDetail = signal<string>('');
-
-  readonly selectedUf = signal<string | null>(null);
-  readonly selectedCountry = signal<string | null>(null);
-  readonly searchTerm = signal<string>('');
 
   readonly submitAttempted = signal<boolean>(false);
   readonly shakeActive = signal<boolean>(false);
@@ -807,6 +898,10 @@ export class AbracosPageComponent implements OnInit {
   readonly ufCounts = computed<Readonly<Record<string, number>>>(() => this.kpis()?.uf_counts ?? {});
 
   readonly ufBaseCounts = computed<Readonly<Record<string, number>>>(() => {
+    const fromKpis = this.kpis()?.uf_base_counts;
+    if (fromKpis && Object.keys(fromKpis).length > 0) {
+      return fromKpis;
+    }
     const counts: Record<string, number> = {};
     for (const base of this.allBases()) {
       if (base.country_code?.toUpperCase() === 'BR' && base.state_code) {
@@ -829,22 +924,70 @@ export class AbracosPageComponent implements OnInit {
       .sort((a, b) => b.hugs - a.hugs || a.name.localeCompare(b.name));
   });
 
+  readonly activeMapCountry = computed<string>(() => this.selectedCountry() ?? 'BR');
+
+  readonly availableMapCountries = computed<readonly string[]>(() => [
+    'BR',
+    ...this.internationalEntries().map((e) => e.code),
+  ]);
+
+  readonly activeRegionCounts = computed<Readonly<Record<string, number>>>(() => {
+    const country = this.activeMapCountry();
+    if (country === 'BR') {
+      return {};
+    }
+    const bases =
+      this.countryBasesByCode()[country] ??
+      this.allBases().filter((b) => b.country_code?.toUpperCase() === country);
+    const counts: Record<string, number> = {};
+    for (const base of bases) {
+      const regionCode = resolveBaseRegionCode(country, base);
+      if (regionCode) {
+        counts[regionCode] = (counts[regionCode] ?? 0) + base.hugs_count;
+      }
+    }
+    return counts;
+  });
+
+  readonly activeRegionBaseCounts = computed<Readonly<Record<string, number>>>(() => {
+    const country = this.activeMapCountry();
+    if (country === 'BR') {
+      return {};
+    }
+    const bases =
+      this.countryBasesByCode()[country] ??
+      this.allBases().filter((b) => b.country_code?.toUpperCase() === country);
+    const counts: Record<string, number> = {};
+    for (const base of bases) {
+      const regionCode = resolveBaseRegionCode(country, base);
+      if (regionCode) {
+        counts[regionCode] = (counts[regionCode] ?? 0) + 1;
+      }
+    }
+    return counts;
+  });
+
   readonly podiumBases = computed<readonly TeenBaseItem[]>(() =>
     [...this.allBases()].sort((a, b) => b.hugs_count - a.hugs_count).slice(0, 3),
   );
 
-  readonly hasActiveFilters = computed(
-    () => Boolean(this.selectedUf() || this.selectedCountry() || this.searchTerm().trim()),
+  readonly hasActiveFilters = computed(() =>
+    Boolean(
+      this.selectedUf() ||
+        this.selectedCountry() ||
+        this.selectedRegion() ||
+        this.searchTerm().trim(),
+    ),
   );
 
   readonly rankingViewState = computed<ViewState>(() => {
-    if (this.rankingLoading() && this.rankingBases().length === 0) {
+    if (this.rankingLoading() && this.displayedRankingBases().length === 0) {
       return 'loading';
     }
-    if (this.rankingErrorCode() !== null && this.rankingBases().length === 0) {
+    if (this.rankingErrorCode() !== null && this.displayedRankingBases().length === 0) {
       return 'error';
     }
-    if (this.rankingBases().length === 0) {
+    if (this.displayedRankingBases().length === 0) {
       return 'empty';
     }
     return 'success';
@@ -877,11 +1020,17 @@ export class AbracosPageComponent implements OnInit {
     if (this.rankingViewState() === 'error') {
       return '';
     }
-    const n = this.rankingBases().length;
-    if (n >= DEFAULT_RANKING_LIMIT) {
-      return `Mostrando as ${n} primeiras bases`;
+    const total = this.displayedRankingTotal();
+    const count = this.displayedRankingBases().length;
+    if (total === 0) {
+      return '0 bases encontradas';
     }
-    return n === 1 ? '1 base encontrada' : `${n} bases encontradas`;
+    if (this.totalPages() > 1) {
+      const start = this.pageStartIndex() + 1;
+      const end = this.pageStartIndex() + count;
+      return `Mostrando ${start}–${end} de ${total} bases`;
+    }
+    return total === 1 ? '1 base encontrada' : `${total} bases encontradas`;
   });
 
   readonly isBrazilRequest = signal<boolean>(true);
@@ -919,9 +1068,14 @@ export class AbracosPageComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((res) => {
-        const items = this.normalizeRankingResponse(res);
+        const { items, total } = this.normalizeRankingResponse(res);
         this.rankingBases.set(items);
-        if (!this.hasActiveFilters()) {
+        this.rankingTotal.set(total);
+        const country = this.selectedCountry();
+        if (country && country !== 'BR' && !this.searchTerm() && this.currentPage() === 1) {
+          this.countryBasesByCode.update((prev) => ({ ...prev, [country]: items }));
+        }
+        if (!this.hasActiveFilters() && this.currentPage() === 1) {
           this.allBases.set(items);
         }
         this.rankingLoading.set(false);
@@ -947,12 +1101,41 @@ export class AbracosPageComponent implements OnInit {
   onUfSelected(uf: string | null): void {
     const normalized = uf ? uf.trim().toUpperCase() : null;
     this.selectedUf.set(normalized);
+    this.selectedRegion.set(null);
     if (normalized) {
       this.selectedCountry.set('BR');
     } else if (this.selectedCountry() === 'BR') {
       this.selectedCountry.set(null);
     }
+    this.currentPage.set(1);
     this.rankingTrigger$.next();
+  }
+
+  onRegionSelected(region: string | null): void {
+    const normalized = region ? region.trim().toUpperCase() : null;
+    this.selectedRegion.set(normalized);
+  }
+
+  onMapCountryChange(countryCode: string): void {
+    const normalized = countryCode.trim().toUpperCase();
+    this.selectedRegion.set(null);
+    this.selectedUf.set(null);
+    this.selectedCountry.set(normalized === 'BR' ? null : normalized);
+    this.currentPage.set(1);
+    this.rankingTrigger$.next();
+  }
+
+  stepCountry(delta: -1 | 1): void {
+    const list = this.availableMapCountries();
+    if (list.length <= 1) {
+      return;
+    }
+    const currentIdx = Math.max(0, list.indexOf(this.activeMapCountry()));
+    const nextIdx = (currentIdx + delta + list.length) % list.length;
+    const nextCountry = list[nextIdx];
+    if (nextCountry) {
+      this.onMapCountryChange(nextCountry);
+    }
   }
 
   readonly ufFilterSelectOptions = computed<readonly LmdSelectOption[]>(() => [
@@ -983,18 +1166,22 @@ export class AbracosPageComponent implements OnInit {
     const normalized = code ? code.trim().toUpperCase() : null;
     const next = normalized && this.selectedCountry() === normalized ? null : normalized;
     this.selectedCountry.set(next);
+    this.selectedRegion.set(null);
     if (next && next !== 'BR') {
       this.selectedUf.set(null);
     }
+    this.currentPage.set(1);
     this.rankingTrigger$.next();
   }
 
   onCountrySelectChange(rawValue: string): void {
     const value = rawValue.trim().toUpperCase();
     this.selectedCountry.set(value || null);
+    this.selectedRegion.set(null);
     if (value && value !== 'BR') {
       this.selectedUf.set(null);
     }
+    this.currentPage.set(1);
     this.rankingTrigger$.next();
   }
 
@@ -1004,6 +1191,7 @@ export class AbracosPageComponent implements OnInit {
       return;
     }
     this.searchTerm.set(normalized);
+    this.currentPage.set(1);
     this.rankingTrigger$.next();
   }
 
@@ -1018,8 +1206,27 @@ export class AbracosPageComponent implements OnInit {
   resetFilters(): void {
     this.selectedUf.set(null);
     this.selectedCountry.set(null);
+    this.selectedRegion.set(null);
     this.searchTerm.set('');
+    this.currentPage.set(1);
     this.rankingTrigger$.next();
+  }
+
+  goToPage(page: number): void {
+    const clamped = Math.min(Math.max(1, Math.trunc(page)), this.totalPages());
+    if (clamped === this.currentPage()) {
+      return;
+    }
+    this.currentPage.set(clamped);
+    this.rankingTrigger$.next();
+  }
+
+  prevPage(): void {
+    this.goToPage(this.currentPage() - 1);
+  }
+
+  nextPage(): void {
+    this.goToPage(this.currentPage() + 1);
   }
 
   reloadRanking(): void {
@@ -1115,6 +1322,10 @@ export class AbracosPageComponent implements OnInit {
           return;
         }
         this.requestSuccessId.set(res.id);
+        this.analytics.trackEvent('hug_request_submit', {
+          country_code: countryCode,
+          state_code: stateCode ?? '',
+        });
         this.focusFeedback();
         this.submitAttempted.set(false);
         this.hugForm.reset({
@@ -1155,9 +1366,11 @@ export class AbracosPageComponent implements OnInit {
     const uf = this.selectedUf();
     const country = this.selectedCountry();
     const q = this.searchTerm();
+    const offset = this.pageStartIndex();
 
     return {
-      limit: DEFAULT_RANKING_LIMIT,
+      limit: RANKING_PAGE_SIZE,
+      ...(offset > 0 ? { offset } : {}),
       ...(uf ? { uf } : {}),
       ...(country ? { country_code: country } : {}),
       ...(q ? { q } : {}),
@@ -1166,11 +1379,14 @@ export class AbracosPageComponent implements OnInit {
 
   private normalizeRankingResponse(
     res: TeenBaseRankingResponse | readonly TeenBaseItem[],
-  ): readonly TeenBaseItem[] {
+  ): { readonly items: readonly TeenBaseItem[]; readonly total: number } {
     if (Array.isArray(res)) {
-      return res;
+      return { items: res, total: res.length };
     }
-    return (res as TeenBaseRankingResponse).items ?? [];
+    const response = res as TeenBaseRankingResponse;
+    const items = response.items ?? [];
+    const total = typeof response.total === 'number' ? response.total : items.length;
+    return { items, total };
   }
 
   private handleRankingError(err: unknown): void {

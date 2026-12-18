@@ -286,6 +286,7 @@ const COUNTRY_NAMES_PT: Readonly<Record<string, string>> = {
   AO: 'Angola',
   MZ: 'Moçambique',
   CV: 'Cabo Verde',
+  CH: 'Suíça',
   JP: 'Japão',
   CA: 'Canadá',
   AU: 'Austrália',
@@ -318,14 +319,19 @@ export function computeHeatTier(count: number, maxCount: number): HeatTier {
   if (count <= 0 || maxCount <= 0) {
     return 0;
   }
-  const ratio = count / maxCount;
-  if (ratio <= 0.25) {
+  if (count >= maxCount) {
+    return 4;
+  }
+  // Escala logarítmica para diferenciar visualmente estados baixos, médios e altos
+  // mesmo quando os líderes acumulam centenas de abraços.
+  const ratio = Math.log1p(count) / Math.log1p(maxCount);
+  if (ratio < 0.35) {
     return 1;
   }
-  if (ratio <= 0.55) {
+  if (ratio < 0.62) {
     return 2;
   }
-  if (ratio <= 0.85) {
+  if (ratio < 0.85) {
     return 3;
   }
   return 4;

@@ -9,6 +9,7 @@ export interface TeenBasesKpis {
   readonly ufs_reached: number;
   readonly countries_reached: number;
   readonly uf_counts: Readonly<Record<string, number>>;
+  readonly uf_base_counts?: Readonly<Record<string, number>>;
   readonly international_counts: Readonly<Record<string, number>>;
   readonly updated_at?: string;
 }
@@ -29,11 +30,13 @@ export interface TeenBaseRankingParams {
   readonly uf?: string;
   readonly q?: string;
   readonly limit?: number;
+  readonly offset?: number;
   readonly country_code?: string;
 }
 
 export interface TeenBaseRankingResponse {
   readonly items: readonly TeenBaseItem[];
+  readonly total?: number;
 }
 
 export interface CreateHugRequestPayload {

@@ -22,3 +22,6 @@ serviceAccountKey.json
 
 # Backup local do script de sincronização de memória
 .claude/sync-claude-memory.sh.bak
+
+# Artefatos locais do OpenClaude
+.openclaude/
