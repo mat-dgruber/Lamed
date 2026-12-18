@@ -4,12 +4,10 @@ title = "Lamed Gitleaks Configuration"
 useDefault = true
 
 [[allowlists]]
-description = "Firebase Client Web API Key pública (client-side por design)"
-paths = [
-  '''^frontend/src/index\.html$''',
-]
+description = "Firebase Client Web API Key pública (client-side por design, incluindo histórico v1)"
+regexTarget = "line"
 regexes = [
-  '''lamed-firebase-api-key''',
+  '''AIzaSyA-O5OuinkLc_''',
 ]
 
 [[allowlists]]
