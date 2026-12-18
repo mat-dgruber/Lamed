@@ -48,8 +48,8 @@ export class PayloadTooLargeError extends Error {
 
 export function getAllowedHosts(): string[] {
   const raw =
-    process.env['NG_ALLOWED_HOSTS'] ??
-    'localhost,127.0.0.1,lamed148.com.br,www.lamed148.com.br';
+    process.env['NG_ALLOWED_HOSTS']?.trim() ||
+    'localhost,127.0.0.1,lamed148.com.br,www.lamed148.com.br,lamed-frontend--lamed-148.us-central1.hosted.app';
   return raw
     .split(',')
     .map((host) => host.trim())
