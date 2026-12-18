@@ -46,12 +46,13 @@ class HugRequestRateLimitError(Exception):
 
 @dataclass(frozen=True)
 class TeenBasesRankingQuery:
-    """Parâmetros de filtragem do ranking de bases teen."""
+    """Parâmetros de filtragem e paginação do ranking de bases teen."""
 
     uf: str | None = None
     country: str | None = None
     q: str | None = None
     limit: int = 100
+    offset: int = 0
 
 
 def _matches_ranking_filters(base: TeenBasePublic, query: TeenBasesRankingQuery) -> bool:
@@ -108,7 +109,8 @@ class ListTeenBasesRanking:
             self._repository.list_active_bases,
         )
         filtered = [base for base in bases if _matches_ranking_filters(base, query)]
-        return filtered[: query.limit], len(filtered)
+        start = max(0, query.offset)
+        return filtered[start : start + query.limit], len(filtered)
 
 
 class CreateHugRequest:

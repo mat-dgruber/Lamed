@@ -19,3 +19,5 @@ class Settings(BaseSettings):
     # Segredos: injetar via `op run` (nunca versionar).
     youtube_api_key: str = ""
     youtube_channel: str = "@Lamed148"
+    ga4_property_id: str = "495439954"
+    ga4_measurement_id: str = "G-6XRD5FCRNY"

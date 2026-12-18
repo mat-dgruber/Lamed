@@ -488,7 +488,8 @@ async def test_firebase_storage_client_roundtrip() -> None:
     files = await client.list_files()
     deleted = await client.delete_files(["covers/a b.webp", "covers/missing.webp"])
 
-    assert url == "https://firebasestorage.googleapis.com/v0/b/bkt/o/covers%2Fa%20b.webp?alt=media"
+    assert url.startswith("https://firebasestorage.googleapis.com/v0/b/bkt/o/covers%2Fa%20b.webp?alt=media&token=")
+    assert len(url.split("&token=", 1)[1]) > 0
     assert [f.path for f in files] == ["covers/a b.webp"] and files[0].updated_at is not None
     assert deleted == ["covers/a b.webp"]
 

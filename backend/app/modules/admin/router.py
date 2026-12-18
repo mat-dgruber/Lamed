@@ -37,6 +37,7 @@ from app.modules.admin.integrations import (
     FirebaseRoleManager,
     FirebaseStorageClient,
     FirestoreAuditLogRepository,
+    Ga4AnalyticsProvider,
     GoogleDriveClient,
     UnavailableAnalyticsProvider,
     YouTubeApiSyncClient,
@@ -165,7 +166,11 @@ _default_firestore_admin_store = FirestoreAdminContentStore()
 # Produção: adaptadores reais (lazy). Dev/pytest: in-memory.
 _real_storage = FirebaseStorageClient(_default_settings.storage_bucket)
 _real_drive = GoogleDriveClient()
-_real_analytics = UnavailableAnalyticsProvider()
+_real_analytics = (
+    Ga4AnalyticsProvider(_default_settings.ga4_property_id)
+    if _default_settings.ga4_property_id
+    else UnavailableAnalyticsProvider()
+)
 _real_youtube = YouTubeApiSyncClient(
     api_key=_default_settings.youtube_api_key, channel=_default_settings.youtube_channel
 )
@@ -841,7 +846,7 @@ async def list_admin_teen_bases(
     _: Annotated[SessionUser, Depends(require_editor)],
     store: Annotated[TeenBasesAdminStore, Depends(get_teen_bases_admin_store)],
     q: Annotated[str | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 500,
+    limit: Annotated[int, Query(ge=1, le=5000)] = 2000,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
     """Lista bases teen cadastradas para incremento rápido no painel."""

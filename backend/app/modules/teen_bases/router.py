@@ -105,13 +105,15 @@ async def get_ranking(
     country_code: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TeenBaseRankingResponse:
-    """Lista ranking pesquisável de bases teen ativas (zero PII)."""
+    """Lista ranking pesquisável e paginado de bases teen ativas (zero PII)."""
     query = TeenBasesRankingQuery(
         uf=uf,
         country=country or country_code,
         q=q,
         limit=limit,
+        offset=offset,
     )
     items, total = await ListTeenBasesRanking(repository=repository, cache=cache).execute(query)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC

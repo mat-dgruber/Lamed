@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 import httpx
 
@@ -66,13 +67,16 @@ class FirebaseStorageClient:
         return f"{base}/{quote(path, safe='')}?alt=media"
 
     async def upload_bytes(self, path: str, data: bytes, content_type: str) -> str:
+        token = str(uuid4())
+
         def _upload() -> None:
             blob = self._bucket().blob(path)
             blob.cache_control = "public, max-age=31536000, immutable"
+            blob.metadata = {"firebaseStorageDownloadTokens": token}
             blob.upload_from_string(data, content_type=content_type)
 
         await asyncio.to_thread(_upload)
-        return self.public_url(path)
+        return f"{self.public_url(path)}&token={token}"
 
     async def list_files(self) -> list[StorageFileInfo]:
         def _list() -> list[StorageFileInfo]:
@@ -484,6 +488,17 @@ class YouTubeApiSyncClient:
 
 # ── GA4 ───────────────────────────────────────────────────────────────────
 
+_GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
+_GA4_DATA_API = "https://analyticsdata.googleapis.com/v1beta"
+_GA4_PUBLIC_ONLY_FILTER: dict[str, Any] = {
+    "notExpression": {
+        "filter": {
+            "fieldName": "pagePath",
+            "stringFilter": {"matchType": "BEGINS_WITH", "value": "/admin"},
+        }
+    }
+}
+
 
 class UnavailableAnalyticsProvider:
     """GA4 ainda não integrado: o painel opera em modo degradado, sem números inventados."""
@@ -502,3 +517,158 @@ class UnavailableAnalyticsProvider:
 
     async def get_traffic_sources(self) -> AnalyticsTrafficSourcesResponse:
         return await self._fail()  # type: ignore[no-any-return]
+
+
+class Ga4AnalyticsProvider:
+    """Cliente leve para Google Analytics Data API v1beta (somente leitura)."""
+
+    def __init__(
+        self,
+        property_id: str,
+        *,
+        token_provider: Callable[[], str] | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._property_id = property_id.strip()
+        self._token_provider = token_provider
+        self._transport = transport
+        self._creds: Any = None
+
+    def _token(self) -> str:
+        if self._token_provider is not None:
+            return self._token_provider()
+        import google.auth
+        from google.auth.transport.requests import Request
+
+        if self._creds is None:
+            self._creds, _ = google.auth.default(scopes=[_GA4_SCOPE])
+        if not self._creds.valid:
+            self._creds.refresh(Request())
+        return str(self._creds.token)
+
+    async def _run_report(self, endpoint: str, body: dict[str, Any]) -> dict[str, Any]:
+        if not self._property_id:
+            raise AnalyticsUnavailableError("GA4_PROPERTY_ID não configurado")
+        try:
+            token = await asyncio.to_thread(self._token)
+        except Exception as exc:
+            raise AnalyticsUnavailableError("Credenciais GA4 indisponíveis") from exc
+
+        url = f"{_GA4_DATA_API}/properties/{self._property_id}:{endpoint}"
+        timeout = httpx.Timeout(10.0, read=20.0)
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
+            try:
+                resp = await client.post(
+                    url,
+                    json=body,
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+            except httpx.TransportError as exc:
+                raise AnalyticsUnavailableError("GA4 Data API inacessível") from exc
+
+        if resp.status_code >= 400:
+            raise AnalyticsUnavailableError(f"GA4 Data API retornou {resp.status_code}")
+
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise AnalyticsUnavailableError("Resposta inválida do GA4") from exc
+        if not isinstance(data, dict):
+            raise AnalyticsUnavailableError("Resposta inválida do GA4")
+        return data
+
+    @staticmethod
+    def _metric_int(row: dict[str, Any], index: int) -> int:
+        values = row.get("metricValues") or []
+        if index >= len(values):
+            return 0
+        try:
+            return int(float(values[index].get("value", 0)))
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def _dim_str(row: dict[str, Any], index: int, default: str = "") -> str:
+        values = row.get("dimensionValues") or []
+        if index >= len(values):
+            return default
+        return str(values[index].get("value") or default)
+
+    async def get_overview(self) -> AnalyticsOverviewResponse:
+        data = await self._run_report(
+            "runReport",
+            {
+                "dateRanges": [{"startDate": "30daysAgo", "endDate": "today"}],
+                "metrics": [{"name": "activeUsers"}, {"name": "screenPageViews"}],
+                "dimensionFilter": _GA4_PUBLIC_ONLY_FILTER,
+            },
+        )
+        rows = data.get("rows") or []
+        first = rows[0] if rows else {}
+        return AnalyticsOverviewResponse(
+            visitors_30d=self._metric_int(first, 0),
+            pageviews_30d=self._metric_int(first, 1),
+            degraded=False,
+            source="ga4",
+        )
+
+    async def get_realtime(self) -> AnalyticsRealtimeResponse:
+        data = await self._run_report(
+            "runRealtimeReport",
+            {"metrics": [{"name": "activeUsers"}]},
+        )
+        rows = data.get("rows") or []
+        first = rows[0] if rows else {}
+        return AnalyticsRealtimeResponse(
+            active_users=self._metric_int(first, 0),
+            degraded=False,
+            source="ga4",
+        )
+
+    async def get_top_content(self) -> AnalyticsTopContentResponse:
+        from app.modules.admin.schemas import TopContentItem
+
+        data = await self._run_report(
+            "runReport",
+            {
+                "dateRanges": [{"startDate": "30daysAgo", "endDate": "today"}],
+                "dimensions": [{"name": "pagePath"}, {"name": "pageTitle"}],
+                "metrics": [{"name": "screenPageViews"}],
+                "orderBys": [{"metric": {"metricName": "screenPageViews"}, "desc": True}],
+                "dimensionFilter": _GA4_PUBLIC_ONLY_FILTER,
+                "limit": 5,
+            },
+        )
+        items = [
+            TopContentItem(
+                path=self._dim_str(row, 0, "/"),
+                title=self._dim_str(row, 1, self._dim_str(row, 0, "/")),
+                views=self._metric_int(row, 0),
+            )
+            for row in (data.get("rows") or [])
+        ]
+        return AnalyticsTopContentResponse(items=items, degraded=False, source="ga4")
+
+    async def get_traffic_sources(self) -> AnalyticsTrafficSourcesResponse:
+        from app.modules.admin.schemas import TrafficSourceItem
+
+        data = await self._run_report(
+            "runReport",
+            {
+                "dateRanges": [{"startDate": "30daysAgo", "endDate": "today"}],
+                "dimensions": [{"name": "sessionSource"}, {"name": "sessionMedium"}],
+                "metrics": [{"name": "sessions"}],
+                "orderBys": [{"metric": {"metricName": "sessions"}, "desc": True}],
+                "dimensionFilter": _GA4_PUBLIC_ONLY_FILTER,
+                "limit": 6,
+            },
+        )
+        items = [
+            TrafficSourceItem(
+                source=self._dim_str(row, 0, "(direct)"),
+                medium=self._dim_str(row, 1, "(none)"),
+                sessions=self._metric_int(row, 0),
+            )
+            for row in (data.get("rows") or [])
+        ]
+        return AnalyticsTrafficSourcesResponse(items=items, degraded=False, source="ga4")

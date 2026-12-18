@@ -21,6 +21,7 @@ def compute_abracos_kpis(
     """Recalcula meta/abracos_kpis de forma determinística a partir das bases ativas."""
     active = [base for base in bases if base.is_active]
     uf_counts: dict[str, int] = {}
+    uf_base_counts: dict[str, int] = {}
     international_counts: dict[str, int] = {}
     countries: set[str] = set()
     total_hugs = 0
@@ -32,6 +33,7 @@ def compute_abracos_kpis(
         if country == "BR" and base.state_code:
             uf = base.state_code.upper()
             uf_counts[uf] = uf_counts.get(uf, 0) + base.hugs_count
+            uf_base_counts[uf] = uf_base_counts.get(uf, 0) + 1
         elif country != "BR":
             international_counts[country] = international_counts.get(country, 0) + base.hugs_count
 
@@ -41,6 +43,7 @@ def compute_abracos_kpis(
         ufs_reached=len(uf_counts),
         countries_reached=len(countries),
         uf_counts=uf_counts,
+        uf_base_counts=uf_base_counts,
         international_counts=international_counts,
         updated_at=updated_at,
     )

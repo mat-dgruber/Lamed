@@ -86,6 +86,7 @@ class AbracosKpis(BaseModel):
     ufs_reached: int = 0
     countries_reached: int = 0
     uf_counts: dict[str, int] = Field(default_factory=dict)
+    uf_base_counts: dict[str, int] = Field(default_factory=dict)
     international_counts: dict[str, int] = Field(default_factory=dict)
     updated_at: datetime | None = None
 
