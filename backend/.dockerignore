@@ -12,3 +12,5 @@ coverage.xml
 .env
 .env.*
 .git/
+serviceAccountKey.json
+.import_linter_cache/

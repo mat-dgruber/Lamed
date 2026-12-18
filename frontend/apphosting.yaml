@@ -16,6 +16,6 @@ env:
       - BUILD
       - RUNTIME
   - variable: BACKEND_ORIGIN
-    value: https://lamed-api-southamerica-east1.run.app
+    value: https://lamed-backend-oodcsi22wa-rj.a.run.app
     availability:
       - RUNTIME

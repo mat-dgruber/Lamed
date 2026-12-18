@@ -62,7 +62,7 @@ export function getSiteOrigin(): string {
 
 export function getBackendOrigin(): string {
   return (
-    process.env['BACKEND_ORIGIN'] ?? 'https://lamed-api-southamerica-east1.run.app'
+    process.env['BACKEND_ORIGIN'] ?? 'https://lamed-backend-oodcsi22wa-rj.a.run.app'
   ).replace(/\/+$/, '');
 }
 
