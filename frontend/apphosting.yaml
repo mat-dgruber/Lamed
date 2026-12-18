@@ -20,6 +20,6 @@ env:
     availability:
       - RUNTIME
   - variable: NG_ALLOWED_HOSTS
-    value: localhost,127.0.0.1,lamed148.com.br,www.lamed148.com.br,lamed-frontend--lamed-148.us-central1.hosted.app
+    value: localhost,127.0.0.1,lamed148.com.br,www.lamed148.com.br,lamed-frontend--lamed-148.us-central1.hosted.app,lamed-frontend-957958728332.us-central1.run.app
     availability:
       - RUNTIME
