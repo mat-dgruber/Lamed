@@ -94,7 +94,7 @@ Testes que passam localmente mas quebram aleatoriamente no CI geram perda de con
     ```
   - Em testes unitários, utilize formatadores com Locale fixado explicitamente no código de teste:
     ```kotlin
-    val formatter = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
+    val formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR")) // construtores de Locale deprecados desde o JDK 19 (https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Locale.html, acesso em 2026-12-07)
     ```
 
 ---
@@ -105,6 +105,7 @@ Testes que passam localmente mas quebram aleatoriamente no CI geram perda de con
 - **Solução Definitiva:**
   - Execute testes de snapshot exclusivamente dentro de contêineres Docker padronizados que espelham o ambiente exato do CI.
   - Configure tolerância controlada de discrepância (ex.: `diffTolerance = 0.01` ou 1%).
+  - **Android:** prefira screenshot testing na JVM — Roborazzi (integra com Robolectric/Hilt) ou Paparazzi — que renderiza telas sem emulador nem device, eliminando a flakiness de dispositivo; mantenha a gravação/verificação de baselines no mesmo contêiner do CI (https://github.com/takahirom/roborazzi e https://github.com/cashapp/paparazzi, acesso em 2026-12-07).
 
 ---
 
@@ -115,7 +116,7 @@ Testes que passam localmente mas quebram aleatoriamente no CI geram perda de con
 
 ---
 
-## 2. Protocolo de Erradicação de Testes Flaky em 4 Passos
+## 2. Protocolo de Erradicação de Testes Flaky em 6 Passos
 
 ```mermaid
 graph TD

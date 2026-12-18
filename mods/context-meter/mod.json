@@ -1,0 +1,24 @@
+{
+  "name": "context-meter",
+  "version": "1.0.0",
+  "description": "Monitor de saturação de contexto e taxa de cache hits com prompt bands para Claude Code e OpenClaude.",
+  "author": "AI Guides & Antigravity Engineering",
+  "type": "mod",
+  "triggers": {
+    "slash": "/context-meter",
+    "mod": "$context-meter"
+  },
+  "commands": [
+    {
+      "name": "context-meter",
+      "description": "Exibe o nível de preenchimento atual da janela de contexto e headroom de tokens",
+      "source": "./commands/context-meter.md"
+    }
+  ],
+  "ui": {
+    "promptBand": {
+      "enabled": true,
+      "position": "above_prompt"
+    }
+  }
+}

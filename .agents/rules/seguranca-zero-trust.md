@@ -1,8 +1,13 @@
+---
+description: "Segurança Defensiva Zero-Trust, OWASP Top 10, proteção de PII/LGPD e validação de borda."
+trigger: model_decision
+---
+
 # Checklist de Conformidade Zero-Trust (`.agents/rules/seguranca-zero-trust.md`)
 
 <!-- Fonte canônica: templates/rules/seguranca-zero-trust.md (guides/architecture/guia-seguranca-defensiva-zero-trust.md) — instalado por ZT-01 -->
 
-Regra always-on: aplique este checklist em promoção de qualquer serviço, módulo ou rota para produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-seguranca-defensiva-zero-trust.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em promoção de qualquer serviço, módulo ou rota para produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/architecture/guia-seguranca-defensiva-zero-trust.md`.
 
 ## 8. Checklist Canônico de Conformidade e Segurança Contínua
 
@@ -15,9 +20,10 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Higienização de DOM:** Interpolações dinâmicas de HTML utilizam DOMPurify e Trusted Types; ausência de bypass sem validação.
 - [ ] **Anti-SVG XSS:** Uploads ou renderizações de SVGs passam por sanitização ativa de tags `<script>` e manipuladores inline.
 - [ ] **Headers HTTP Defensivos:** CSP estrita com nonces, HSTS Preload, COOP, COEP, CORP e Permissions-Policy ativados no gateway.
+- [ ] **Transporte Edge/TLS & Vhosts:** Redirect obrigatório `HTTP → HTTPS` (zero downgrade), certificado com SAN cobrindo cada domínio registrável e vhosts isolados por `Host` header.
 - [ ] **Anti-Clickjacking:** Inclusão de `frame-ancestors 'none'` na CSP e cabeçalho `X-Frame-Options: DENY`.
 - [ ] **Ocultação Declarativa:** Elementos restritos são removidos do DOM via diretivas reativas (com plena ciência de que a autorização real reside no Backend).
-- [ ] **Normalização Unicode:** Entradas textuais de filtros passam por normalização NFD no cliente.
+- [ ] **Canonicalização no Servidor:** Entradas usadas em autorização, busca e unicidade são canonicalizadas (Unicode NFKC + case-fold) no backend antes da validação por allowlist; NFD no cliente é só UX de busca.
 
 ### 2. Checklist de Backend, APIs & Persistência
 - [ ] **Identidade Limpa:** Nenhuma rota aceita identificadores do próprio usuário (`id_usuario`, `cpf`) como parâmetro de URL.
@@ -26,7 +32,13 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Revogação Determinística:** O logout adiciona o `jti` à lista de revogação distribuída com TTL idêntico ao prazo remanescente do token.
 - [ ] **Defesa Anti-Brute-Force:** Rate limiting ativo por IP e conta, bloqueando acessos após tentativas consecutivas incorretas.
 - [ ] **Resiliência de Cache:** Implementação de fallback thread-safe em memória caso a camada de cache distribuído fique indisponível (*Zero Crash*).
-- [ ] **Invalidação de Permissões:** Alterações de perfil purgam o cache de permissões atomicamente por prefixo.
+- [ ] **Invalidação de Permissões e Sessão:** Alterações de perfil ou desativação de conta purgam imediatamente cache de permissões e usuário autenticado por evento/observer (nunca depender só de TTL).
+- [ ] **Anti-SSRF:** URLs/webhooks recebidos pelo servidor passam por allowlist e validação pós-DNS bloqueando RFC1918, loopback, link-local e cloud metadata (`169.254.169.254`), sem redirects cegos.
+- [ ] **Scrubbing de APM/Sentry:** `send_default_pii=False` e filtro `before_send` removendo `Authorization`, `Cookie`, senhas e tokens antes de enviar exceções a serviços externos.
+- [ ] **Anti-Enumeração Ampliada:** Login, `/forgot-password` e consultas de estado retornam respostas e tempos uniformes sem revelar existência de conta ou estado de PIN.
+- [ ] **Cloud Storage & `.git` Protegidos:** Buckets GCS/S3 sem `allUsers`/`allAuthenticatedUsers`, documentos sensíveis via Signed URL, e `.git`/`.env*` excluídos do deploy e bloqueados no web server.
+- [ ] **Contenção de Legado/EOL:** `APP_DEBUG=false`, `display_errors=Off`, `xmlrpc.php` e enumeração WordPress desabilitados, banners de versão ocultos e plano de migração para runtimes EOL.
+- [ ] **Engine Única de Permissões:** Toda mutation passa por uma policy central (`can`) que avalia usuário + tenant antes da escrita; o frontend só consome o veredito, sem regras de papel/tenant duplicadas em componentes.
 - [ ] **Sanitização de Uploads:** Validação binária real de MIME Type por bytes mágicos; rollback físico imediato no storage em caso de falha de transação.
 - [ ] **Comparações Seguras:** Hashes, tokens, nonces e assinaturas são comparados em tempo constante (`secrets.compare_digest` / `hash_equals`).
 - [ ] **Encadeamento de Exceções:** Erros de infraestrutura usam `raise ... from exc`, evitando vazamento de stack traces e detalhes internos ao cliente.
@@ -44,3 +56,5 @@ Antes de promover qualquer serviço, módulo ou rota para o ambiente de produç�
 - [ ] **Pre-commit Hooks:** Scanners de segredos rodam de forma síncrona nos hooks do Git antes de cada commit.
 - [ ] **Sandboxing de Processos de IA:** Ferramentas locais de IA operam com diretivos restritos e arquivos confidenciais do SO montados em modo somente-leitura.
 - [ ] **Supply Chain Security:** Versionamento estrito de lockfiles com integridade criptográfica SHA-512 e auditoria contínua de vulnerabilidades em CI/CD.
+- [ ] **Proveniência e Assinatura:** Artefatos de release têm proveniência SLSA Build L2+, assinatura cosign keyless (OIDC) verificada no deploy e SBOM CycloneDX/SPDX publicado.
+- [ ] **Patching Acelerado de Engines Críticas (OWASP 2025 A03):** Janelas automatizadas de *minor upgrades* em bancos gerenciados (AlloyDB/Cloud SQL), monitoramento de CVEs de engines C/extensões e regressão rápida via Testcontainers.

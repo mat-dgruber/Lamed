@@ -40,7 +40,7 @@ graph TD
    - tapOn: "E-mail"
    - inputText: "teste@cpb.com.br"
    - tapOn: "Senha"
-   - inputText: "Senha123"
+   - inputText: ${E2E_PASSWORD} # maestro test -e E2E_PASSWORD="$E2E_PASSWORD" (https://docs.maestro.dev/maestro-flows/flow-control-and-logic/parameters-and-constants, acesso em 2026-12-07)
    - tapOn: "Entrar"
    - assertVisible: "Dashboard Principal"
    ```
@@ -119,7 +119,7 @@ fun `ao carregar tarefas, deve emitir lista quando o repositorio responder com s
 1. **Meça a Cobertura Baseline:** Se o projeto hoje tem 12% de cobertura, documente esse valor como o ponto de partida oficial.
 2. **Ative a Catraca no CI (Coverage Ratchet):**
    - Regra estrita: *Nenhum Pull Request pode diminuir o percentual global de cobertura em relação ao baseline da branch main.*
-   - Regra de código novo: *Todo código novo adicionado no PR deve ter pelo menos 80% de cobertura.*
+   - Regra de código novo: *Todo código novo adicionado no PR deve ter pelo menos 80% de cobertura (patch coverage medida por `diff-cover` ou pelo status `patch` do Codecov — https://github.com/Bachmann1234/diff_cover e https://docs.codecov.com/docs/commit-status, acesso em 2026-12-07).*
 3. **Princípio do Escoteiro Obrigatório:** *Qualquer desenvolvedor que mexer em um arquivo legado para corrigir um bug deve adicionar testes cobrindo a função modificada antes de solicitar aprovação de PR.*
 4. **Evolução Gradativa da Meta:**
    - Mês 1: 30%

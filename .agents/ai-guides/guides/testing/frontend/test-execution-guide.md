@@ -24,7 +24,7 @@ npx tsc --noEmit
 Durante o desenvolvimento diário, utilize o modo watch para reexecução automática a cada salvamento:
 
 ```bash
-# Angular CLI com Karma / Vitest / Webpack
+# Angular CLI (Vitest padrão em projetos novos; Karma em legados)
 npm test
 
 # Ou explicitamente via CLI
@@ -37,10 +37,13 @@ Para pipelines de integração contínua e hooks de pre-commit, execute a suíte
 
 ```bash
 # Executa todos os testes e finaliza o processo (exit code 0 para sucesso, 1 para falha)
-npm test -- --watch=false --browsers=ChromeHeadless
+# Builder @angular/build:unit-test (Vitest): https://angular.dev/guide/testing/migrating-to-vitest (acesso em 2026-12-07)
+ng test --watch=false
+
+# Legado Karma: npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-Em ambientes Docker/Linux CI onde o Chrome requer flags de isolamento:
+Legado Karma — em ambientes Docker/Linux CI onde o Chrome requer flags de isolamento:
 
 ```bash
 # Execução com flags sandbox desativadas
@@ -54,8 +57,10 @@ CHROME_BIN=/usr/bin/google-chrome npm test -- --watch=false --browsers=ChromeHea
 Gere relatórios nos formatos LCOV (para SonarQube / Codecov) e HTML navegável:
 
 ```bash
-# Execução com coleta de cobertura
-npm test -- --watch=false --browsers=ChromeHeadless --code-coverage
+# Execução com coleta de cobertura (Vitest via Angular CLI)
+ng test --watch=false --coverage
+
+# Legado Karma: npm test -- --watch=false --browsers=ChromeHeadless --code-coverage
 ```
 
 Os artefatos serão disponibilizados em:
@@ -143,27 +148,23 @@ use: {
 
 ---
 
-### 6. Prevenção de Download de Binários (`.npmrc` e Env Vars)
+### 6. Prevenção de Download de Binários (Env Vars)
 
-Para garantir que o `npm install` nunca faça o download de binários pesados de navegadores em ferramentas de teste (Playwright, Puppeteer, Cypress), defina regras em um arquivo `.npmrc` na raiz do repositório ou no ambiente:
+Não use `.npmrc` para isso: ele só aceita chaves de configuração do próprio npm, não exporta variáveis de ambiente para os scripts de `postinstall` e, desde o npm 11.2.0, emite aviso para chaves desconhecidas ([docs.npmjs.com/cli/v11/configuring-npm/npmrc](https://docs.npmjs.com/cli/v11/configuring-npm/npmrc), acesso em 2026-12-06). Defina as variáveis no ambiente do shell ou do job de CI:
 
-```ini
-# .npmrc na raiz do projeto
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-CYPRESS_INSTALL_BINARY=0
-```
-
-Para comandos avulsos no terminal:
 ```bash
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
+# Puppeteer: https://pptr.dev/api/puppeteer.configuration (acesso em 2026-12-06)
+# Cypress: https://docs.cypress.io/app/references/advanced-installation (acesso em 2026-12-06)
+PUPPETEER_SKIP_DOWNLOAD=true CYPRESS_INSTALL_BINARY=0 npm ci
 ```
+
+O `@playwright/test` não baixa navegadores no `npm install`; eles só são instalados explicitamente com `npx playwright install [chromium]` ([playwright.dev/docs/browsers](https://playwright.dev/docs/browsers), acesso em 2026-12-06). Basta não rodar esse comando quando usar `channel: 'chrome'`.
 
 ---
 
-### 7. Execução Silenciosa (Headless) no Karma sem Abertura Visual
+### 7. Legado: Execução Silenciosa (Headless) no Karma sem Abertura Visual
 
-Para suítes que utilizam Karma/Jasmine e não devem abrir janelas na tela nem concorrer com o foco de trabalho do desenvolvedor:
+O Angular CLI usa Vitest por padrão em projetos novos; no builder `@angular/build:unit-test` o navegador é definido pela opção `browsers` do `angular.json`, não por `karma.conf.js`. Para suítes legadas que ainda utilizam Karma/Jasmine e não devem abrir janelas na tela nem concorrer com o foco de trabalho do desenvolvedor:
 
 ```javascript
 // karma.conf.js
@@ -195,7 +196,7 @@ module.exports = function (config) {
 | :--- | :--- | :--- |
 | **Runner Unitário** | **`node --test`** ou **`vitest`** (ultra-rápido, sem dependências de browser para lógica) | Karma + Jasmine ou Jest |
 | **Execução de E2E** | Playwright conectando ao servidor local usando canal nativo (`channel: 'chrome'`) | Playwright / Cypress com mocks de rede |
-| **Download de Navegadores** | **Desativado via `.npmrc`** (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`) usando navegador nativo do SO | Frequentemente consome centenas de MBs baixando Chromium isolado |
+| **Download de Navegadores** | **Desativado por variável de ambiente** no shell/job de CI (ver §6), usando navegador nativo do SO | Frequentemente consome centenas de MBs baixando Chromium isolado |
 | **Visibilidade** | Execução 100% silenciosa em terminal | Karma abre navegador visível caso não configurado com `ChromeHeadless` |
 
 ---
@@ -207,6 +208,6 @@ module.exports = function (config) {
 | **Serviços HTTP e Signals State** | `src/app/services/`, `src/app/state/` | **≥ 85%** |
 | **Route Guards e Interceptors** | `src/app/guards/`, `src/app/interceptors/` | **≥ 90%** |
 | **Componentes de UI Reutilizáveis** | `src/app/components/`, `src/app/ui/` | **≥ 80%** |
-| **Componentes de Página (Containers)** | `src/app/pages/`, `src/app/features/` | **≥ 70%** |
+| **Componentes de Página (Containers)** | `src/app/pages/`, `src/app/features/` | **≥ 80%** |
 
 

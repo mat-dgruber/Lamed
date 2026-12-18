@@ -36,7 +36,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: product-design-ciclo
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: PD-01
@@ -44,8 +44,15 @@ heuristics:
     when: "! test -f .agents/rules/product-design-ciclo.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" .agents/rules/product-design-ciclo.md
-    verify: "grep -q 'Zero Hardcoded Values' .agents/rules/product-design-ciclo.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" > .agents/rules/product-design-ciclo.md
+    update: |
+      if test -f .agents/rules/product-design-ciclo.md && grep -q '<!-- Fonte canônica:' .agents/rules/product-design-ciclo.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/product-design-ciclo.md || ! grep -q '^paths:' .agents/rules/product-design-ciclo.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" > .agents/rules/product-design-ciclo.md
+      fi
+      if test -f .claude/rules/product-design-ciclo.md && grep -q '<!-- Fonte canônica:' .claude/rules/product-design-ciclo.md && ! grep -q '^paths:' .claude/rules/product-design-ciclo.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/product-design-ciclo.md" .claude/rules/product-design-ciclo.md
+      fi
+    verify: "grep -q 'Zero Hardcoded Values' .agents/rules/product-design-ciclo.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/product-design-ciclo.md"
 
   - id: PD-02
     title: AGENTS.md referencia o guia
@@ -809,7 +816,7 @@ Alinhamento de stakeholders significa **garantir que os principais tomadores de 
 | **O que é** | Um indicador acompanhado (ex.: receita) | Um objetivo + 2–5 resultados-chave |
 | **Função** | Medir a saúde | Focar e alinhar o esforço num período |
 | **Horizonte** | Contínuo | Ciclo (trimestre, semestre) |
-| **Exemplo** | "Retenção D30 \= 22%" | "Obj: reter mais / KR: D30 20%→30%" |
+| **Exemplo** | "Retenção D30 = 22%" | "Obj: reter mais / KR: D30 20%→30%" |
 
 #### 4.2. Aligning Teams (Alinhando os Times)
 
@@ -1095,15 +1102,15 @@ RICE é um framework que **pontua projetos potenciais com base em quatro fatores
 
 * **Reach (Alcance):** quantas pessoas isso afeta em um período (ex.: usuários por trimestre). *Ex.:* "2.000 usuários/trimestre".
 
-* **Impact (Impacto):** quanto isso afeta cada pessoa. Costuma usar uma escala (ex.: 3 \= massivo, 2 \= alto, 1 \= médio, 0,5 \= baixo, 0,25 \= mínimo).
+* **Impact (Impacto):** quanto isso afeta cada pessoa. Costuma usar uma escala (ex.: 3 = massivo, 2 = alto, 1 = médio, 0,5 = baixo, 0,25 = mínimo).
 
-* **Confidence (Confiança):** quão seguras são suas estimativas, em % (ex.: 100% \= alta, 80% \= média, 50% \= baixa). Penaliza chutes otimistas.
+* **Confidence (Confiança):** quão seguras são suas estimativas, em % (ex.: 100% = alta, 80% = média, 50% = baixa). Penaliza chutes otimistas.
 
 * **Effort (Esforço):** custo total de construir, em pessoa-mês (ou pessoa-semana). É o único fator que fica no **denominador** — mais esforço derruba o score.
 
-* **Fórmula:** \`RICE \= (Reach × Impact × Confidence) ÷ Effort\`.
+* **Fórmula:** `RICE = (Reach × Impact × Confidence) ÷ Effort`.
 
-*Cenário:* uma feature com Reach 2.000, Impact 2, Confidence 80% e Effort 4 pessoa-mês → (2.000 × 2 × 0,8) ÷ 4 \= **800**. Outra com metade do alcance mas 1 pessoa-mês pode superá-la — é isso que o score revela.
+*Cenário:* uma feature com Reach 2.000, Impact 2, Confidence 80% e Effort 4 pessoa-mês → (2.000 × 2 × 0,8) ÷ 4 = **800**. Outra com metade do alcance mas 1 pessoa-mês pode superá-la — é isso que o score revela.
 
 #### 6.3. MoSCoW
 
@@ -1330,11 +1337,11 @@ UX writing é a prática de **elaborar o texto dentro da interface de um produto
 
 Voz e tom **definem a personalidade e o estilo da escrita de um produto, e como esse estilo muda conforme a situação** — por exemplo, um tom brincalhão em uma mensagem de sucesso versus um tom sério em um erro sobre perda de dados. Uma **voz consistente** ajuda o produto a parecer coerente e confiável em diferentes pontos de contato. O **tom pode flexionar conforme a situação**, enquanto a voz subjacente geralmente permanece consistente.
 
-* **Voz \= personalidade (constante):** quem o produto "é" ao escrever — amigável, direto, técnico.
+* **Voz = personalidade (constante):** quem o produto "é" ao escrever — amigável, direto, técnico.
 
-* **Tom \= humor do momento (variável):** como essa personalidade se expressa em cada contexto — comemorativo num sucesso, sóbrio e empático num erro grave.
+* **Tom = humor do momento (variável):** como essa personalidade se expressa em cada contexto — comemorativo num sucesso, sóbrio e empático num erro grave.
 
-*Ex.:* a mesma voz "próxima e simples" usa tom leve ao confirmar uma compra ("Prontinho\! 🎉") e tom sério ao avisar sobre falha de segurança — sem parecer dois produtos diferentes.
+*Ex.:* a mesma voz "próxima e simples" usa tom leve ao confirmar uma compra ("Prontinho! 🎉") e tom sério ao avisar sobre falha de segurança — sem parecer dois produtos diferentes.
 
 ##### 7.4.3. Microcopy
 
@@ -1453,7 +1460,7 @@ Fundamentos visuais são os **blocos básicos de construção do design visual**
 
 Cor, no design de interface, é usada para **estabelecer hierarquia, comunicar significado** (como estados de erro ou sucesso) e **sustentar a identidade de marca** do produto. Uma paleta bem pensada também precisa considerar **acessibilidade**, garantindo contraste suficiente para usuários com deficiências visuais. As escolhas de cor são tipicamente definidas **uma vez em um design system** e reutilizadas de forma consistente.
 
-* **Significado por convenção:** vermelho \= erro/perigo, verde \= sucesso, amarelo \= atenção. Usar cor com semântica consistente acelera a compreensão.
+* **Significado por convenção:** vermelho = erro/perigo, verde = sucesso, amarelo = atenção. Usar cor com semântica consistente acelera a compreensão.
 
 * **Acessibilidade não é opcional:** contraste insuficiente exclui usuários; padrões como WCAG definem razões mínimas de contraste.
 
@@ -1469,7 +1476,7 @@ Tipografia cobre a **escolha e o uso de fontes, tamanhos, pesos e espaçamento**
 
 * **Legibilidade primeiro:** altura de linha, comprimento de linha e contraste importam tanto quanto a fonte escolhida.
 
-*Ex.:* definir "H1 \= 32px bold, corpo \= 16px regular" no sistema garante que toda tela nova já nasça consistente.
+*Ex.:* definir "H1 = 32px bold, corpo = 16px regular" no sistema garante que toda tela nova já nasça consistente.
 
 ##### 8.1.3. Layout & Grid (Layout e Grade)
 
@@ -1487,7 +1494,7 @@ Layout e grid são os **sistemas de colunas, espaçamento e alinhamento que orga
 
 Ícones são **pequenos símbolos visuais que comunicam ações, objetos ou conceitos** de forma rápida e compacta — uma lixeira para excluir, uma lupa para buscar. Bons ícones priorizam **clareza e consistência** de estilo (traço, preenchimento, tamanho), e costumam ser padronizados em uma biblioteca do design system.
 
-* **Reconhecimento instantâneo:** ícones convencionais (casa \= início, engrenagem \= configurações) aproveitam o repertório que o usuário já tem.
+* **Reconhecimento instantâneo:** ícones convencionais (casa = início, engrenagem = configurações) aproveitam o repertório que o usuário já tem.
 
 * **Consistência de estilo:** misturar ícones de traço fino com ícones preenchidos quebra a coerência visual.
 
@@ -1527,7 +1534,7 @@ Componentes são **blocos de construção reutilizáveis da interface** — como
 
 #### 8.4. Design Tokens
 
-Design tokens são **valores nomeados e reutilizáveis** — como uma cor específica, uma unidade de espaçamento ou um tamanho de fonte — que **armazenam decisões centrais de design em um único lugar**. Em vez de codificar um valor de cor manualmente em cada tela, o designer referencia um token como \`primary-color\`, que pode ser **atualizado em todos os lugares de uma vez**. Isso torna muito mais fácil manter consistência e fazer **mudanças visuais abrangentes** em um produto grande.
+Design tokens são **valores nomeados e reutilizáveis** — como uma cor específica, uma unidade de espaçamento ou um tamanho de fonte — que **armazenam decisões centrais de design em um único lugar**. Em vez de codificar um valor de cor manualmente em cada tela, o designer referencia um token como `primary-color`, que pode ser **atualizado em todos os lugares de uma vez**. Isso torna muito mais fácil manter consistência e fazer **mudanças visuais abrangentes** em um produto grande.
 
 * **Abstração da decisão:** o token separa a *intenção* ("cor primária") do *valor* ("#2D6CDF"), permitindo trocar o valor sem caçar cada uso.
 
@@ -1541,7 +1548,7 @@ Design tokens são **valores nomeados e reutilizáveis** — como uma cor espec�
 | **space-md** | 16px | Padding padrão de cards |
 | **font-size-body** | 16px | Texto de corpo |
 
-*Ex.:* um rebrand troca \`color-primary\` de azul para roxo em um token — e o produto inteiro muda sem editar cada tela.
+*Ex.:* um rebrand troca `color-primary` de azul para roxo em um token — e o produto inteiro muda sem editar cada tela.
 
 #### 8.5. Interface States & Edge Cases (Estados e Casos de Borda)
 
@@ -1577,7 +1584,7 @@ Um design system é uma **coleção compartilhada de componentes, padrões e dir
 
 * **Junta tudo o que veio antes:** fundamentos + padrões + componentes + tokens + diretrizes de uso, em um só lugar governado.
 
-* **Linguagem comum:** designer e engenheiro falam de "Botão Primário" ou \`space-md\` e entendem exatamente o mesmo.
+* **Linguagem comum:** designer e engenheiro falam de "Botão Primário" ou `space-md` e entendem exatamente o mesmo.
 
 * **Escala sem caos:** conforme times crescem, o sistema evita que cada um invente seu próprio botão levemente diferente.
 
@@ -1695,7 +1702,7 @@ Fundamentos visuais (cor, tipografia, grid, ícones, hierarquia) formam a base �
 
 * Tokens, variables, and styles — Introduction to design systems (vídeo): https://www.youtube.com/watch?v=JyCmacSyDY4
 
-* UI states are important\!\! — Pakhi Mangal (Medium): https://medium.com/@pakhimangal/ui-states-are-important-74c2715cef0b
+* UI states are important!! — Pakhi Mangal (Medium): https://medium.com/@pakhimangal/ui-states-are-important-74c2715cef0b
 
 * Understanding button states in UI design — Figma: https://www.figma.com/resource-library/button-states/
 
@@ -1800,7 +1807,7 @@ Teste de acessibilidade **avalia se um produto pode ser usado efetivamente por p
 
 * **Ético e legal:** excluir usuários com deficiência é injusto — e, em muitos países, ilegal.
 
-*Ex.:* testar com um leitor de tela revela que os botões só têm ícones sem rótulo — invisíveis para quem não enxerga; adicionar \`aria-label\` resolve.
+*Ex.:* testar com um leitor de tela revela que os botões só têm ícones sem rótulo — invisíveis para quem não enxerga; adicionar `aria-label` resolve.
 
 #### 9.6. UX Benchmarking
 
@@ -2279,7 +2286,7 @@ Projetar com responsabilidade significa **considerar o impacto mais amplo das de
 
 Design ético envolve **avaliar se as escolhas de design manipulam ou enganam os usuários em benefício do negócio, em vez de servir genuinamente aos interesses deles**. Ele examina padrões como **falsa urgência, custos ocultos ou defaults enganosos** (os chamados *dark patterns*) que empurram os usuários a decisões que eles talvez não tomassem de outra forma. Praticar design ético significa **estar disposto a escolher um padrão menos lucrativo** quando um mais persuasivo prejudicaria a confiança do usuário.
 
-* **Dark patterns são a linha vermelha:** falsa urgência ("só 1 restante\!"), custos que só aparecem no fim, caixas pré-marcadas, cancelamento propositalmente difícil.
+* **Dark patterns são a linha vermelha:** falsa urgência ("só 1 restante!"), custos que só aparecem no fim, caixas pré-marcadas, cancelamento propositalmente difícil.
 
 * **Confiança é ativo de longo prazo:** um truque pode elevar a conversão hoje e destruir a relação com o usuário amanhã.
 
@@ -2287,7 +2294,7 @@ Design ético envolve **avaliar se as escolhas de design manipulam ou enganam os
 
 | Padrão manipulativo (evitar) | Alternativa ética |
 | :---- | :---- |
-| "Apenas 1 restante\!" (falso) | Estoque real, sem pressão fabricada |
+| "Apenas 1 restante!" (falso) | Estoque real, sem pressão fabricada |
 | "Custos revelados só no checkout" | Preço total claro desde o início |
 | Opção cara pré-selecionada | Default neutro, escolha consciente |
 | Cancelar escondido em 5 telas | Cancelar tão fácil quanto assinar |

@@ -1,51 +1,39 @@
-# Rules for files and directories ignored by graphify
-graphify-out/
-node_modules/
-.git/
-.angular/
-dist/
-build/
-coverage/
-.next/
-.cache/
-__pycache__/
-*.pyc
-.venv/
-venv/
-env/
-.agent/
-.openclaude/
-.remember/
-.superpowers/
-.firebase/
-certs/
-backend/certs/
-*.log
-.env*
-
-# Binary & Asset files
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.svg
-*.ico
-*.mp4
-*.pdf
-*.zip
-*.tar.gz
-
-# Lock files & Agent docs
-package-lock.json
-pnpm-lock.yaml
-yarn.lock
-docs/superpowers/
-
-# ai-guides: exclusões canônicas (Regra de Ouro 1)
+# Documentação Técnica e Artefatos de IA (Regra de Ouro 1)
 docs/
 docs/ai/
 .agents/
 .claude/
 .gemini/
+.superpowers/
 *.md
+
+
+# Ambientes Virtuais e Gerenciadores de Pacotes
+.venv/
+venv/
+node_modules/
+vendor/
+
+# Artefatos de Build, Compilação e Bytecode
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.angular/
+.next/
+.nuxt/
+target/
+
+# Caches e Relatórios de Teste
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage/
+htmlcov/
+graphify-out/
+
+# Controle de Versão e Worktrees
+.git/
 .worktrees/
+.trunk/

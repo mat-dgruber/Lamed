@@ -70,10 +70,10 @@ from sqlalchemy import create_engine
 from app.db.base import Base
 
 @pytest.fixture(scope="session")
-def db_engine(worker_id):
+def db_engine(worker_id, tmp_path_factory):
     # Se rodando com pytest-xdist, worker_id contera 'gw0', 'gw1', etc.
-    db_name = f"test_db_{worker_id}" if worker_id != "master" else "test_db_master"
-    db_url = f"sqlite:///./{db_name}.db"
+    # tmp_path_factory grava fora do repositorio; drop_all nao apaga o arquivo .db
+    db_url = f"sqlite:///{tmp_path_factory.mktemp(worker_id) / 'test.db'}"
     
     engine = create_engine(db_url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
@@ -96,7 +96,7 @@ php artisan test --parallel --recreate-databases
 ## 3. Deadlocks e Conflitos de Bloqueio Transacional
 
 ### Sintoma
-Erros como `OperationalError: database is locked` (SQLite) ou `Lock wait timeout exceeded; try restarting transaction` (PostgreSQL/MySQL), acompanhados de testes congelados ate o tempo limite de execucao.
+Erros como `OperationalError: database is locked` (SQLite) ou `Lock wait timeout exceeded; try restarting transaction` (MySQL) / `canceling statement due to lock timeout` (PostgreSQL com `lock_timeout` — https://www.postgresql.org/docs/current/runtime-config-client.html, acesso em 2026-12-07), acompanhados de testes congelados ate o tempo limite de execucao.
 
 ### Causa
 Conexoes ativas mantendo transacoes abertas com locks exclusivos durante assercoes assincronas ou ausencia de encerramento de sessoes em blocos de excecao.
@@ -135,7 +135,8 @@ def test_gateway_timeout(client):
     with respx.mock(assert_all_called=False) as respx_mock:
         respx_mock.post("https://api.payment.com/v1/charge").respond(status_code=504)
         response = client.post("/api/v1/checkout", json={"amount": 100})
-        assert response.status_code == 504
+        assert response.status_code == 502  # falha do upstream traduzida, sem repassar o 504 bruto
+        assert response.headers["content-type"].startswith("application/problem+json")  # RFC 9457
 ```
 
 ### Solucao em Laravel

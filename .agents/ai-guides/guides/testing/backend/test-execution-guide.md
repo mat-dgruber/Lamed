@@ -58,12 +58,26 @@ pytest --cov=app --cov-fail-under=80
 ### 4. Execucao em Modo Continuo / Watch (TDD)
 
 ```bash
-# Utilizando pytest-watch
-ptw -- -v
-
-# Ou utilizando pytest-watcher
+# pytest-watcher (mantido); pytest-watch/ptw está sem release desde 2018-05-20
 pytest-watcher . --now
 ```
+
+> Fonte: https://pypi.org/project/pytest-watcher/ e https://pypi.org/project/pytest-watch/ (acesso em 2026-12-07).
+
+---
+
+### 5. Detecção de Testes Dependentes de Ordem (`pytest-randomly`)
+
+```bash
+# Com o plugin instalado, a ordem é embaralhada e a seed aparece no cabeçalho ("Using --randomly-seed=...")
+pytest
+# Reproduzir uma falha com a mesma ordem
+pytest --randomly-seed=last
+# Desligar pontualmente (diagnóstico)
+pytest -p no:randomly
+```
+
+> Fonte: https://github.com/pytest-dev/pytest-randomly (acesso em 2026-12-07).
 
 ---
 
@@ -152,3 +166,5 @@ php artisan test --coverage
 | **Core Security, Auth e JWT** | $\ge 95\%$ | Hashing, geracao de tokens, refresh tokens, RBAC/ABAC |
 | **Endpoints e Roteadores HTTP** | $\ge 80\%$ | Status codes, formatacao de respostas, headers e tratamento de erros |
 | **Repositories e Persistencia** | $\ge 80\%$ | Consultas parametrizadas, filtros complexos e integridade referencial |
+
+> **Cobertura mede execução, não verificação.** Em `Domain Services` e `Core Security`, rode mutation testing periodicamente (`mutmut run` e `mutmut browse` para inspecionar mutantes sobreviventes) — fonte: https://github.com/boxed/mutmut (acesso em 2026-12-07).

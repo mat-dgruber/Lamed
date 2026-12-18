@@ -1,0 +1,355 @@
+{
+  "graphify-guard-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse python3 .agents/ai-guides/templates/harness/graphify_guard.py claude-search",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-guard-search-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "search_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse python3 .agents/ai-guides/templates/harness/graphify_guard.py claude-search",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-guard-glob-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse python3 .agents/ai-guides/templates/harness/graphify_guard.py claude-search",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-guard-list-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "list_directory",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse python3 .agents/ai-guides/templates/harness/graphify_guard.py claude-search",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-guard-read-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse python3 .agents/ai-guides/templates/harness/graphify_guard.py claude-read",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "protect-secrets-read-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse bash .claude/protect-secrets.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "protect-secrets-write-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse bash .claude/protect-secrets.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "protect-secrets-edit-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse bash .claude/protect-secrets.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "semver-gate-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse bash .claude/verify-semver.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "docs-gate-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse bash .claude/verify-docs.sh",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  },
+  "blast-radius-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse node mods/blast-radius/bin/blast-radius.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "risk-advisor-write-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse node mods/you-should-know/bin/risk-advisor.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "risk-advisor-edit-PreToolUse": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreToolUse node mods/you-should-know/bin/risk-advisor.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-sync-mark-PostToolUse": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PostToolUse python3 .agents/ai-guides/templates/harness/graphify_sync.py mark",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-sync-edit-PostToolUse": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PostToolUse python3 .agents/ai-guides/templates/harness/graphify_sync.py mark",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "replay-collector-write-PostToolUse": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PostToolUse node mods/replay-theater/bin/replay-collector.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "replay-collector-edit-PostToolUse": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PostToolUse node mods/replay-theater/bin/replay-collector.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "graphify-flush-Stop": {
+    "enabled": true,
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" Stop python3 .agents/ai-guides/templates/harness/graphify_sync.py flush --background --prune-cache",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  },
+  "next-steps-Stop": {
+    "enabled": true,
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" Stop node mods/next-steps/bin/next-steps.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "token-economy-SessionStart": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" SessionStart python3 .claude/token_economy_runtime.py session-start",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "token-economy-PreInvocation": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreInvocation python3 .claude/token_economy_runtime.py prompt-submit",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "subagent-redirect-PreInvocation": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreInvocation python3 .claude/subagent_dev_redirect.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "cache-check-PreInvocation": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreInvocation node mods/cache-tax/bin/cache-check.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "reflect-PreInvocation": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${ANTIGRAVITY_WORKSPACE:-.}/.agents/scripts/harness/agy_adapter.py\" PreInvocation node mods/reflect/bin/reflect.js",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

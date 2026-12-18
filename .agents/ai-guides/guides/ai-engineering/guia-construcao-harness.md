@@ -1,7 +1,7 @@
 # 🚀 Guia Prático de Construção e Operação de Harness de Alta Maturidade para Agentes de IA
 
 **Data**: 28 de Setembro de 2026
-**Versão**: 1.3.4 — `AGENTS.md` como instrução única (Pilar 1, §6.2, §6.2.1, checklist); HN3-12 verifica a referência do guia no `AGENTS.md`. 1.3.3 — scripts de sincronização de memória copiam os `.md` sem `rsync`, que o Git Bash (Windows) não tem. 1.3.2 — HN3-08 confere os servidores `sequential_thinking` e `context7` em `mcpServers` (antes bastava a chave, mesmo vazia). 1.3.1 — hooks de governança resolvem a raiz do projeto (funcionam a partir de subdiretórios) e HN3-04/HN3-05 atualizam qualquer hook de governança que não resolva a raiz em projetos já configurados; verify-semver.sh sai sem rodar git em comandos que não são push/merge; exemplos de hook sem `.md` no regex do Graphify. 1.3.0 — Heurísticas Executáveis (slug `construcao-harness`) com tabela de cobertura pelos guias `harness-commit-memoria`, `graph-engineering`, `semver-versioning` e `testing-backend`
+**Versão**: 1.6.2 — Instalação do `uv` na §0.1: gerenciador de pacotes primeiro (`brew`, `winget`) e instalador versionado (0.13.13) baixado para arquivo antes de executar, sem `curl | sh`. Heurísticas na versão 8, inalteradas. 1.6.1 — Correção F1 (pós-verificação): `protect-secrets.sh` bloqueia caso trocado (`.ENV`), `.envrc`, chaves com sufixo (`id_ed25519_github`, exceto `*.pub`), operadores de shell (`<`, `>`, `` ` ``, `*`) e campos `Grep.glob`/`Glob.pattern`, e falha fechado com JSON inválido; `rw_maps` tem lista exata (sem `~/.claude.json`/`~/.openclaude.json`). 1.6.0 — SEC-01/SEC-02 da revisão do PR #41: `protect-secrets.sh` deixa de usar `grep -v protect-secrets` (bypass com `../`), cobre `id_ed25519`, `*.key`, `.npmrc`/`.netrc`, libera `.env.example`/`.sample`/`.template`, falha fechado sem `jq`, passa a inspecionar `Bash` (`tool_input.command`), e o matcher cobre `MultiEdit|NotebookEdit|Glob|Bash`; HN3-03/HN3-04 reinstalam o script e o matcher quando diferem do template (`cmp -s`). 1.5.0 — HN3-15 registra o hook `subagent_dev_redirect.py` (`UserPromptSubmit → /sdd → /maestro`) via `sdd-hooks.json` e bump de heurísticas para version 7. 1.4.0 — HN3-13/HN3-14 (opt-in) instalam o runtime de Token Economy e seus hooks via `/setup`. 1.3.4 — `AGENTS.md` como instrução única (Pilar 1, §6.2, §6.2.1, checklist); HN3-12 verifica a referência do guia no `AGENTS.md`. 1.3.3 — scripts de sincronização de memória copiam os `.md` sem `rsync`, que o Git Bash (Windows) não tem. 1.3.2 — HN3-08 confere os servidores `sequential_thinking` e `context7` em `mcpServers` (antes bastava a chave, mesmo vazia). 1.3.1 — hooks de governança resolvem a raiz do projeto (funcionam a partir de subdiretórios) e HN3-04/HN3-05 atualizam qualquer hook de governança que não resolva a raiz em projetos já configurados; verify-semver.sh sai sem rodar git em comandos que não são push/merge; exemplos de hook sem `.md` no regex do Graphify. 1.3.0 — Heurísticas Executáveis (slug `construcao-harness`) com tabela de cobertura pelos guias `harness-commit-memoria`, `graph-engineering`, `semver-versioning` e `testing-backend`
 **Status**: Aprovado / Guia Operacional
 **Escopo**: Dual-Harness (OpenClaude / Claude Code & Gemini CLI)
 **Autor**: Equipe de Engenharia de IA & Arquitetura de Sistemas
@@ -32,8 +32,8 @@ O que resta — ferramentas auxiliares, scripts de governança e hooks de bloque
 
 ```yaml heuristics
 guide: construcao-harness
-version: 4
-requires: [harness-commit-memoria, graph-engineering, semver-versioning]
+version: 9
+requires: [harness-commit-memoria, graph-engineering, semver-versioning, seguranca-zero-trust]
 heuristics:
   - id: HN3-01
     title: jq instalado (parsing de JSON nos hooks de ciclo de vida — macOS, Linux e Windows)
@@ -49,19 +49,25 @@ heuristics:
     optional: true
 
   - id: HN3-03
-    title: Scripts de governança em .claude/ (protect-secrets, verify-semver, verify-docs)
-    when: "! test -x .claude/protect-secrets.sh || ! test -x .claude/verify-semver.sh || ! test -x .claude/verify-docs.sh"
+    title: Scripts de governança em .claude/ (protect-secrets, verify-semver, verify-docs, verify-security, security_scan)
+    when: "! test -x .claude/protect-secrets.sh || ! cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/protect-secrets.sh\" .claude/protect-secrets.sh || ! test -x .claude/verify-semver.sh || ! test -x .claude/verify-docs.sh || ! test -x .claude/verify-security.sh || ! cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/verify-security.sh\" .claude/verify-security.sh || ! cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/security_scan.py\" .claude/security_scan.py"
     do: |
       mkdir -p .claude
-      cp "$AI_GUIDES_RUNTIME/templates/harness/protect-secrets.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-semver.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-docs.sh" .claude/
-      chmod +x .claude/protect-secrets.sh .claude/verify-semver.sh .claude/verify-docs.sh
-    verify: "test -x .claude/protect-secrets.sh && test -x .claude/verify-semver.sh && test -x .claude/verify-docs.sh && bash -n .claude/protect-secrets.sh"
+      cp "$AI_GUIDES_RUNTIME/templates/harness/protect-secrets.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-semver.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-docs.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-security.sh" "$AI_GUIDES_RUNTIME/templates/harness/security_scan.py" .claude/
+      chmod +x .claude/protect-secrets.sh .claude/verify-semver.sh .claude/verify-docs.sh .claude/verify-security.sh .claude/security_scan.py
+    update: |
+      mkdir -p .claude
+      cp "$AI_GUIDES_RUNTIME/templates/harness/protect-secrets.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-semver.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-docs.sh" "$AI_GUIDES_RUNTIME/templates/harness/verify-security.sh" "$AI_GUIDES_RUNTIME/templates/harness/security_scan.py" .claude/
+      chmod +x .claude/protect-secrets.sh .claude/verify-semver.sh .claude/verify-docs.sh .claude/verify-security.sh .claude/security_scan.py
+    verify: "test -x .claude/protect-secrets.sh && test -x .claude/verify-semver.sh && test -x .claude/verify-docs.sh && test -x .claude/verify-security.sh && test -f .claude/security_scan.py && bash -n .claude/protect-secrets.sh && bash -n .claude/verify-security.sh"
 
   - id: HN3-04
-    title: Hook de bloqueio de segredos registrado (PreToolUse Read|Write|Edit|Grep → protect-secrets.sh)
+    title: Hook de bloqueio de segredos registrado (PreToolUse Read|Write|Edit|MultiEdit|NotebookEdit|Grep|Glob|Bash → protect-secrets.sh)
     when: "! grep -q 'protect-secrets' .claude/settings.json 2>/dev/null || grep 'protect-secrets' .claude/settings.json 2>/dev/null | grep -qv 'CLAUDE_PROJECT_DIR'"
     do: |
-      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PreToolUse --matcher 'Read|Write|Edit|Grep' --replace 'protect-secrets'
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PreToolUse --matcher 'Read|Write|Edit|MultiEdit|NotebookEdit|Grep|Glob|Bash' --replace 'protect-secrets'
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PreToolUse --matcher 'Read|Write|Edit|MultiEdit|NotebookEdit|Grep|Glob|Bash' --replace 'protect-secrets'
     verify: "grep -q 'protect-secrets' .claude/settings.json && ! grep 'protect-secrets' .claude/settings.json | grep -qv 'CLAUDE_PROJECT_DIR' && python3 -c \"import json; json.load(open('.claude/settings.json'))\""
     depends_on: [HN3-01, HN3-03]
 
@@ -70,14 +76,18 @@ heuristics:
     when: "! grep -q 'verify-semver' .claude/settings.json 2>/dev/null || ! grep -q 'verify-docs' .claude/settings.json 2>/dev/null || grep -e 'verify-semver' -e 'verify-docs' .claude/settings.json 2>/dev/null | grep -qv 'CLAUDE_PROJECT_DIR'"
     do: |
       python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PreToolUse --matcher Bash --replace 'verify-(semver|docs)'
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PreToolUse --matcher Bash --replace 'verify-(semver|docs)'
     verify: "grep -q 'verify-semver' .claude/settings.json && grep -q 'verify-docs' .claude/settings.json && ! grep -e 'verify-semver' -e 'verify-docs' .claude/settings.json | grep -qv 'CLAUDE_PROJECT_DIR' && python3 -c \"import json; json.load(open('.claude/settings.json'))\""
     depends_on: [HN3-01, HN3-03]
 
   - id: HN3-06
-    title: Formatação e lint zero-turn em .py (PostToolUse Write|Edit → make format && make lint)
-    when: "grep -qs '^lint:' Makefile && grep -qs '^format:' Makefile && ! grep -q 'make format' .claude/settings.json 2>/dev/null"
+    title: Formatação rápida em .py (PostToolUse Write|Edit → make format)
+    when: "grep -qs '^format:' Makefile && ! grep -q 'make format' .claude/settings.json 2>/dev/null"
     do: |
       python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PostToolUse --matcher 'Write|Edit'
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/governance-hooks.json" .claude/settings.json --event PostToolUse --matcher 'Write|Edit' --replace 'make format && make lint'
     verify: "grep -q 'make format' .claude/settings.json"
     depends_on: [HN3-01]
     optional: true
@@ -88,16 +98,50 @@ heuristics:
     do: |
       mkdir -p .agents/rules
       cp "$AI_GUIDES_RUNTIME/templates/harness/core-skills.md" .agents/rules/core-skills.md
+    update: |
+      for dst in .agents/rules/core-skills.md .claude/rules/core-skills.md; do
+        if test -f "$dst" && grep -q 'Graphify antes de Grep' "$dst"; then
+          cp "$AI_GUIDES_RUNTIME/templates/harness/core-skills.md" "$dst"
+          if test -d docs/adr && ! test -d docs/adrs; then
+            sed 's#docs/adrs/#docs/adr/#g' "$dst" > "$dst.tmp" && mv "$dst.tmp" "$dst"
+          fi
+        fi
+      done
     verify: "grep -q 'Graphify antes de Grep' .agents/rules/core-skills.md"
 
+  - id: HN3-13
+    title: Runtime de Token Economy copiado para .claude/ (opt-in; grava estado em ~/.config/stoneage e ~/.config/ponytail)
+    when: "! cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py\" .claude/token_economy_runtime.py 2>/dev/null"
+    do: |
+      mkdir -p .claude
+      cp "$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py" .claude/token_economy_runtime.py
+    update: |
+      mkdir -p .claude
+      cp "$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py" .claude/token_economy_runtime.py
+    verify: "cmp -s \"$AI_GUIDES_RUNTIME/templates/harness/token_economy_runtime.py\" .claude/token_economy_runtime.py"
+    optional: true
+
+  - id: HN3-14
+    title: Hooks SessionStart/SubagentStart/UserPromptSubmit do Token Economy registrados (opt-in)
+    when: "! python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" \"$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json\" .claude/settings.json --check 2>/dev/null"
+    do: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json" .claude/settings.json
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json" .claude/settings.json
+    verify: "python3 \"$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py\" \"$AI_GUIDES_RUNTIME/templates/harness/token-economy-hooks.json\" .claude/settings.json --check"
+    depends_on: [HN3-13]
+    optional: true
+
   - id: HN3-08
-    title: Gemini CLI com MCPs sequential_thinking e context7 (.gemini/settings.json)
-    when: "! python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'sequential_thinking','context7'} <= {k.replace('-','_') for k in m})\" 2>/dev/null"
+    title: Gemini CLI com MCP context7 (.gemini/settings.json)
+    when: "! python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'context7'} <= set(m))\" 2>/dev/null"
     do: |
       agent: Faça merge em .gemini/settings.json (crie se não existir) das chaves "general", "experimental" e "mcpServers"
       de "$AI_GUIDES_RUNTIME/templates/harness/gemini-mcp.json", preservando "hooks" e demais chaves existentes.
       Valide com: python3 -c "import json; json.load(open('.gemini/settings.json'))".
-    verify: "python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'sequential_thinking','context7'} <= {k.replace('-','_') for k in m})\""
+    update: |
+      python3 -c "import json,pathlib; p=pathlib.Path('.gemini/settings.json'); d=json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}; m=d.setdefault('mcpServers',{}); m.pop('sequential_thinking',None); m.pop('sequential-thinking',None); m.setdefault('context7',{'command':'npx','args':['-y','@upstash/context7-mcp@latest']}); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')"
+    verify: "python3 -c \"import json,sys; m=json.load(open('.gemini/settings.json')).get('mcpServers') or {}; sys.exit(not {'context7'} <= set(m))\""
     optional: true
 
   - id: HN3-09
@@ -138,9 +182,35 @@ heuristics:
       de governança, subagentes de verificação e ciclo de vida do agente)." Se AGENTS.md não existir, aplique antes o guia
       harness-commit-memoria.
     verify: "grep -q 'guia-construcao-harness' AGENTS.md"
-```
 
----
+  - id: HN3-15
+    title: Hook UserPromptSubmit → subagent_dev_redirect.py (/sdd → /maestro) registrado em .claude/settings.json
+    when: "! grep -q 'subagent_dev_redirect' .claude/settings.json 2>/dev/null || ! test -f .claude/subagent_dev_redirect.py"
+    do: |
+      mkdir -p .claude
+      test -f "$AI_GUIDES_RUNTIME/templates/harness/subagent_dev_redirect.py" && cp "$AI_GUIDES_RUNTIME/templates/harness/subagent_dev_redirect.py" .claude/subagent_dev_redirect.py && chmod +x .claude/subagent_dev_redirect.py || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" \
+        "$AI_GUIDES_RUNTIME/templates/harness/sdd-hooks.json" .claude/settings.json
+    update: |
+      mkdir -p .claude
+      test -f "$AI_GUIDES_RUNTIME/templates/harness/subagent_dev_redirect.py" && cp "$AI_GUIDES_RUNTIME/templates/harness/subagent_dev_redirect.py" .claude/subagent_dev_redirect.py && chmod +x .claude/subagent_dev_redirect.py || true
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" \
+        "$AI_GUIDES_RUNTIME/templates/harness/sdd-hooks.json" .claude/settings.json \
+        --replace 'subagent_dev_redirect'
+    verify: "grep -q 'subagent_dev_redirect' .claude/settings.json && python3 -c \"import json; json.load(open('.claude/settings.json'))\""
+    depends_on: [HN3-01]
+    optional: true
+
+  - id: HN3-16
+    title: Hook de verificação obrigatória de segurança registrado (PreToolUse Bash → verify-security.sh)
+    when: "! grep -q 'verify-security' .claude/settings.json 2>/dev/null || grep 'verify-security' .claude/settings.json 2>/dev/null | grep -qv 'CLAUDE_PROJECT_DIR'"
+    do: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/security-hooks.json" .claude/settings.json --event PreToolUse --matcher Bash --replace 'verify-security'
+    update: |
+      python3 "$AI_GUIDES_RUNTIME/templates/harness/merge_hooks.py" "$AI_GUIDES_RUNTIME/templates/harness/security-hooks.json" .claude/settings.json --event PreToolUse --matcher Bash --replace 'verify-security'
+    verify: "grep -q 'verify-security' .claude/settings.json && ! grep 'verify-security' .claude/settings.json | grep -qv 'CLAUDE_PROJECT_DIR' && python3 -c \"import json; json.load(open('.claude/settings.json'))\""
+    depends_on: [HN3-01, HN3-03]
+```
 
 ---
 
@@ -157,7 +227,7 @@ heuristics:
 | Ferramenta                      | Propósito no Harness                                         | Instalação                                                     |
 | :------------------------------ | :------------------------------------------------------------ | :--------------------------------------------------------------- |
 | `make` (GNU Make)             | Automação de atalhos operacionais, setup de hooks e sandbox | Pré-instalado ou`brew install make` / `apt install make`    |
-| `uv`                          | Gerenciador de pacotes Python (substitui pip/poetry)          | `curl -LsSf https://astral.sh/uv/install.sh \| sh`              |
+| `uv`                          | Gerenciador de pacotes Python (substitui pip/poetry)          | `brew install uv` (macOS/Linux) ou `winget install --id astral-sh.uv` (Windows); instalador versionado `https://astral.sh/uv/0.13.13/install.sh` baixado para arquivo só como último recurso              |
 | `ruff`                        | Linter e formatter Python (zero-turn via hooks)               | Instalado via`uv` no `pyproject.toml`                        |
 | `graphify`                    | Navegação por Knowledge Graph (compulsória)                | `uv tool install graphifyy` (configurar `uv` previamente caso ausente; fallback para `pip install graphifyy` apenas se o usuário optar expressamente por não usar `uv`) |
 | `docker` + `docker-compose` | Ambiente de dev isolado (SQL Server + API)                    | [docs.docker.com/get-docker](https://docs.docker.com/get-docker/) |
@@ -215,7 +285,10 @@ make dev
 make test
 
 # 5. Gerar o Knowledge Graph inicial (OBRIGATÓRIO antes de usar agentes)
+# Repositório pequeno: extract síncrono direto.
 graphify extract . --force --code-only
+# Repositório grande (ver AGENTS.md): não rode extract síncrono; dispare em background pelo hook.
+python3 hooks/graphify_sync.py mark --file .graphifyignore && python3 hooks/graphify_sync.py flush --background
 # O grafo base será gerado em graphify-out/graph.json
 
 # 6. Instalar o Git pre-commit hook (auto-staging de memória e validações)
@@ -292,7 +365,7 @@ Com uma estrutura de **Nível 3 (Maduro / Robusto)**, o Harness transforma o age
 
 - **Execuções Determinísticas**: Regras arquiteturais injetadas e aplicadas compulsoriamente sem necessidade de repetição manual nos prompts.
 - **Automação Zero-Turn**: Hooks de ciclo de vida que formatam e validam o código silenciosamente em tempo real antes e depois do uso das ferramentas.
-- **Eficiência Extrema de Tokens**: Economia comprovada em produção de **~42.7% no consumo total de tokens**, alcançada substituindo buscas textuais cegas por navegação estruturada via grafo de conhecimento (`Graphify`) e eliminando turnos de correção de formatação.
+- **Eficiência Extrema de Tokens**: Redução de consumo de tokens observada em benchmark interno (~42.7%, sem metodologia publicada; meça no seu projeto com `/stoneage-stats` e `/session-budget`), obtida substituindo buscas textuais cegas por navegação estruturada via grafo de conhecimento (`Graphify`) e eliminando turnos de correção de formatação.
 - **Isolamento e Segurança**: Subagentes auditores com janela de contexto limpa e testes executados inteiramente em memória sem poluir o banco de dados de desenvolvimento.
 
 ---
@@ -357,7 +430,7 @@ O primeiro pilar consiste em centralizar a inteligência e o contexto arquitetur
 - **Política Rígida de Idioma**:
   - **Português do Brasil (pt-BR)**: Toda a documentação técnica, planos de execução (`specs`/`plans`), relatórios, ADRs e comentários explicativos.
   - **Inglês (EN-US)**: Todo o código fonte, identificadores, nomes de variáveis e mensagens de commit no padrão **Conventional Commits** (`<type>(<scope>): <subject>`).
-- **Fonte Única**: alterações de regra são feitas só no `AGENTS.md`; o `CLAUDE.md` contém `@AGENTS.md` (o Claude Code ignora o `AGENTS.md` quando existe `CLAUDE.md` sem o import, e não tem fallback em Bedrock/Vertex) e o Gemini CLI o lê via `context.fileName` em `.gemini/settings.json`.
+- **Fonte Única**: alterações de regra são feitas só no `AGENTS.md`; o `CLAUDE.md` contém `@AGENTS.md` (com `CLAUDE.md` presente, o Claude Code ≥ v2.1.277 lê só os `CLAUDE.md` no padrão; a alternativa é `/config` → **Project instructions** = `claude-md-and-agents-md`, e versões < v2.1.281 em Bedrock ou com telemetria desligada não leem `AGENTS.md` direto; fonte: https://code.claude.com/docs/en/memory, acesso em 2026-12-07) e o Gemini CLI o lê via `context.fileName` em `.gemini/settings.json`.
 
 ---
 
@@ -387,13 +460,13 @@ O terceiro pilar transforma a forma como o agente navega pela codebase, substitu
 O quarto pilar organiza as habilidades estendidas (Skills) do agente em uma taxonomia clara por origem e responsabilidade, permitindo seu encadeamento fluido durante o desenvolvimento.
 
 1. **Skills do Framework Superpowers (`superpowers:*`)**:
-   - *Proveniência*: Plugin oficial Superpowers.
+   - *Proveniência*: Plugin da comunidade Superpowers (`obra/superpowers`, distribuído via marketplace de plugins; fonte: https://github.com/obra/superpowers, acesso em 2026-12-07).
    - *Foco*: Governança e execução do ciclo de vida da tarefa.
-   - *Exemplos*: `/brainstorming`, `/writing-plans`, `/subagent-driven-development`, `/executing-plans`, `/verification`.
-2. **Skills do Agentic Engineering / Matt Pocock (`agentic-engineering:*`)**:
+   - *Exemplos*: `/brainstorming`, `/writing-plans`, `/subagent-driven-development`, `/executing-plans`, `/verification-before-completion`.
+2. **Skills de Matt Pocock (`mattpocock-skills:*`)**:
    - *Proveniência*: Padrões de engenharia de agentes de Matt Pocock.
    - *Foco*: Desafio técnico e validação adversária de design.
-   - *Exemplos*: `/grill-me`, `/test-driven-development`, `/refactoring`.
+   - *Exemplos*: `/grill-me`/`/grilling`, `/tdd`, `/codebase-design` (fonte: https://github.com/mattpocock/skills, acesso em 2026-12-07). Para sabatina arquitetural local, use `/grill-me-architecture`.
 3. **Skills Compartilhadas de Domínio & Single Source of Truth (`.agents/skills/`)**:
    - *Proveniência*: Criadas sob medida para o projeto ou instaladas via marketplace/bibliotecas.
    - *Regra Canônica*: **Todas as skills do projeto são sempre criadas no diretório compartilhado `.agents/skills/<skill>/`**, que atua como a única fonte da verdade (Single Source of Truth).
@@ -407,9 +480,10 @@ O quarto pilar organiza as habilidades estendidas (Skills) do agente em uma taxo
 O quinto pilar desacopla tarefas de auditoria complexas do processo principal, prevenindo a poluição do histórico de conversação (context bloat).
 
 - **Janela de Contexto Limpa**: Quando o agente principal realiza uma alteração estrutural profunda (como criar uma migração de banco de dados ou refatorar um repositório), disparar auditorias dentro da mesma conversa sobrecarrega o histórico e induz alucinações.
-- **Subagentes Especializados do Projeto**: O Harness define dois subagentes isolados, versionados em `.claude/agents/` e `.gemini/agents/`:
+- **Subagentes Especializados do Projeto**: O catálogo pronto do `ai-guides` são os 43 subagentes de [`agents/*.md`](../../agents/) (ver [`guia-orquestracao-ciclo-de-vida-agentes.md`](guia-orquestracao-ciclo-de-vida-agentes.md)). Os dois abaixo são **exemplos de agentes de projeto** (não existem em `agents/`), a criar em `.claude/agents/` e `.gemini/agents/` do repositório alvo:
   - **`migration-verifier`**: Audita arquivos de migração Alembic, verificando idempotência, DDL defensivo (`has_table`/`has_column`), funções `upgrade()`/`downgrade()` simétricas e import no `models_registry`. Retorna `[APROVADO / REJEITADO]` com pontos de atenção.
-  - **`knowledge-graph-curator`**: Respónsavel por inspecionar e reorganizar o grafo de conhecimento (`graphify-out/`) após refatorações estruturais grandes. Garante que nós orphãos sejam removidos e que a wiki do grafo (`graphify-out/wiki/`) esteja atualizada.
+  - **`knowledge-graph-curator`**: Responsável por inspecionar e reorganizar o grafo de conhecimento (`graphify-out/`) após refatorações estruturais grandes. Garante que nós órfãos sejam removidos e que a wiki do grafo (`graphify-out/wiki/`) esteja atualizada.
+- **Frontmatter de Subagente (Claude Code)**: além de `name`/`description` (obrigatórios), `tools`, `model` e `skills`, o runtime aceita `disallowedTools` (remove ferramentas herdadas), `permissionMode`, `maxTurns`, `effort`, `isolation: worktree` (worktree git temporária), `memory` (`user`/`project`/`local`), `hooks` e `mcpServers` (fonte: https://code.claude.com/docs/en/sub-agents, acesso em 2026-12-07). Para auditores, prefira `tools` mínimas + `disallowedTools` a confiar só no prompt.
 
 ---
 
@@ -470,7 +544,7 @@ flowchart TD
     end
 
     subgraph F5["Fase 5: Persistência & Manutenção do Harness"]
-        E1["Atualização Silenciosa do Grafo<br/>(graphify update .)"] --> E2["Persistência de Aprendizados<br/>(Private & Team Memories)"]
+        E1["Atualização Silenciosa do Grafo<br/>(graphify_sync.py mark/flush)"] --> E2["Persistência de Aprendizados<br/>(Private & Team Memories)"]
         E2 --> E3["Auto-Staging de Memória no Git<br/>(make setup-gemini-hook / /memory-sync-setup)"]
     end
 
@@ -504,7 +578,7 @@ flowchart TD
 │ └─► Execução de testes em memória (conftest.py + SQLite assíncrono in-memory)   │
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │ FASE 5: PERSISTÊNCIA & MANUTENÇÃO DO HARNESS                                     │
-│ ├─► Atualização silenciosa incremental do grafo (graphify update .)              │
+│ ├─► Atualização silenciosa incremental do grafo (graphify_sync.py)                │
 │ ├─► Registro de memórias aprendidas na sessão (Privadas e de Equipe)             │
 │ └─► Git Pre-Commit Hook (make setup-gemini-hook): auto-staging de memórias       │
 └──────────────────────────────────────────────────────────────────────────────────┘
@@ -521,7 +595,7 @@ No início de qualquer sessão, o Harness força o alinhamento arquitetural do a
 - **Leitura Passiva e Compulsória de Instruções**: O agente consome o `AGENTS.md` (via `@AGENTS.md` no `CLAUDE.md` e `context.fileName` no Gemini), incorporando as regras do projeto (DDD Vertical Slice, política de linguagem pt-BR/EN-US, padrões de commit e linter).
 - **Ativação Determinística de Eficiência (`token_economy_runtime.py`)**: O hook `SessionStart` inicializa automaticamente `/token-economy on`, `/stoneage ultra` e `/ponytail ultra` (persistindo estado em `~/.config/stoneage/` e `~/.config/ponytail/` e propagando aos subagentes via `SubagentStart`), garantindo ~75% de economia de saída e YAGNI estrito desde o primeiro turno.
 - **Carregamento Automático de Memórias**: O histórico acumulado no `MEMORY.md` e em `.gemini/memory/team/` é injetado no contexto, garantindo que incidentes anteriores, decisões de design (ADRs) e convenções vigentes sejam imediatamente conhecidos.
-- **Partida Compulsória por Grafo (`graphify query`)**: Antes de realizar qualquer busca genérica por arquivos ou strings brutas, o agente obrigatoriamente consulta o Grafo de Conhecimento (`graphify query "<pergunta>"`). Isso orienta a navegação reduzindo a varredura desnecessária de diretórios em até 90%.
+- **Partida Compulsória por Grafo (`graphify query`)**: Antes de realizar qualquer busca genérica por arquivos ou strings brutas, o agente obrigatoriamente consulta o Grafo de Conhecimento (`graphify query "<pergunta>"`). Isso orienta a navegação reduzindo a varredura desnecessária de diretórios (ganho varia por repositório; meça com `/stoneage-stats`).
 
 ##### 2. Fase 2: Análise, Design & Sabatina
 
@@ -530,7 +604,7 @@ Antes de escrever qualquer linha de código produtivo, a demanda passa pelo pipe
 - **Refinamento Iterativo via `/brainstorming`**: A skill de especificação orienta a criação do spec técnico em `docs/ai/specs/`, definindo requisitos, arquitetura afetada e critérios de aceite.
 - **Sabatina Adversária com `/grill-me`**: O agente dispara proativamente o `/grill-me` para estressar o design proposto. A sabatina questiona premissas, riscos de segurança, gargalos de performance, falhas em schemas Pydantic/SQLAlchemy e compatibilidade de migrações.
 - **Decomposição em Plano Cirúrgico via `/writing-plans`**: Com o spec aprovado e sabatinado, o plano de execução é gerado em `docs/ai/plans/`, dividindo a tarefa em etapas granulares e testáveis sob a perspectiva de TDD.
-- **Teste de Estresse Obrigatório com `/plan-criticize` (`plan_critic.py`)**: Antes de solicitar o "sim" explícito do usuário para qualquer spec ou plano, o agente executa obrigatoriamente por padrão a auditoria `/plan-criticize`, validando alternativas consideradas, pré-mortem de falhas, invariantes, plano de rollback e governança de ADRs (meta: Risk Score $\le 15$).
+- **Teste de Estresse Obrigatório com `/plan-criticize` (`plan_critic.py`)**: Antes de solicitar o "sim" explícito do usuário para qualquer spec ou plano, o agente executa obrigatoriamente por padrão a auditoria `/plan-criticize`, validando alternativas consideradas, pré-mortem de falhas, invariantes, plano de rollback e governança de ADRs (meta: Risk Score $\le 15$; o limiar 🟢 e o EGM `lite` do `plan_critic.py` aceitam até $\le 25$).
 
 ##### 3. Fase 3: Execução & Edit Zero-Turn
 
@@ -551,8 +625,8 @@ A validação das alterações é isolada do contexto principal para garantir im
 
 Após a conclusão da tarefa, o estado do repositório e a memória do agente são sincronizados para sessões futuras.
 
-- **Atualização Incremental do Grafo de Conhecimento**: O hook `PostToolUse` dispara o comando `graphify update .` em background, atualizando os nós, arestas e subgrafos modificados durante a edição.
-- **Persistência de Aprendizados (`MEMORY.md`)**: Novos padrões arquiteturais ou soluções de bugs descobertos na sessão são documentados no diretório de memórias (dividos entre escopo privado e de equipe).
+- **Atualização Incremental do Grafo de Conhecimento**: O hook `PostToolUse` roda `graphify_sync.py mark` (O(1), < 20 ms) e o `Stop` roda `graphify_sync.py flush --background`, que consolida os arquivos pendentes num único `graphify update` assíncrono.
+- **Persistência de Aprendizados (`MEMORY.md`)**: Novos padrões arquiteturais ou soluções de bugs descobertos na sessão são documentados no diretório de memórias (divididos entre escopo privado e de equipe).
 - **Auto-Staging de Memória no Git**: O script Git pre-commit hook (configurado via `make setup-gemini-hook` e `/memory-sync-setup`) intercepta o comando de commit e adiciona automaticamente os arquivos de memória atualizados (`.gemini/memory/team/` e `.claude/memory/team/`) ao staging do Git, garantindo que o conhecimento permaneça versionado e sincronizado com o time.
 
 ---
@@ -640,17 +714,18 @@ O Grafo de Conhecimento só é útil se refletir o estado real e atualizado da c
 
 ##### 1. Automação Incremental no `PostToolUse`
 
-Após qualquer edição de código realizada pelas ferramentas `Edit` ou `Write`, o hook de `PostToolUse` dispara silenciosamente em segundo plano:
+Após qualquer edição de código realizada pelas ferramentas `Edit` ou `Write`, o hook de `PostToolUse` apenas marca o arquivo como pendente (O(1)); o `Stop` consolida tudo em background:
 
 ```bash
-graphify update .
+python3 "$CLAUDE_PROJECT_DIR/hooks/graphify_sync.py" mark                       # PostToolUse (Write|Edit)
+python3 "$CLAUDE_PROJECT_DIR/hooks/graphify_sync.py" flush --background --prune-cache  # Stop
 ```
 
-Este comando analisa apenas os arquivos modificados na sessão e atualiza incrementalmente os nós e arestas afetados no `graphify-out/graph.json`, sem a necessidade de reindexar todo o repositório.
+O flush roda um único `graphify update` incremental para os arquivos marcados, sem bloquear o turno. Rodar `graphify update .` síncrono a cada edição trava a sessão em repositórios grandes (ver AGENTS.md).
 
 ##### 2. Reindexação Limpa em Mudanças no `.graphifyignore`
 
-Quando novas regras de exclusão ou padrões de ignore são adicionados ao arquivo `.graphifyignore` (ex: ignorar pastas de relatórios temporários, diretórios de logs ou builds), o grafo local deve ser purificado para remover nós obsoletos. O Harness executa:
+Quando novas regras de exclusão ou padrões de ignore são adicionados ao arquivo `.graphifyignore` (ex: ignorar pastas de relatórios temporários, diretórios de logs ou builds), o grafo local deve ser purificado para remover nós obsoletos. O `graphify_sync.py mark` detecta a edição do `.graphifyignore` e promove o pendente para o modo `extract`, que o flush executa em background como:
 
 ```bash
 graphify extract . --force --code-only
@@ -672,29 +747,29 @@ As extensões de capacidade (Skills) expandem as habilidades nativas do agente d
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                          TAXONOMIA DE SKILLS NO HARNESS                                │
 ├────────────────────────────┬────────────────────────────┬──────────────────────────────┤
-│ 1. FRAMEWORK SUPERPOWERS   │ 2. MATT POCOCK / AGENTIC   │ 3. SKILLS DE DOMÍNIO         │
-│    (superpowers:*)         │    (agentic-engineering:*) │    (.claude/skills/)         │
+│ 1. FRAMEWORK SUPERPOWERS   │ 2. MATT POCOCK SKILLS      │ 3. SKILLS DE DOMÍNIO         │
+│    (superpowers:*)         │    (mattpocock-skills:*)   │    (.claude/skills/)         │
 ├────────────────────────────┼────────────────────────────┼──────────────────────────────┤
 │ • Processo & Rigor         │ • Validação Adversária     │ • Automação Local & DDLs     │
 │ • /brainstorming           │ • /grill-me                │ • /create-migration          │
-│ • /writing-plans           │ • /test-driven-development │ • /gen-route-test            │
-│ • /subagent-driven-dev     │ • /refactoring             │ • /graphify                  │
+│ • /writing-plans           │ • /tdd                     │ • /gen-route-test            │
+│ • /subagent-driven-dev     │ • /codebase-design         │ • /graphify                  │
 │ • /systematic-debugging    │                            │ • /fullstack-cost-git-report │
 │ • /executing-plans         │                            │                              │
-│ • /verification            │                            │                              │
+│ • /verification-before-c…  │                            │                              │
 └────────────────────────────┴────────────────────────────┴──────────────────────────────┘
 ```
 
 ##### 1. Framework Superpowers (`superpowers:*`)
 
-- **Origem e Propósito**: Plugin oficial Anthropic/Claude Code projetado para impor rigor metodológico, orquestração de subagentes isolados e controle estrito sobre o fluxo de desenvolvimento.
-- **Principais Skills**: `/brainstorming`, `/writing-plans`, `/subagent-driven-development`, `/systematic-debugging`, `/executing-plans`, `/verification`.
+- **Origem e Propósito**: Plugin da comunidade (`obra/superpowers`, não é oficial da Anthropic) projetado para impor rigor metodológico, orquestração de subagentes isolados e controle estrito sobre o fluxo de desenvolvimento.
+- **Principais Skills**: `/brainstorming`, `/writing-plans`, `/subagent-driven-development`, `/systematic-debugging`, `/executing-plans`, `/verification-before-completion`.
 - **Papel no Harness**: Atuar como a espinha dorsal de governança e execução. Garante que nenhuma linha de código seja produzida sem especificação e plano, e que a execução ocorra tarefa a tarefa por subagentes com contexto isolado (`/subagent-driven-development`).
 
-##### 2. Matt Pocock / Agentic Engineering (`agentic-engineering:*`)
+##### 2. Matt Pocock (`mattpocock-skills:*`)
 
 - **Origem e Propósito**: Padrões táticos e técnicas avançadas de engenharia de agentes desenvolvidos por Matt Pocock para estressar soluções, sabatinar premissas e aumentar a precisão técnica.
-- **Principais Skills**: `/grill-me`, `/test-driven-development`, `/refactoring`.
+- **Principais Skills**: `/grill-me`/`/grilling`, `/tdd`, `/codebase-design` (o TDD de processo também existe como `superpowers:test-driven-development`).
 - **Papel no Harness**: Prover validação adversária intensiva do design. Destaca-se o uso do `/grill-me` para sabatinar o agente, identificando falhas de premissa, vulnerabilidades de segurança e riscos arquiteturais antes da fase de implementação.
 
 ##### 3. Skills Customizadas de Domínio / Projeto (`.claude/skills/` / `.agents/skills/` / `.gemini/skills/`)
@@ -727,7 +802,7 @@ flowchart TD
     subgraph S3["Fase de Verificação & Testes"]
         E -->|"DDL Gerada"| G["migration-verifier<br/>(Subagente)"]
         F -->|"Teste Gerado"| H["conftest.py / SQLite async<br/>(Suíte de Testes)"]
-        G & H --> I["/verification<br/>(Superpowers)"]
+        G & H --> I["/verification-before-completion<br/>(Superpowers)"]
     end
 
     subgraph S4["Fase de Fechamento & Grafo"]
@@ -745,6 +820,38 @@ flowchart TD
 | **`/writing-plans` ➔ `/subagent-driven-development` (Superpowers)**   | Plano ➔ Delegação Paralela     | O plano cirúrgico é executado através de subagentes isolados para cada tarefa, mantendo a janela de contexto limpa e isolada para cada modificação.                                                                   |
 | **`/create-migration` (Domínio) ➔ `migration-verifier` (Subagente)** | DDL ➔ Auditoria em Background    | A skill de domínio gera a migração Alembic defensiva (checando`has_table`/`has_column`) e dispara o subagente auditor em background com contexto zerado para validação.                                           |
 | **`/gen-route-test` (Domínio) ➔ `conftest.py` (Suíte de Testes)**   | Rota FastAPI ➔ Isolamento SQLite | A skill gera os testes de rotas acoplados às fixtures assíncronas do`conftest.py`, aplicando `dependency_overrides` no `get_uow` com SQLite in-memory determinístico.                                             |
+
+---
+
+#### 4.3 Ecossistema de Extensões Externas & Servidores MCP Especializados
+
+Além das skills nativas e processuais, o Harness se integra ao ecossistema de ferramentas externas, servidores MCP (*Model Context Protocol*) e CLIs de alta especialização para elevar a precisão técnica e eliminar alucinações:
+
+| Extensão / Ferramenta | Protocolo / Tipo | Gatilhos & Missão no Fluxo | Benefício Arquitetural no Harness |
+| :--- | :--- | :--- | :--- |
+| **Context7 (`context7-mcp`)** | Servidor MCP | Pesquisa de bibliotecas, APIs e frameworks modernos (`resolve-library-id`, `query-docs`). | Injeta documentação oficial viva e tipada no contexto, impedindo que o agente alucine APIs obsoletas de bibliotecas (Next.js 15, FastAPI, Tailwind v4). |
+| **Chrome DevTools (`chrome-devtools`)** | Servidor MCP | Inspeção ao vivo de runtime, rede, performance (Core Web Vitals), acessibilidade (`a11y-debugging`), heap memory leaks (`memory-leak-debugging`) e cookies (`cookie-debugging`), **sempre em perfil isolado (`--user-data-dir`)** — nunca acoplado a perfil pessoal/produção. | Permite ao agente auditar interfaces web, payloads HTTP e métricas de renderização em navegadores reais sem risco de vazamento de sessões ou credenciais do usuário. |
+| **MCPs Visuais / Canvas** *(ex.: CollabDraw)* | Servidor MCP | Criação e leitura programática de diagramas arquiteturais, fluxos e wireframes colaborativos em canvas vetorial. | Permite prototipar topologias, fluxos de domínio e rascunhos visuais diretamente do harness sem acoplamento a um único fornecedor. |
+| **Scrapling (`scrapling-official`)** | Skill / CLI Python | Web scraping adaptativo, bypass de anti-bots (Cloudflare Turnstile, Altcha), stealth browsing e renderização JS. | Extração automatizada e indetectável de dados web externos quando APIs oficiais não estão disponíveis, sem ser bloqueado por WAFs. |
+| **Mobbin (`mobbin`)** | Plugin / Skill | Benchmarks visuais de UI/UX reais de mercado para iOS, Android e Web. | Base empírica de produtos reais para desenhar fluxos de onboarding, autenticação, checkout e configurações sem criar interfaces genéricas. |
+| **Genjutsu Suite (`genjutsu`, `cast`, `paint`, `bunshin`)** | Plugin / Skills | Direção de arte anti-AI-slop, micro-interações, efeitos visuais avançados e creative coding em CSS/GSAP/Three.js. | Eleva interfaces além de templates genéricos, criando wow-factor visual alinhado a Motion Design e Tokens. |
+| **Reverse Engineer Anything & Reversa (`reversa`, `reverse-engineer-anything`)** | Skills / Ferramentas | Engenharia reversa de binários nativos, firmwares, apps Electron/JS empacotados e análise forense de monolitos legados. | Extração de especificações e feature maps de artefatos compilados ou bases legadas sem documentação prévia. |
+| **Vídeo Programático (`remotion-best-practices`, `video-use`)** | Skills Especializadas | Criação programática de vídeo em React (Remotion) e edição/transcrição/legendagem conversacional de vídeo. | Automação completa de pipelines de vídeo para marketing, tutoriais de produto e apresentações técnicas. |
+
+#### 4.4 O Padrão Arquitetural MCP (revisão `2026-07-28`) e Transports Contemporâneos
+
+O **Model Context Protocol (MCP)** é o padrão aberto universal da indústria para conectar modelos de linguagem a ferramentas, dados e serviços externos. O MCP é versionado por data (`YYYY-MM-DD`); a revisão **current** é `2026-07-28` (fonte: https://modelcontextprotocol.io/specification/versioning, acesso em 2026-12-07). O Harness adota os seguintes princípios de engenharia MCP:
+
+1. **Transports Canônicos:**
+   - **`stdio` (Standard Input/Output):** Transporte local primário para processos subprocessos na mesma máquina (scripts Python, executáveis Node.js/Rust, CLI wrappers). Baixíssima latência e isolamento seguro de processo sem abertura de portas de rede.
+   - **Streamable HTTP:** Transporte para servidores MCP remotos ou desacoplados em contêineres e clusters de nuvem. O antigo HTTP+SSE é legado (deprecated desde `2025-03-26`); não o use em servidores novos.
+   - **Deprecações da revisão `2026-07-28`:** Roots, Sampling, Logging e Dynamic Client Registration. Logue em `stderr` (stdio) ou OpenTelemetry e prefira Client ID Metadata Documents (fonte: https://modelcontextprotocol.io/specification/2026-07-28/deprecated, acesso em 2026-12-07).
+2. **Primitivas Fundamentais de MCP:**
+   - **Tools (Ferramentas):** Funções computacionais executáveis com schemas JSON rigorosamente tipados que o agente invoca de forma determinística.
+   - **Resources (Recursos):** Dados contextuais somente-leitura anexáveis dinamicamente à memória de trabalho do modelo (arquivos, logs, registros de banco).
+   - **Prompts (Modelos de Interação):** Templates estruturados e reutilizáveis guiando o modelo em tarefas canônicas especializadas.
+3. **Lazy-Loading de Ferramentas e Otimização de Janela de Contexto:**
+   - Em ecossistemas com múltiplos servidores e dezenas de ferramentas, injetar antecipadamente todos os schemas de ferramentas consome até 30% do orçamento de tokens da sessão. O Harness adota resolução preguiçosa (no Claude Code, o *tool search* nativo, ligado por padrão, carrega schemas MCP sob demanda; fonte: https://code.claude.com/docs/en/mcp, acesso em 2026-12-07), preservando o contexto ativo para o código real.
 
 ---
 
@@ -812,9 +919,11 @@ O comando de infraestrutura `make setup-gemini-hook` configura o script Bash no 
 - **Validação & Formatação de Código**: Dispara `make format && make lint` (`Ruff`) para garantir zero desvios de código.
 - **Auto-Staging Transparente de Memórias**: O hook varre os diretórios de memória do repositório (`.gemini/memory/team/` e `.claude/memory/team/`) em busca de modificações não estagiadas ou novos arquivos criados durante a sessão do agente e executa compulsoriamente `git add` nesses arquivos antes que o commit seja finalizado.
 
-##### 2. Comando Nativo OpenClaude `/memory-sync-setup`
+##### 2. Comando OpenClaude `/memory-sync-setup`
 
-O OpenClaude fornece o comando nativo `/memory-sync-setup`, responsável por vincular o repositório local à memória global do assistente. Ao ser executado, ele:
+> **Não verificado** na documentação oficial: trate como específico do fork OpenClaude. No Claude Code, prefira o *auto memory* nativo em `~/.claude/projects/<projeto>/memory/` (compartilhado entre worktrees do mesmo repositório, `MEMORY.md` carregado até 200 linhas/25 KB, controlado por `autoMemoryEnabled` e relocável com `autoMemoryDirectory`; fonte: https://code.claude.com/docs/en/memory, acesso em 2026-12-07). Os scripts `cp` + pre-commit ficam para o Gemini CLI.
+
+O comando `/memory-sync-setup`, responsável por vincular o repositório local à memória global do assistente. Ao ser executado, ele:
 
 - Registra os ganchos de sincronização de memória no arquivo de configuração do repositório (`.claude/settings.json`).
 - Garante que alterações feitas em memórias globais durante a sessão do assistente sejam imediatamente espelhadas na pasta de memórias do projeto local (`.claude/memory/team/`).
@@ -913,7 +1022,7 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Write|Edit|Grep",
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|Grep|Glob|Bash",
         "hooks": [
           {
             "type": "command",
@@ -939,7 +1048,7 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/<SEU_USER>/.local/bin/graphify hook-guard search"
+            "command": "$HOME/.local/bin/graphify hook-guard search"
           }
         ]
       },
@@ -948,7 +1057,7 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/<SEU_USER>/.local/bin/graphify hook-guard read"
+            "command": "$HOME/.local/bin/graphify hook-guard read"
           }
         ]
       }
@@ -959,8 +1068,8 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "(jq -r '.tool_response.filePath // .tool_input.file_path' | grep -E '\\.py$' && make format && make lint) || true",
-            "statusMessage": "Formatando e corrigindo lint com Ruff..."
+            "command": "(jq -r '.tool_response.filePath // .tool_input.file_path' | grep -E '\\.py$' && make format) || true",
+            "statusMessage": "Formatando código com Ruff..."
           }
         ]
       },
@@ -969,8 +1078,19 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(jq -r \".tool_response.filePath // .tool_input.file_path\"); if echo \"$FILE\" | grep -q \"\\.graphifyignore$\"; then /Users/<SEU_USER>/.local/bin/graphify extract . --force --code-only; elif echo \"$FILE\" | grep -qE \"\\.(py|ts|js|go|rs|java|php|cs)$\"; then /Users/<SEU_USER>/.local/bin/graphify update .; fi || true",
-            "statusMessage": "Atualizando grafo de conhecimento com Graphify..."
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" mark",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/.agents/ai-guides/templates/harness/graphify_sync.py\" flush --background --prune-cache",
+            "statusMessage": "Disparando atualização assíncrona do Grafo de Conhecimento em background..."
           }
         ]
       }
@@ -981,29 +1101,123 @@ O arquivo `.claude/settings.json` define a interceptação determinística de fe
 
 > ⚠️ **Substituição Obrigatória**: Substitua `/Users/<SEU_USER>/` pelo caminho real do seu usuário. Para encontrar o path correto do graphify: `which graphify`.
 
+##### 6.1.1 Catálogo de Eventos e Tipos de Hook
+
+O blueprint usa só `PreToolUse`/`PostToolUse`, mas o Claude Code expõe 34 eventos e 5 tipos de handler (`type`: `command`, `http`, `mcp_tool`, `prompt`, `agent`) (fonte: https://code.claude.com/docs/en/hooks, acesso em 2026-12-07). Os mais úteis num harness:
+
+| Evento | Uso típico no harness |
+| :--- | :--- |
+| `SessionStart` / `SessionEnd` | Carregar contexto e modos (`token_economy_runtime.py`); checkpoint ao encerrar (`session_summary.py`) |
+| `UserPromptSubmit` | Injetar contexto ou bloquear prompt |
+| `PreToolUse` / `PermissionRequest` | Bloquear ou decidir permissão antes da ferramenta |
+| `PostToolUse` / `PostToolUseFailure` | Lint/format, `graphify_sync.py mark`; reagir a falhas |
+| `SubagentStart` / `SubagentStop` | Propagar modos ao subagente; validar o handoff |
+| `PreCompact` / `PostCompact` | Checkpoint antes da compactação (`pre_compact.py`) |
+| `Stop` | Flush do grafo, notificação de fim de turno |
+| `InstructionsLoaded` / `ConfigChange` | Auditar quais `CLAUDE.md`/regras e configurações foram carregadas ou alteradas |
+| `WorktreeCreate` / `WorktreeRemove` | Substituir a criação/remoção padrão de worktrees |
+
 ---
 
 ##### Scripts de Governança do Harness (`.claude/`)
 
 Além do `settings.json`, o diretório `.claude/` contém scripts Bash que são invocados pelos hooks acima. Eles devem ser criados na raiz de `.claude/` e ter permissão de execução (`chmod +x`):
 
-**`.claude/protect-secrets.sh`** — Bloqueia leitura de arquivos sensíveis:
+**`.claude/protect-secrets.sh`** — Bloqueia leitura de arquivos sensíveis pelas ferramentas de arquivo:
+
+> ⚠️ **Contrato de bloqueio (PreToolUse):** use `exit 2` com motivo no stderr, ou JSON `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}`. `{"continue": false}` **não** bloqueia a ferramenta: encerra o agente inteiro (fonte: https://code.claude.com/docs/en/hooks, acesso 2026-12). O matcher cobre `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` (caminho ou padrão) e `Bash` (comando, ex.: `cat .env`). Sem `jq`, ou com entrada que não é JSON válido, bloqueia tudo (fail-closed) e exibe o comando de instalação. Combine com `permissions.deny` (ex.: `"Read(./.env*)"`) e o sandbox nativo como segunda camada.
 
 ```bash
 #!/bin/bash
-input=$(cat)
-file_path=$(echo "$input" | jq -r '.tool_input.file_path // .tool_input.filePath // .tool_input.path // empty' 2>/dev/null)
-
-if [ -n "$file_path" ]; then
-  if echo "$file_path" | grep -v "protect-secrets" | grep -q -i -E '\.env|/secrets/|key\.pem$|id_rsa$'; then
-    echo '{"continue": false, "stopReason": "Acesso bloqueado em arquivos confidenciais (.env, secrets, chaves)."}'
-    exit 0
-  fi
+# Fonte canônica: templates/harness/protect-secrets.sh (guia-construcao-harness.md §6.1) — instalado em .claude/ pelo /setup
+# Fail-closed: sem jq, com entrada vazia ou com entrada que o jq não consegue parsear, o hook bloqueia.
+# Campos de caminho: file_path, filePath, path, notebook_path, glob e pattern do Glob. Campos de comando/conteúdo: command e pattern do Grep.
+# Limites conhecidos (denylist, não sandbox; o sandbox ai-jail cobre os casos abaixo):
+#   - truques de expansão de shell não são detectados: .e""nv, .e\nv, .[e]nv, .en?, {.env,x}
+#   - .env e id_rsa/ed25519/ecdsa/dsa bloqueiam por substring (superconjunto do hook anterior): .envs/, .env2, myid_rsa e
+#     também src/.environment e foo.envoy (falso-positivo aceito). Em comando, jq .env e {{.Config.Env}} também bloqueiam.
+#   - exceções de código, só no command e no pattern do Grep (nunca em caminhos): process.env e import.meta.env
+#     (sozinhos, .UPPER_CASE ou [...]), os.environ e Rails.env. Em comando, process.env.LOCAL também passa.
+#   - .env.example|sample|template e id_*.pub só são liberados quando o nome termina ali
+#     (cat .env.example*, .env.example/x e id_rsa$IFS.pub bloqueiam).
+#   - .key só bloqueia em campo de caminho ou em token de comando com barra (cat ~/certs/server.key); "cat server.key" sem barra passa.
+#   - o campo pattern do Grep é regex de conteúdo, então buscar o texto ".env" também bloqueia (falso-positivo aceito)
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq não encontrado: o protect-secrets precisa dele para ler a entrada do hook. Instale com: brew install jq (macOS) ou apt-get install jq (Linux)." >&2
+  exit 2
 fi
 
-if echo "$input" | grep -v "protect-secrets" | grep -q -i -E '"(file_path|filePath|path)":\s*"[^"]*(\\.env|/secrets/|key\.pem|id_rsa)'; then
-  echo '{"continue": false, "stopReason": "Acesso bloqueado em arquivos confidenciais (.env, secrets, chaves)."}'
-  exit 0
+input=$(cat)
+# Entrada vazia ou só com espaços: nada para inspecionar, então bloqueia (fail-closed).
+if [ -z "$(printf '%s' "$input" | tr -d '[:space:]')" ]; then
+  echo "Entrada vazia no hook: bloqueando por segurança (fail-closed)." >&2
+  exit 2
+fi
+
+falha_json() {
+  echo "Entrada do hook não é JSON válido: bloqueando por segurança (fail-closed)." >&2
+  exit 2
+}
+
+# Campos de caminho (inclui o pattern do Glob, que é padrão de arquivo).
+caminhos=$(printf '%s' "$input" | jq -r '[.tool_input.file_path, .tool_input.filePath, .tool_input.path, .tool_input.notebook_path, .tool_input.glob, (if .tool_name == "Glob" then .tool_input.pattern else null end)] | map(select(. != null)) | join("\n")' 2>/dev/null) || falha_json
+# Campos de comando/conteúdo (command e o pattern do Grep).
+comando=$(printf '%s' "$input" | jq -r '[.tool_input.command, (if .tool_name == "Glob" then null else .tool_input.pattern end)] | map(select(. != null)) | join("\n")' 2>/dev/null) || falha_json
+
+# T: fim de token (espaço, aspas, operador/separador de shell, '/', '*', crase) ou fim de linha.
+T="[[:space:]\"';|&()<>\`/*]"
+# TOKEN: caractere de token de comando; '/' fica dentro do token (cat ~/certs/server.key é um token só).
+TOKEN="[^[:space:]\"';|&()<>\`]"
+# FIM: fim de nome para as liberações; sem '*', '?', '[', '/', '$' e '{', senão .env.example*, .env.example/x
+# ou id_rsa$IFS.pub seriam liberados e expandiriam para o arquivo real.
+FIM="[[:space:]\"';|&()<>\`]"
+
+# Exceções de código, só para command/pattern do Grep e sobre o texto original (antes do lowercase).
+excecoes_de_codigo() {
+  printf '%s\n' "$1" \
+    | sed -E 's/(^|[^[:alnum:]_.-])(process|import\.meta)\.env\.[A-Z_][A-Z0-9_]*/\1/g' \
+    | sed -E 's#(^|[^[:alnum:]_.-])(process|import\.meta)\.env(\[|'"$T"'|$)#\1\3#g' \
+    | sed -E 's/(^|[^[:alnum:]_.-])(os\.environ|Rails\.env)([^[:alnum:]_]|$)/\1\3/g'
+}
+
+# Põe em minúsculas (APFS/NTFS são case-insensitive) e libera .env.example|sample|template e id_*.pub só quando o nome termina ali.
+normaliza() {
+  printf '%s\n' "$1" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E "s#\.env\.(example|sample|template)(${FIM}|\$)#\\2#g" \
+    | sed -E "s#id_(rsa|ed25519|ecdsa|dsa)[[:alnum:]_.-]*\.pub(${FIM}|\$)#\\2#g"
+}
+
+bloqueia() { printf '%s\n' "$1" | grep -qiE "$2"; }
+
+# .env por substring, como o hook anterior (.envs/, .env2, prod.env.local, .envrc). envelope passa (sem ponto).
+ENV_ARQUIVO='\.env'
+# Chaves privadas por substring (os .pub já saíram em normaliza): id_rsa, myid_rsa, id_rsa.old, id_ed25519_github.
+CHAVE_PRIVADA='id_(rsa|ed25519|ecdsa|dsa)'
+# Certificados (server.pem, x.p12, x.pfx) em qualquer campo.
+CERTIFICADO='\.(pem|p12|pfx)'
+# .key em campo de caminho (certs/x.key). Em comando, só com barra no mesmo token (cat ~/certs/server.key).
+CHAVE_CAMINHO='\.key([^[:alnum:]]|$)'
+CHAVE_EM_TOKEN="/${TOKEN}*\.key([^[:alnum:]]|\$)"
+# Credenciais de registro de pacotes.
+REGISTRO='(^|[^[:alnum:].])\.(npmrc|netrc)([^[:alnum:]]|$)'
+# Diretório secrets/ (mysecrets/ continua livre).
+DIR_SECRETS='(^|[^[:alnum:]])secrets/'
+
+caminhos=$(normaliza "$caminhos")
+comando=$(normaliza "$(excecoes_de_codigo "$comando")")
+
+bloqueado=""
+for padrao in "$ENV_ARQUIVO" "$CHAVE_PRIVADA" "$CERTIFICADO" "$REGISTRO" "$DIR_SECRETS"; do
+  bloqueia "$caminhos" "$padrao" && bloqueado=1
+  bloqueia "$comando" "$padrao" && bloqueado=1
+done
+bloqueia "$caminhos" "$CHAVE_CAMINHO" && bloqueado=1
+bloqueia "$comando" "$CHAVE_EM_TOKEN" && bloqueado=1
+
+if [ -n "$bloqueado" ]; then
+  echo "Acesso bloqueado em arquivos confidenciais (.env, secrets, chaves)." >&2
+  exit 2  # exit 2 bloqueia só a ferramenta; {"continue": false} encerraria o Claude inteiro
 fi
 
 exit 0
@@ -1016,7 +1230,18 @@ exit 0
 # verify-semver.sh
 # Garante de forma automatizada que a versão SemVer seja atualizada antes de realizar merges ou pushes na branch main / develop
 
-COMMAND=$(jq -r '.tool_input.command // empty' 2>/dev/null)
+INPUT_DATA=""
+if [ ! -t 0 ]; then
+    INPUT_DATA=$(cat 2>/dev/null)
+fi
+
+COMMAND=""
+if command -v jq >/dev/null 2>&1; then
+    COMMAND=$(echo "$INPUT_DATA" | jq -r '.tool_input.command // empty' 2>/dev/null)
+fi
+if [ -z "$COMMAND" ] && [ -n "$INPUT_DATA" ]; then
+    COMMAND=$(echo "$INPUT_DATA" | grep -oE '"command"[[:space:]]*:[[:space:]]*"[^"]+"' 2>/dev/null | head -n 1 | cut -d'"' -f4)
+fi
 
 if [ -z "$COMMAND" ]; then
     exit 0
@@ -1082,32 +1307,56 @@ if [ "$IS_PUSH_PROTECTED" = true ] || [ "$IS_MERGE_INTO_PROTECTED" = true ]; the
         exit 0
     fi
 
-    VERSION_LOCAL=""
-    VERSION_BASE=""
+    # Coleta manifestos candidatos (raiz e subpastas comuns / monorepos)
+    MANIFEST_CANDIDATES=("pyproject.toml" "package.json" "VERSION" "Cargo.toml" "backend/pyproject.toml" "frontend/package.json" "api/pyproject.toml" "web/package.json" "app/pyproject.toml")
 
-    # 1. Python (pyproject.toml)
-    if [ -f "$ROOT_DIR/pyproject.toml" ]; then
-        # Lê a versão da branch que está sendo promovida/mergeada
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^version =" "$ROOT_DIR/pyproject.toml" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+    # Inclui manifestos rastreados pelo git em subdiretórios
+    for extra_manifest in $(git ls-files "*pyproject.toml" "*package.json" "*Cargo.toml" 2>/dev/null | grep -vE "^(\.venv|venv|node_modules|vendor)/" | head -n 10); do
+        [ -n "$extra_manifest" ] && MANIFEST_CANDIDATES+=("$extra_manifest")
+    done
 
-        VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d'"' -f2)
-        [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:pyproject.toml" 2>/dev/null | grep -E "^version =" | head -n 1 | cut -d"'" -f2)
-    # 2. Node / Angular (package.json)
-    elif [ -f "$ROOT_DIR/package.json" ]; then
-        VERSION_LOCAL=$(git show "${REF_TO_CHECK}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-        [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/package.json" 2>/dev/null)
+    for REL_MANIFEST in "${MANIFEST_CANDIDATES[@]}"; do
+        [ ! -f "$ROOT_DIR/$REL_MANIFEST" ] && continue
 
-        VERSION_BASE=$(git show "${BASE_REF}:package.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
-    fi
+        VERSION_LOCAL=""
+        VERSION_BASE=""
 
-    if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
-        MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em pyproject.toml ou package.json."
-        echo "{\"continue\": false, \"stopReason\": \"$MSG\"}"
-        exit 0
-    fi
+        case "$REL_MANIFEST" in
+            *pyproject.toml|*Cargo.toml)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E "^\s*version =" "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d"'" -f2)
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d'"' -f2)
+                [ -z "$VERSION_BASE" ] && VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E "^\s*version =" | head -n 1 | cut -d"'" -f2)
+                ;;
+            *package.json)
+                if command -v jq >/dev/null 2>&1; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                    [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ] && VERSION_LOCAL=$(jq -r '.version // empty' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | jq -r '.version // empty' 2>/dev/null)
+                fi
+                if [ -z "$VERSION_LOCAL" ] || [ "$VERSION_LOCAL" = "null" ]; then
+                    VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                    [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(grep -E '"version"' "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | head -n 1 | cut -d'"' -f4)
+                    VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | grep -E '"version"' | head -n 1 | cut -d'"' -f4)
+                fi
+                ;;
+            *VERSION)
+                VERSION_LOCAL=$(git show "${REF_TO_CHECK}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                [ -z "$VERSION_LOCAL" ] && VERSION_LOCAL=$(head -n 1 "$ROOT_DIR/$REL_MANIFEST" 2>/dev/null | tr -d '[:space:]')
+
+                VERSION_BASE=$(git show "${BASE_REF}:${REL_MANIFEST}" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+                ;;
+        esac
+
+        if [ -n "$VERSION_LOCAL" ] && [ -n "$VERSION_BASE" ] && [ "$VERSION_BASE" != "null" ] && [ "$VERSION_LOCAL" = "$VERSION_BASE" ]; then
+            MSG="⚠️ [BLOQUEIO DE SEGURANÇA SEMVER]\n\nA versão ($VERSION_LOCAL) em ${REL_MANIFEST} na branch '${REF_TO_CHECK}' é idêntica à versão existente na branch base '${BASE_REF}' ($VERSION_BASE)!\n\nDetectamos $COMMITS_AHEAD novo(s) commit(s) sendo integrados.\nAntes de fazer merge ou push na branch protegida, você DEVE atualizar a versão SemVer (Patch, Minor ou Major) em ${REL_MANIFEST}."
+            printf '%b\n' "$MSG" >&2
+            exit 2  # bloqueia a ferramenta (git push/merge); stderr vai para o Claude
+        fi
+    done
 fi
 
 exit 0
@@ -1134,8 +1383,8 @@ if echo "$COMMAND" | grep -qE "git merge|git push.*main|git push.*develop|gh pr 
 
         if [ "$HAS_CODE_CHANGES" = true ] && [ "$HAS_DOCS_CHANGES" = false ]; then
             MSG="⚠️ [BLOQUEIO DE DOCUMENTAÇÃO] Alterações em src/ detectadas sem atualização de docs/. Atualize a documentação antes do merge."
-            echo "{\"continue\": false, \"stopReason\": \"$MSG\"}"
-            exit 0
+            echo "$MSG" >&2
+            exit 2
         fi
     fi
 fi
@@ -1180,8 +1429,7 @@ exit 0
 
 ## graphify (Knowledge Graph — Obrigatório)
 - **OBRIGATÓRIO**: rode `graphify query "<pergunta>"` ANTES de qualquer `Grep` ou `Glob`
-- Após alterações de código: `graphify update .`
-- Após alterações no `.graphifyignore`: `graphify extract . --force --code-only`
+- Sincronização do grafo: automática via o hook `graphify_sync.py` (marca no `PostToolUse`, consolida em background no `Stop`); não rode `graphify update .`/`extract` à mão em repositórios grandes.
 ```
 
 ##### Stub de `CLAUDE.md`
@@ -1206,7 +1454,7 @@ O Gemini CLI utiliza seu próprio arquivo de configuração com nomenclatura dif
   "general": {
     "enableNotifications": true,
     "plan": {
-      "directory": "docs/ai/plans/*"
+      "directory": "docs/ai/plans"
     }
   },
   "experimental": {
@@ -1217,13 +1465,9 @@ O Gemini CLI utiliza seu próprio arquivo de configuração com nomenclatura dif
     "autoMemory": true
   },
   "mcpServers": {
-    "sequential_thinking": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"]
-    },
     "context7": {
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp"]
+      "args": ["-y", "@upstash/context7-mcp@latest"]
     }
   },
   "hooks": {
@@ -1240,12 +1484,12 @@ O Gemini CLI utiliza seu próprio arquivo de configuração com nomenclatura dif
     ],
     "AfterTool": [
       {
-        "matcher": "write_file|edit_file",
+        "matcher": "write_file|replace",
         "hooks": [
           {
             "type": "command",
-            "command": "(jq -r \".tool_response.filePath // .tool_input.file_path\" | grep -E \"\\.(py|ts|js|go|rs|java|php|cs)$\" && graphify update .) || true",
-            "statusMessage": "Atualizando grafo de conhecimento com Graphify..."
+            "command": "ROOT=\"${GEMINI_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; python3 \"$ROOT/hooks/graphify_sync.py\" mark --auto-flush-debounce 15",
+            "statusMessage": "Marcando arquivo modificado para sincronização assíncrona do Graphify..."
           }
         ]
       }
@@ -1253,6 +1497,8 @@ O Gemini CLI utiliza seu próprio arquivo de configuração com nomenclatura dif
   }
 }
 ```
+
+> A ferramenta de edição do Gemini CLI se chama `replace` (não `edit_file`), por isso o matcher é `write_file|replace` (fonte: https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md, acesso em 2026-12-07). As chaves `general.plan.directory` (diretório, sem glob) e `experimental.worktrees`/`modelSteering`/`contextManagement`/`generalistProfile`/`autoMemory` (todas `false` por padrão e exigem restart) constam da referência oficial: https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md (acesso em 2026-12-07); as `experimental.*` podem mudar entre versões.
 
 ---
 
@@ -1417,12 +1663,33 @@ O `.ai-jail` usa formato **TOML** (não INI) e define quais diretórios o agente
 # Regenerar com: ai-jail --clean --init
 
 command = ["openclaude"]
+# ~/.claude.json e ~/.openclaude.json ficam fora de propósito: guardam config de MCP/trust, e gravá-los
+# permitiria registrar um MCP que roda fora do sandbox. O estado dessas sessões é efêmero dentro do jail.
 rw_maps = [
-    "~/.openclaude",
-    "~/.gemini",
-    "~/.claude",
+    "~/.claude/projects",
+    "~/.claude/todos",
+    "~/.claude/shell-snapshots",
+    "~/.claude/statsig",
+    "~/.claude/session-env",
+    "~/.claude/file-history",
+    "~/.claude/plans",
+    "~/.claude/tasks",
+    "~/.claude/history.jsonl",
+    "~/.openclaude/projects",
+    "~/.openclaude/todos",
+    "~/.openclaude/shell-snapshots",
+    "~/.openclaude/statsig",
+    "~/.openclaude/session-env",
+    "~/.openclaude/file-history",
+    "~/.openclaude/plans",
+    "~/.openclaude/tasks",
+    "~/.openclaude/history.jsonl",
+    "~/.gemini/tmp",
+    "~/.gemini/history",
+    "~/.gemini/projects",
+    "~/.gemini/tasks",
     "~/.cache",
-    "~/.local",
+    "~/.local/state/ai-guides",
 ]
 ro_maps = ["~/.gitconfig"]
 ```
@@ -1502,6 +1769,7 @@ As skills estendem o comportamento do agente com automações e procedimentos pa
 3. **Estrutura Obrigatória do Cabeçalho YAML (Frontmatter)**:
    - `name`: Identificador único da skill (kebab-case).
    - `description`: Descrição clara do propósito da skill e dos gatilhos precisos para sua invocação.
+   - Opcionais do Claude Code: `when_to_use`, `argument-hint`, `allowed-tools`, `disable-model-invocation` (só via `/nome`), `user-invocable: false` (só o modelo invoca), `context: fork` + `agent` (roda em subagente), `paths` (globs que ativam a skill), `hooks`, `model` e `effort`. As skills seguem o padrão aberto [Agent Skills](https://agentskills.io); fora do Claude Code (claude.ai, Skills API) só valem `name`, `description`, `license`, `compatibility`, `metadata` e `allowed-tools`, e campo extra gera erro no upload (fonte: https://code.claude.com/docs/en/skills, acesso em 2026-12-07). O Claude Code não descobre `.agents/skills/` nativamente; por isso os symlinks acima.
 
 4. **Template Padrão de `SKILL.md`**:
 
@@ -1598,13 +1866,13 @@ Utilize esta checklist para auditar e certificar se um repositório ou novo proj
 - [ ] Ferramenta `graphify` instalada e funcional na máquina de desenvolvimento.
 - [ ] Grafo inicial gerado em `graphify-out/graph.json`.
 - [ ] Arquivo `.graphifyignore` configurado omitindo diretórios temporários, testes e relatórios.
-- [ ] Hook `PostToolUse` configurado para executar `graphify update . &` em background após edições.
+- [ ] Hooks `graphify_sync.py mark` (`PostToolUse`) e `flush --background` (`Stop`) configurados; nenhum `graphify update .` síncrono em hook.
 - [ ] Diretriz "Graphify Before Grep/Glob" presente nas instruções e pronta para ser injetada em subagentes.
 
 ##### 📋 4. Taxonomia e Encadeamento de Skills (Pilar 4)
 
 - [ ] Skills do Framework Superpowers (`superpowers:*`) disponíveis no ambiente.
-- [ ] Skill `/grill-me` (Matt Pocock / Agentic Engineering) disponível para sabatina de especificações.
+- [ ] Skill `/grill-me` (Matt Pocock, `mattpocock-skills:*`) disponível para sabatina de especificações.
 - [ ] Skills de domínio criadas e versionadas em `.claude/skills/` (`create-migration`, `gen-route-test`, etc.).
 - [ ] Fluxo de transição entre `/brainstorming` -> `/grill-me` -> `/writing-plans` testado e validado.
 

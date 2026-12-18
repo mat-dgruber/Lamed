@@ -278,7 +278,12 @@ Utilize testes parametrizados para validar multiplas combinacoes de entrada, lim
     ],
 )
 def test_validacao_formato_email(client, email, expected_status):
+    # Arrange: cenário fornecido pelo parametrize (email, expected_status)
+
+    # Act
     response = client.post("/api/v1/auth/validate-email", json={"email": email})
+
+    # Assert
     assert response.status_code == expected_status
 ```
 
@@ -286,10 +291,14 @@ def test_validacao_formato_email(client, email, expected_status):
 
 ```php
 it('validates email formats on registration', function (string $email, int $expectedStatus) {
+    // Arrange: cenário fornecido pelo dataset (email, expectedStatus)
+
+    // Act
     $response = $this->postJson('/api/v1/auth/validate-email', [
         'email' => $email,
     ]);
 
+    // Assert
     $response->assertStatus($expectedStatus);
 })->with([
     ['valid.email@domain.com', 200],
@@ -298,3 +307,55 @@ it('validates email formats on registration', function (string $email, int $expe
     ['@domain.com', 422],
 ]);
 ```
+
+---
+
+## Testes de Integração Efêmeros com Testcontainers
+
+Para testes de integração confiáveis em `@pytest.mark.integration`, bancos em memória simplificados (como SQLite) mascaram comportamentos específicos de produção (tipos JSONB, locks de concorrência pessimista, extensions vetoriais pgvector ou isolamento RCSI).
+
+Adota-se o padrão **Testcontainers** (`testcontainers-python` / `testcontainers-php`):
+- **Contêineres Efêmeros e Determinísticos:** Sobe uma instância real de PostgreSQL, Redis ou Kafka via Docker gerenciada pelo próprio runner de teste.
+- **Ciclo de Sessão Rápido:** A instância do banco é inicializada uma única vez no escopo da sessão (`scope="session"`) aplicando migrations oficiais (Alembic/Flyway/Laravel), e cada teste opera sob transação limpa com rollback automático.
+- **Zero Mocks Mentirosos:** As queries, triggers, constraints de integridade e índices compostos são executados com 100% de paridade com o ambiente de produção.
+
+```python
+# conftest.py — pip install "testcontainers[postgres]" (o import antigo testcontainers.postgres está deprecado)
+import pytest
+from testcontainers.community.postgres import PostgresContainer
+
+@pytest.fixture(scope="session")
+def pg_url():
+    with PostgresContainer("postgres:17-alpine", driver="psycopg") as pg:
+        yield pg.get_connection_url()  # aplique as migrations aqui; rollback por teste em fixture function-scoped
+```
+
+> Fonte: https://testcontainers-python.readthedocs.io/en/latest/ e `testcontainers` 4.15.0 no PyPI (acesso em 2026-12-07).
+
+---
+
+## Testes Negativos de Limite & Contrato (HTTP 413/400 e OpenAPI Diff)
+
+Além do caminho feliz e de erros `401`/`403`/`404`/`422`, toda API HTTP deve manter testes automatizados para fronteiras de payload e regressão de contrato:
+
+- **Limites de Payload (`HTTP 413`) e Entrada Malformada (`HTTP 400`):** validar que payloads acima do teto configurado retornam `413 Payload Too Large` e corpos JSON inválidos retornam `400 Bad Request` no formato estruturado **RFC 9457** (`application/problem+json`, contendo `type`, `title`, `status`, `detail` sem stack trace).
+- **Regressão de Contrato OpenAPI no CI:** validar que o schema gerado em runtime (ex.: `app.openapi()` em Python/FastAPI ou equivalente da stack) não introduz breaking changes silenciosas em relação ao contrato versionado (`docs/api/openapi.json`).
+
+```python
+# Exemplo Python (FastAPI + TestClient) — teste negativo de limite e contrato RFC 9457
+def test_payload_acima_do_limite_retorna_413_rfc9457(client, auth_headers):
+    oversized_body = {"data": "x" * (2 * 1024 * 1024)}
+    response = client.post("/api/v1/orders", json=oversized_body, headers=auth_headers)
+    assert response.status_code == 413
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert {"type", "title", "status"} <= set(response.json().keys())
+```
+
+---
+
+## Deterministic Simulation Testing (DST) — Escopo Estrito
+
+**Deterministic Simulation Testing (DST)** substitui relógio, gerador pseudoaleatório e transporte de rede por implementações determinísticas controladas por uma `seed` fixa, permitindo reproduzir race conditions, partições e falhas em cascata de forma 100% repetível.
+
+- **Quando aplicar:** exclusivamente em **motores concorrentes e distribuídos** — filas com retry/backoff, locks distribuídos, transactional outbox/CDC, máquinas de estado concorrentes, agendadores e protocolos de consenso.
+- **Quando NÃO aplicar:** **nunca** em CRUDs simples, validações de formulário ou endpoints síncronos triviais (custo de modelagem desproporcional ao ganho; use testes unitários AAA + Testcontainers).

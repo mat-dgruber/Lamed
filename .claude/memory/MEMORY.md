@@ -1,0 +1,10 @@
+- [Antigravity persona](antigravity-persona.md) — recurring Sênior Full-Stack reviewer role, triggered by "Atue como o Antigravity".
+- [Antigravity audit deliverable format](antigravity-deliverable-format.md) — strict 5-section output contract for page audits.
+- [Antigravity audit delivery style](antigravity-delivery-style.md) — self-locate files in repo; default `token-economy on` + `stoneage ultra` per audit.
+- [Audit scope override](antigravity-audit-scope-override.md) — user can drop pillars mid-audit (e.g., tier/temas); surface drop in report, don't silently skip.
+- [Diff before full rewrite](diff-before-rewrite.md) — `git show HEAD:<path>` before `Write`-rewriting any .ts file; NG0304/NG0201 symptoms hide from tsc.
+- [Required themes](lamed-themes.md) — Lamed supports 4 themes: Claro, Escuro, Capycro, Alto Contraste.
+- [Static pages: sobre/apoie](lamed-static-pages-sobre-apoie.md) — no backend; team + copy hardcoded in TS/HTML; only MetaTagsService.
+- [Diff before full rewrite](feedback/diff-before-rewrite.md) — `git show HEAD:<path>` before Write-rewriting any .ts; NG0304/NG0201 hide from tsc.
+- [Commit pipeline (turbo-all)](feedback/commit-pipeline-turbo-all.md) — 4 phases: análise cíclica, commits atômicos, doc 10-seções em docs/commits/, relatório final.
+- [Scope confirmation](feedback/scope-out-of-sprint-confirmation.md) — item marcado "fora do escopo" não trazer de volta sem perguntar; oferecer sweep leve default.

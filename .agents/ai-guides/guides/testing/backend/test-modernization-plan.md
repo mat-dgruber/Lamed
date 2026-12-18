@@ -40,6 +40,7 @@ Uma suite de testes de backend moderna deve ser deterministica, rapida e indepen
 ### Abordagem em Python (FastAPI / SQLAlchemy / Tortoise / SQLModel)
 
 1. **SQLite in-memory com Rollback Transacional:**
+   Apenas para repositórios sem recursos específicos de SGBD. Para PostgreSQL/AlloyDB (JSONB, RLS, pgvector, locks) use Testcontainers com rollback por teste — ver [Testes de Integração Efêmeros com Testcontainers](test-writing-standards.md#testes-de-integração-efêmeros-com-testcontainers).
    Para testes de integracao leves, utilize uma conexao SQLite compartilhada por sessao de teste com transacoes aninhadas que executam `rollback` ao final de cada teste.
 
 ```python
@@ -186,7 +187,7 @@ it('dispatches welcome notification upon registration', function () {
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'John Doe',
         'email' => 'john@example.com',
-        'password' => 'SecurePass123!',
+        'password' => fake()->password(),
     ]);
 
     $response->assertStatus(201);
@@ -197,9 +198,4 @@ it('dispatches welcome notification upon registration', function () {
 
 ## Metas de Cobertura e Qualidade
 
-| Camada / Componente | Meta de Cobertura de Linhas | Foco Principal |
-| :--- | :--- | :--- |
-| **Domain Services e Use Cases** | $\ge 85\%$ | Regras de negocio, calculos e fluxos condicionais |
-| **Core Security, Auth e Permissoes** | $\ge 95\%$ | Hashing de senhas, geracao/validacao de tokens, RBAC/ABAC |
-| **Endpoints e Roteadores de API** | $\ge 80\%$ | Validacao de schemas, status codes HTTP e tratamento de excecoes |
-| **Data Repositories e Persistence Helpers** | $\ge 80\%$ | Queries parametrizadas, ordenacao, paginacao e transacoes |
+Metas por camada: ver [test-execution-guide.md](test-execution-guide.md#metas-de-cobertura-e-qualidade) (fonte única).

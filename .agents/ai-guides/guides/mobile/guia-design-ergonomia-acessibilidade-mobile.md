@@ -28,18 +28,11 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 
 Mais de 75% das interações em smartphones ocorrem com o uso de uma única mão, onde o polegar atua como o principal atuador motor.
 
-```text
-+-----------------------+
-|     ZONA DIFÍCIL      |  <-- Ações secundárias, configurações, perfis (topo da tela)
-|   (Alcance Máximo)    |
-+-----------------------+
-|     ZONA NATURAL      |  <-- Leitura e conteúdo informativo navegável
-|   (Alcance Confortável)|
-+-----------------------+
-|      ZONA FÁCIL       |  <-- Ações PRIMÁRIAS, botões de ação principal (CTA),
-|  (Alcance Imediato)   |      navegação por abas inferiores (Bottom Navigation)
-+-----------------------+
-```
+| Zona (topo → base) | Alcance do polegar | Uso recomendado |
+| :--- | :--- | :--- |
+| **Zona Difícil** (topo da tela) | Alcance máximo | Ações secundárias, configurações, perfis |
+| **Zona Natural** (centro) | Alcance confortável | Leitura e conteúdo informativo navegável |
+| **Zona Fácil** (base da tela) | Alcance imediato | Ações **primárias** (CTA) e navegação por abas inferiores (Bottom Navigation) |
 
 ### Regras de Ouro da Ergonomia Móvel:
 1. **Ações Críticas na Base:** O botão de ação primária (CTA), a barra de abas e os fluxos de confirmação devem sempre residir na **Zona Fácil** (inferior da tela).
@@ -66,6 +59,8 @@ O dedo humano não possui a precisão de um cursor de mouse. Quando um alvo de t
 Dispositivos modernos possuem recortes físicos intrusivos (Notch, Dynamic Island, câmeras sob a tela) e barras virtuais de navegação por gestos do sistema operacional.
 
 - **Nunca adote margens fixas em pixels:** O topo e a base da tela devem ser calculados dinamicamente via APIs de Safe Area.
+- **Edge-to-edge obrigatório no Android 16 (`targetSdk 36`):** o opt-out `windowOptOutEdgeToEdgeEnforcement` foi desativado; chame `enableEdgeToEdge()` e aplique `WindowInsets.safeDrawing` (Compose) para manter conteúdo e alvos de toque fora das barras do sistema. Fonte: [Behavior changes: Android 16](https://developer.android.com/about/versions/16/behavior-changes-16) (acesso em 2026-12-07).
+- **Liquid Glass no iOS 26+:** componentes padrão do sistema (barras, controles, navegação) adotam o material automaticamente; prefira-os a barras opacas customizadas e valide o contraste do conteúdo sob o material. Fonte: [Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/liquid-glass) (acesso em 2026-12-07).
 - **Tratamento de Teclado Virtual (Keyboard Insets):** Quando o teclado virtual abre, ele pode ocultar campos de formulário e botões de envio.
   - Utilize `KeyboardAvoidingView` com `behavior="padding"` (React Native / Expo).
   - Utilize `Modifier.imePadding()` (Jetpack Compose).
@@ -89,6 +84,8 @@ Todo componente interativo deve informar ao leitor de tela três elementos funda
 2. **Qual é o papel? (Role / Trait):** Se é um botão, link, checkbox, campo de texto ou cabeçalho.
 3. **Qual é o estado? (State / Value):** Se está selecionado, desativado, expandido ou carregando.
 
+> **Label in Name (WCAG 2.5.3, nível A):** o nome acessível deve conter o texto visível do controle; quem usa controle por voz fala o que vê. Por isso, nos exemplos abaixo, rótulo e texto visível coincidem. Fonte: [Understanding SC 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) (acesso em 2026-12-07).
+
 #### 5.1. React Native / Expo:
 ```tsx
 <Pressable
@@ -98,18 +95,17 @@ Todo componente interativo deve informar ao leitor de tela três elementos funda
   accessibilityState={{ disabled: isAddingToCart }}
   onPress={handleAddToCart}
 >
-  <Text>Comprar</Text>
+  <Text>Adicionar ao carrinho</Text>
 </Pressable>
 ```
 
 #### 5.2. SwiftUI (Apple / VoiceOver):
 ```swift
 Button(action: handleAddToCart) {
-    Text("Comprar")
+    Text("Adicionar ao carrinho")
 }
 .accessibilityLabel("Adicionar ao carrinho")
 .accessibilityHint("Adiciona o produto selecionado ao seu carrinho de compras")
-.accessibilityAddTraits(.isButton)
 .disabled(isAddingToCart)
 ```
 
@@ -119,12 +115,11 @@ Button(
     onClick = handleAddToCart,
     enabled = !isAddingToCart,
     modifier = Modifier.semantics {
-        role = Role.Button
         contentDescription = "Adicionar ao carrinho"
         stateDescription = if (isAddingToCart) "Carregando" else "Disponível"
     }
 ) {
-    Text("Comprar")
+    Text("Adicionar ao carrinho")
 }
 ```
 
@@ -137,7 +132,7 @@ Semantics(
   hint: 'Adiciona o produto selecionado ao seu carrinho de compras',
   child: ElevatedButton(
     onPressed: isAddingToCart ? null : handleAddToCart,
-    child: const Text('Comprar'),
+    child: const Text('Adicionar ao carrinho'),
   ),
 )
 ```

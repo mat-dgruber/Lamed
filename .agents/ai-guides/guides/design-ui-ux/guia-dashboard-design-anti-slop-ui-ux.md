@@ -48,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: dashboard-anti-slop
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: DASH-01
@@ -56,8 +56,15 @@ heuristics:
     when: "! test -f .agents/rules/dashboard-anti-slop.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" .agents/rules/dashboard-anti-slop.md
-    verify: "grep -q 'Hierarquia 1+N' .agents/rules/dashboard-anti-slop.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" > .agents/rules/dashboard-anti-slop.md
+    update: |
+      if test -f .agents/rules/dashboard-anti-slop.md && grep -q '<!-- Fonte canônica:' .agents/rules/dashboard-anti-slop.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/dashboard-anti-slop.md || ! grep -q '^paths:' .agents/rules/dashboard-anti-slop.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" > .agents/rules/dashboard-anti-slop.md
+      fi
+      if test -f .claude/rules/dashboard-anti-slop.md && grep -q '<!-- Fonte canônica:' .claude/rules/dashboard-anti-slop.md && ! grep -q '^paths:' .claude/rules/dashboard-anti-slop.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/dashboard-anti-slop.md" .claude/rules/dashboard-anti-slop.md
+      fi
+    verify: "grep -q 'Hierarquia 1+N' .agents/rules/dashboard-anti-slop.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/dashboard-anti-slop.md"
 
   - id: DASH-02
     title: AGENTS.md referencia o guia
@@ -361,6 +368,15 @@ Intervalo: 01/08/2026 – 31/08/2026 • Atualizado há 4 min
 R$ 54.200,00  ↑ 12,0% MoM  [ ~~~~~/\_/\  Sparkline ]
 ```
 
+##### 📊 Princípios de Edward Tufte para Dashboards Executivos de Alta Densidade
+
+1. **Maximização do Data-Ink Ratio:** Elimine todo pixel de "tinta" que não transmita dados. Remova linhas de grade pesadas, bordas grossas decorativas, efeitos 3D e sombras projetadas gigantes. O que comunica é a variação dos números, não o contêiner.
+2. **Small Multiples (Múltiplos Pequenos):** Em vez de sobrecarregar um único gráfico gigante com 8 linhas multicoloridas sobrepostas (gerando confusão cognitiva), desdobre os dados em uma grade de pequenos micrográficos idênticos com o mesmo eixo de escala, permitindo comparação visual instantânea entre categorias.
+3. **Métrica Contextual Completa (Tríade Informativa):** Todo indicador executivo deve responder a 3 perguntas essenciais:
+   - *Onde estamos?* (Valor absoluto atual formatado com `tabular-nums`).
+   - *Para onde vamos e comparado a quê?* ($\Delta$ contextual vs. período anterior, ex.: $\uparrow 4,2\%\text{ MoM}$).
+   - *Estamos dentro do esperado?* (Linha de meta ou indicador de conformidade com SLA).
+
 ---
 
 ### 🔢 3. Tipografia Tabular (`tnum`) e Prevenção de Tremor de Dados
@@ -475,35 +491,32 @@ Data Table Canônica (Transações, Solicitações, Auditoria Detalhada)
 
 ### 🪞 6. Integração com Liquid Glass & Design System Corporativo
 
-Quando o dashboard é inserido em ecossistemas de alta fidelidade visual (como o padrão **Executive Liquid Glass** adotado no MonFinTrack e CPB Design System), os cartões de métrica devem harmonizar elegância e rigor funcional:
+Quando o dashboard é inserido em ecossistemas de alta fidelidade visual (como o padrão **Executive Liquid Glass** adotado no CPB Design System), os cartões de métrica devem harmonizar elegância e rigor funcional:
 
 ```scss
 // Tokenização de Cards no estilo Liquid Glass Executivo
+// Tokens e filtro SVG de guia-liquid-glass-refracao-optica-web.md (§2-§4); o tema escuro
+// troca os valores dos tokens em .theme-dark, sem cores literais no componente.
 .executive-kpi-card {
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  box-shadow:
-    0 1px 2px 0 rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+  background-color: var(--liquid-glass-surface);
+  backdrop-filter: url(#liquid-glass-subtle) blur(3px) saturate(160%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--liquid-glass-specular-glow), var(--liquid-glass-ambient-shadow);
   transition:
     border-color 200ms ease,
     transform 150ms ease;
 
   &:hover {
-    border-color: rgba(59, 130, 246, 0.4);
+    border-color: var(--border-focus);
   }
 }
 
-:host-context(.dark) .executive-kpi-card {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 1px 2px 0 rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
-
-  &:hover {
-    border-color: rgba(96, 165, 250, 0.3);
+// Safety checks da §5 do guia Liquid Glass: fundo sólido como fallback
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .executive-kpi-card {
+    background-color: var(--surface-card);
+    backdrop-filter: none;
+    border-color: var(--border-strong);
   }
 }
 ```
@@ -523,7 +536,7 @@ Dashboards falham frequentemente em auditorias de acessibilidade digital por uti
 
 #### 2. Critério 1.4.3 e 1.4.6 (Contraste Mínimo e Aprimorado - AA e AAA)
 
-- Textos grandes de KPIs (`>= 24px` ou `>= 18.5px bold`): Razão de contraste mínima de **4.5:1** (AAA requer **7:1**).
+- Textos grandes de KPIs (`>= 24px` ou `>= 18.66px bold`): Razão de contraste mínima de **3:1** (AA, 1.4.3) e **4.5:1** (AAA, 1.4.6). Política CPB recomenda 4.5:1 mesmo em texto grande (fonte: https://www.w3.org/TR/WCAG22/#contrast-minimum, acesso em 2026-12-06).
 - Labels auxiliares (`11px` a `13px`): Razão de contraste mínima de **4.5:1** (AA) e **7:1** (AAA). Evite tons excessivamente esmaecidos como `text-slate-300` sobre fundo branco.
 
 #### 3. Exemplo Semântico com Suporte a Screen Readers
@@ -533,9 +546,15 @@ Dashboards falham frequentemente em auditorias de acessibilidade digital por uti
   class="kpi-delta flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
 >
   <span aria-hidden="true">↑ 8,4%</span>
-  <span class="sr-only">Aumento de 8 vírgula 4 por cento em relação a Julho de 2026</span>
+  <span class="sr-only">Aumento de 8,4% em relação a Julho de 2026</span>
 </div>
 ```
+
+#### 4. Gráficos (1.4.1 e 1.4.11)
+
+- Séries distinguíveis por cor **e** por padrão, marcador ou rótulo direto (1.4.1); linhas, barras e marcadores com contraste ≥ 3:1 contra o fundo adjacente (1.4.11, Nível AA). Fonte: https://www.w3.org/TR/WCAG22/#use-of-color e https://www.w3.org/TR/WCAG22/#non-text-contrast (acesso em 2026-12-07).
+- `<svg>` do gráfico com `role="img"` e `aria-label` resumindo a tendência (ex.: "Receita cresce 12% de jan a jul"), para o leitor de tela não percorrer cada nó (https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/img_role, acesso em 2026-12-07).
+- Botão "Ver como tabela" que exibe uma `<table>` equivalente com os mesmos dados do gráfico.
 
 ---
 
@@ -669,6 +688,9 @@ Antes de publicar qualquer painel ou tela analítica, submeta o código à lista
 | **Dígitos Numéricos**      | Numerais com larguras proporcionais variadas.                   | Tipografia estritamente tabular (`tabular-nums` / `font-feature-settings: 'tnum'`).                    |
 | **Micrográficos**          | Apenas uma badge colorida dizendo `+12%`.                       | **Sparkline vetorial leve** revelando a tendência e dispersão do dado.                                 |
 | **Textos de Saudação**     | _"Bem-vindo de volta, João! 👋"_ ocupando o topo.               | Cabeçalho analítico objetivo com intervalo e data de atualização.                                      |
+| **Eyebrows & Status Chips**| Sub-cabeçalhos `ALL CAPS` monospace (`01 // OVERVIEW`), pulsing dots (`● Live`) e *status-chip soup* colorido. | Hierarquia tipográfica limpa sem ruído tático; cor de status só onde há ação ou anomalia real. |
+| **Cards & Contêineres**    | **"Fingernail" cards** (barrinha colorida curva no topo/lateral) e **card inception** (cards dentro de cards). | Separação por espaço negativo, alinhamento e escala tipográfica; no máximo 1 nível de superfície. |
+| **Copy & Microcopy**       | **Context leakage** (*"Processado localmente"*, *"AI is thinking"*) ou **marketing performático** (*"Unlock your potential"*) em tela interna. | Microcopy objetiva orientada à tarefa real do operador, sem jargão de implementação nem pitch promocional. |
 | **Acessibilidade**         | Verde e vermelho sem indicativo textual ou ícone.               | Setas contextuais e texto `.sr-only` para leitores de tela (WCAG AAA).                                 |
 
 ---

@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? 'http://localhost:4200',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // Opcional: reutilização de sessão autenticada rápida sem login repetido
+    // storageState: 'playwright/.auth/user.json',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });

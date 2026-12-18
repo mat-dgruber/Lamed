@@ -56,7 +56,7 @@ graph TD
 | :--- | :--- | :--- |
 | [`guia-desenvolvimento-mobile-conceito-producao.md`](guia-desenvolvimento-mobile-conceito-producao.md) | **Guia Mestre (Conceito à Produção)** | Fluxo Unidirecional de Dados (UDF), progressão nó a nó nas 4 stacks (React Native, Kotlin/Hilt, Swift/SwiftData, Flutter/Impeller), profiling e checklist de lançamento. |
 | [`guia-arquitetura-mobile-offline-first.md`](guia-arquitetura-mobile-offline-first.md) | **Arquitetura & Resiliência** | Clean Architecture Mobile, State Hoisting, Repositórios como Single Source of Truth, Local Outbox Pattern, resolução de conflitos e Background Sync (WorkManager/BGTaskScheduler). |
-| [`guia-seguranca-privacidade-mobile-masvs.md`](guia-seguranca-privacidade-mobile-masvs.md) | **Segurança Defensiva (MASVS v2)** | As 7 categorias do OWASP MASVS v2 (Storage, Crypto, Auth, Network, Platform, Code, Resilience), Hardware Keystore/Keychain, biometria e defesa anti-tampering/Root. |
+| [`guia-seguranca-privacidade-mobile-masvs.md`](guia-seguranca-privacidade-mobile-masvs.md) | **Segurança Defensiva (MASVS v2)** | Os 8 grupos de controle do OWASP MASVS v2.1 (Storage, Crypto, Auth, Network, Platform, Code, Resilience e Privacy), Hardware Keystore/Keychain, biometria e defesa anti-tampering/Root. |
 | [`guia-design-ergonomia-acessibilidade-mobile.md`](guia-design-ergonomia-acessibilidade-mobile.md) | **Design, Ergonomia & A11y** | Lei de Fitts e Thumb Zone, alvos de toque mínimos ($48\text{ dp}$ / $44\text{ pt}$), Safe Areas, Dynamic Type, Reduce Motion, contraste WCAG 2.2 AA e leitores de tela nas 4 stacks. |
 
 ---

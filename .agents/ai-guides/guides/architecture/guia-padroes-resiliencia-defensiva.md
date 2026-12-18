@@ -1,8 +1,8 @@
 ---
 title: Guia Corporativo de Padrões de Resiliência Defensiva: Frontend e Backend
 description: Diretriz normativa corporativa de resiliência e estabilidade defensiva, estabelecendo separação canônica entre Frontend e Backend, tolerância a falhas, Circuit Breaker, Retry com Jitter, Idempotência e observabilidade.
-version: 1.3.0
-date: 2026-10-27
+version: 1.4.0
+date: 2026-12-14
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 
@@ -30,6 +30,10 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 |               |                                                            | baseline, não liga a regra (⚠️ com motivo): o setup não quebra CI que passava.         |
 | 2026-10-14    | Eduardo Batista                                            | AGENTS.md como instrução única: referência RESIL-05 passa a ser verificada no AGENTS.md. Bloco na versão 5. |
 | 2026-10-27    | Matheus Diniz                                              | v1.3.0 — RESIL-06 e §4.2 estabelecem RFC 9457 (sucessora oficial da RFC 7807) por padrão em projetos novos/sem RFC e sugerem evolução não-destrutiva quando já existir RFC 7807 ou contrato próprio. Bloco na versão 6. |
+| 2026-12-07    | Matheus Diniz                                              | v1.3.1 — Exemplo PHP de Full Jitter aplica o teto antes do sorteio (`random_int(0, min(cap, ...))`), NIT-01 da revisão do PR #41. |
+| 2026-12-14    | Matheus Diniz                                              | v1.3.2 — Exemplo de idempotência libera a reserva `PROCESSING` na falha (`delete` + commit antes do `raise`), importa `hashlib`/`delete` e documenta índice único e TTL da reserva órfã. Heurística versão 9. |
+| 2026-12-14    | Matheus Diniz                                              | v1.3.3 — Exemplo de idempotência libera a reserva só se o efeito não ocorreu (sem reexecução após falha do `DONE`), repassa a chave ao provedor externo, usa `raise` sem `exc` e corrige a ordem das barreiras. Sem mudança de heurística. |
+| 2026-12-14    | Matheus Diniz                                              | v1.4.0 — Heurísticas RESIL-07 (idempotência escopada com hash do payload) e RESIL-08 (concorrência em aprovações) para os pontos normativos novos. Heurística versão 10. |
 
 =================================================================================
 -->
@@ -48,7 +52,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: resiliencia-defensiva
-version: 6
+version: 10
 requires: []
 heuristics:
   - id: RESIL-01
@@ -56,8 +60,15 @@ heuristics:
     when: "! test -f .agents/rules/resiliencia-defensiva.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" .agents/rules/resiliencia-defensiva.md
-    verify: "grep -q 'Timeouts Granulares' .agents/rules/resiliencia-defensiva.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" > .agents/rules/resiliencia-defensiva.md
+    update: |
+      if test -f .agents/rules/resiliencia-defensiva.md && grep -q '<!-- Fonte canônica:' .agents/rules/resiliencia-defensiva.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/resiliencia-defensiva.md || ! grep -q '^paths:' .agents/rules/resiliencia-defensiva.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" > .agents/rules/resiliencia-defensiva.md
+      fi
+      if test -f .claude/rules/resiliencia-defensiva.md && grep -q '<!-- Fonte canônica:' .claude/rules/resiliencia-defensiva.md && ! grep -q '^paths:' .claude/rules/resiliencia-defensiva.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/resiliencia-defensiva.md" .claude/rules/resiliencia-defensiva.md
+      fi
+    verify: "grep -q 'Timeouts Granulares' .agents/rules/resiliencia-defensiva.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/resiliencia-defensiva.md"
 
   - id: RESIL-02
     title: "Ruff fiscaliza requisições sem timeout (§I Timeout: S113)"
@@ -119,14 +130,49 @@ heuristics:
   - id: RESIL-06
     title: "Respostas de erro padronizadas em RFC 9457 (application/problem+json) por padrão em projetos novos ou evolução sugerida de RFC 7807 (§4.2)"
     when: |
-      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -Eq --untracked 'application/problem\+json|RFC[ -]?9457|ProblemDetails|problem_details' -- ':!.agents' ':!docs' ':!*.md'
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -Eq --untracked 'application/problem\+json|RFC[ -]?9457|ProblemDetails?|APPLICATION_PROBLEM_JSON|problem_details' -- ':!.agents' ':!docs' ':!*.md'
     do: |
       agent: Conforme §4.2, inspecione como a API backend formata respostas HTTP de erro (4xx/5xx):
       1. **Projeto novo ou sem tratamento padronizado de erro / sem RFC:** implemente **por padrão a RFC 9457 (Problem Details for HTTP APIs)** (`Content-Type: application/problem+json`) em um exception handler centralizado da stack, retornando os campos canônicos `type` (URI/identificador estável do erro; use `"about:blank"` apenas quando `title` for idêntico à razão HTTP padrão), `title`, `status`, `detail`, `instance` e a extensão `errors` (array de falhas por campo em erros 400/422), sem jamais expor stack traces ou exceções de banco, e escreva teste automatizado provando o retorno `application/problem+json`.
       2. **Projeto existente que já possui RFC 7807 ou envelope próprio de erro em produção:** **NÃO force a troca destrutiva** para não quebrar consumidores ativos.
          - Se o projeto já usa **RFC 7807** (formalmente obsoletada pela RFC 9457 em jul/2023): sugira ao usuário atualizar para a **RFC 9457** (100% retrocompatível no media type `application/problem+json`, adicionando a extensão `errors[]` para múltiplos problemas e disciplina de `type: "about:blank"`) e anote a referência `RFC 9457` no handler de erros.
          - Se o projeto usa envelope legado próprio: sugira adotar a **RFC 9457** em novas rotas/versões (`/api/v2`) ou via negociação `Accept: application/problem+json` e documente a diretriz `RFC 9457` no handler central ou ADR de contrato para satisfazer o verify sem quebrar clientes legados.
-    verify: "git grep -Eq --untracked 'application/problem\\+json|RFC[ -]?9457|ProblemDetails|problem_details' -- ':!.agents' ':!docs' ':!*.md'"
+    update: |
+      agent: Atualização incremental para a v6 do guia de Resiliência Defensiva (§4.2 — RFC 9457 Problem Details):
+      1. Se a API já possui handler RFC 7807 (`application/problem+json`), evolua de forma 100% retrocompatível para a
+         **RFC 9457** (garantindo `type: "about:blank"` quando aplicável e extensão `errors` em validações 400/422) e
+         registre a referência `RFC 9457` no handler.
+      2. Se a API não possui Problem Details nem envelope legado congelado, adicione o exception handler RFC 9457
+         (`Content-Type: application/problem+json`) com teste automatizado provando o retorno.
+      3. Se a API usa envelope legado consumido em produção que não pode mudar agora, documente a diretriz `RFC 9457`
+         para novas rotas no handler central sem quebrar os consumidores atuais.
+    verify: "git grep -Eq --untracked 'application/problem\\+json|RFC[ -]?9457|ProblemDetails?|APPLICATION_PROBLEM_JSON|problem_details' -- ':!.agents' ':!docs' ':!*.md'"
+    optional: true
+
+  - id: RESIL-07
+    title: Idempotência escopada por tenant + usuário + rota, com hash do payload (422 se divergir)
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && ! git grep -q --untracked -e 'Idempotency-Key' -- ':!.agents' ':!docs' ':!*.md'
+    do: |
+      agent: Nas rotas que criam ou alteram recursos com efeito colateral (cobrança, envio, escrita em provedor externo), implemente a
+      Idempotency-Key conforme o guia: chave escopada por tenant + usuário + rota, hash canônico do payload gravado junto (mesma chave
+      com payload divergente responde 422), autorização antes da reserva, reserva PROCESSING com índice único na chave, e liberação
+      da reserva só se o efeito não ocorreu. Escreva teste que prove a resposta cacheada para a mesma chave e o 422 para payload divergente.
+    verify: |
+      git grep -q --untracked -e 'Idempotency-Key' -- ':!.agents' ':!docs' ':!*.md' && git grep -Eq --untracked -e 'hash_payload' -e 'payload_hash' -e 'request_hash' -e 'requestHash' -e 'hashPayload' -- ':!.agents' ':!docs' ':!*.md'
+    optional: true
+
+  - id: RESIL-08
+    title: Concorrência em aprovações com transição condicional (WHERE status) e lock otimista
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" backend && git grep -Eqi --untracked -e 'aprova' -e 'approv' -- ':!.agents' ':!docs' ':!*.md' && ! git grep -Eq --untracked -e 'If-Match' -e 'OptimisticLock' -e '@Version' -e 'version_id' -e 'rowversion' -- ':!.agents' ':!docs' ':!*.md'
+    do: |
+      agent: Nas transições de estado de aprovação, grave a mudança com UPDATE condicionado ao estado atual (`UPDATE ... WHERE status = :esperado`)
+      e verifique o número de linhas afetadas; zero linhas responde 409. Adicione lock otimista (coluna `version` ou `If-Match`, 412/409)
+      quando o recurso for editado por mais de um ator. Segregue funções: quem solicita não aprova o próprio pedido. Escreva teste
+      de concorrência com duas aprovações simultâneas, em que apenas uma vence.
+    verify: |
+      git grep -Eq --untracked -e 'If-Match' -e 'OptimisticLock' -e '@Version' -e 'version_id' -e 'rowversion' -e 'WHERE.*status' -- ':!.agents' ':!docs' ':!*.md'
     optional: true
 ```
 
@@ -271,7 +317,7 @@ No lado do servidor e infraestrutura de execução, a resiliência concentra-se 
    - **OPEN:** Limiar atingido; chamadas falham instantaneamente ($< 1\text{ms}$) sem tocar na rede, preservando pools de threads do servidor e aliviando a dependência degradada.
    - **HALF-OPEN:** Após o reset timeout, um volume controlado de requisições de teste é liberado para verificar a recuperação do serviço remoto.
 2. **Retry com Backoff Exponencial e Full Jitter:**
-   - Proibição absoluta de repetições imediatas ou com intervalos fixos. Toda política de retentativa deve adotar crescimento exponencial somado a dispersão aleatória total (*Full Jitter*):
+   - Proibição absoluta de repetições imediatas ou com intervalos fixos. Toda política de retentativa deve adotar crescimento exponencial com dispersão aleatória total (*Full Jitter*: o atraso é sorteado entre zero e o teto exponencial, sem somar jitter ao teto). Fonte: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/ (acesso em 2026-12-07):
      $$t_{\text{sleep}} = \min(t_{\text{max}}, t_{\text{base}} \times 2^{\text{tentativa}-1})$$
      $$t_{\text{delay}} = \text{random}(0, t_{\text{sleep}})$$
    - A aleatoriedade desfaz o alinhamento de ondas de clientes simultâneos, eliminando a colisão de tráfego (*Thundering Herd*).
@@ -323,8 +369,9 @@ A cooperação confiável entre cliente e servidor depende de um contrato normat
 | **`504 Gateway Timeout`** | Timeout na camada de rede ou proxy | **Atenção em mutações.** Se requisição não for idempotente, não retentar automaticamente. | Cortar conexões com cancelamento em cascata e registrar latência upstream. |
 
 3. **Respeito Obrigatório ao Header `Retry-After`:**
-   - Quando o Backend responde com HTTP `429 Too Many Requests` ou HTTP `503 Service Unavailable`, ele DEVE incluir obrigatoriamente o cabeçalho `Retry-After`, expressando o tempo de espera em segundos inteiros (ex: `Retry-After: 30`) ou uma data HTTP RFC 7231 (`Retry-After: Wed, 09 Sep 2026 15:30:00 GMT`).
+   - Quando o Backend responde com HTTP `429 Too Many Requests` ou HTTP `503 Service Unavailable`, ele DEVE incluir obrigatoriamente o cabeçalho `Retry-After`, expressando o tempo de espera em segundos inteiros (ex: `Retry-After: 30`) ou uma HTTP-date ([RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3), que tornou obsoleta a RFC 7231; acesso em 2026-12-07) (`Retry-After: Wed, 09 Sep 2026 15:30:00 GMT`).
    - O Frontend e qualquer cliente automatizado DEVEM suspender ativamente novas chamadas para o recurso afetado até que o prazo expire, protegendo o servidor contra avalanches de requisições de clientes desgovernados.
+   - Opcional: anunciar a cota antes do bloqueio com os campos `RateLimit-Policy`/`RateLimit` ([draft-ietf-httpapi-ratelimit-headers-12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/), Internet-Draft ativo, ainda não RFC; acesso em 2026-12-07). O `Idempotency-Key` usado nos retries segue o [draft-ietf-httpapi-idempotency-key-header-09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) (também Internet-Draft ativo).
 
 ---
 
@@ -495,6 +542,17 @@ export class EstoqueService {
 - **Cascata Decrescente Obrigatória:** Se a experiência do usuário tem teto de $5s$, a camada de borda deve ter timeout de $<5s$, o backend de $<4s$ e a chamada interna de banco/API de $<3s$ ($A > B > C$). Se o serviço interno tiver timeout maior que o externo, o chamador desistirá antes e o processamento interno será descartado como lixo (_wasted compute_).
 - **Calibragem por Métricas Reais:** Nunca defina timeouts por intuição. Utilize $p99 \times 1.5$. Timeouts agressivos demais convertem variações saudáveis de latência em falhas prematuras.
 
+##### ⏱️ Padrão Avançado: Distributed Deadlines (Deadlines Distribuídos e Fail-Fast via W3C Baggage)
+
+Em sistemas distribuídos com chamadas encadeadas em múltiplos saltos ($A \to B \to C \to D$), timeouts estáticos isolados por nó falham em evitar processamento zumbi (*Wasted Compute*):
+
+- **Propagação do Prazo Residual:** O ponto de entrada (API Gateway / BFF) calcula o prazo absoluto da transação (`deadline = now() + 2500ms`) e propaga esse timestamp nos cabeçalhos de contexto distribuído via **W3C Baggage** (`baggage: request-deadline-ms=1730000000000`) e OpenTelemetry Context.
+- **Fail-Fast Pró-Ativo no Downstream:** Cada microsserviço subsequente na cadeia calcula o tempo restante antes de executar qualquer operação intensiva:
+  $$\text{tempo\_residual} = \text{deadline} - \text{agora}()$$
+  Se $\text{tempo\_residual} < \text{custo\_mínimo\_op}$ (ex.: restam $20\text{ms}$ para uma query que exige pelo menos $50\text{ms}$), o serviço aborta preventivamente com `HTTP 504 Gateway Timeout` e header `X-Deadline-Exceeded: true`, poupando banco de dados, CPU e conexões de transações que o cliente já abandonou.
+- **Premissa de Relógio Sincronizado (NTP & Clock Drift):** O padrão assume que os nós do cluster mantêm relógios sincronizados via NTP (ex.: Amazon Time Sync Service / Chrony). Para absorver drifts de 1 a 10ms típicos entre zonas de disponibilidade, utilize margem de tolerância:
+  $$\text{tempo\_residual} < \text{custo\_mínimo\_op} + 50\text{ms}$$
+
 ---
 
 #### II. Retry com Backoff Exponencial & Jitter — Repetir sem Piorar
@@ -522,7 +580,7 @@ from tenacity import (
 logger = logging.getLogger(__name__)
 
 # Configuração de retry com Full Jitter:
-# Intervalo = Min(max_wait, base * 2^attempt) + random_jitter
+# Full Jitter (Brooker/AWS): sleep = random(0, min(cap, base * 2**attempt))
 @retry(
     stop=stop_after_attempt(3),                            # Máximo 3 tentativas
     wait=wait_random_exponential(multiplier=0.2, max=2.0), # Backoff exponencial (0.2s a 2s) com Jitter aleatório
@@ -530,8 +588,13 @@ logger = logging.getLogger(__name__)
     reraise=True,
     before_sleep=before_sleep_log(logger, logging.WARNING)
 )
-async def disparar_webhook_resiliente(client: httpx.AsyncClient, payload: dict) -> httpx.Response:
-    response = await client.post("https://api.externa.com/v1/eventos", json=payload)
+async def disparar_webhook_resiliente(client: httpx.AsyncClient, payload: dict, event_id: str) -> httpx.Response:
+    # POST não é idempotente: a mesma Idempotency-Key em todas as tentativas permite ao receptor deduplicar.
+    response = await client.post(
+        "https://api.externa.com/v1/eventos",
+        json=payload,
+        headers={"Idempotency-Key": event_id},
+    )
     if response.status_code in {502, 503, 504}:
         raise httpx.NetworkError(f"Erro transitório de infraestrutura: {response.status_code}")
     return response
@@ -553,10 +616,11 @@ class WebhookDispatcherService
         return Http::retry(
             3, // Máximo de 3 tentativas
             function (int $attempt, \Exception $exception) {
-                // Backoff exponencial com Full Jitter: 150ms * 2^(attempt-1) + jitter aleatório
+                // Backoff exponencial com Full Jitter: random(0, min(teto, 150ms * 2^(attempt-1))), teto de 3s
+                // O teto é aplicado antes do sorteio, para que o intervalo nunca ultrapasse 3s.
+                $cap = 3000;
                 $exponential = 150 * (2 ** ($attempt - 1));
-                $jitter = rand(0, $exponential);
-                $delayMs = min($jitter, 3000); // Teto de 3s
+                $delayMs = random_int(0, min($cap, $exponential));
 
                 Log::warning("[HttpRetry] Tentativa {$attempt} falhou. Novo retry em {$delayMs}ms");
                 return $delayMs;
@@ -1173,6 +1237,23 @@ export class BuscaItensComponent {
 }
 ```
 
+##### 🚦 Padrão Avançado: Adaptive Concurrency Limits (Limitação Adaptativa via Lei de Little)
+
+Limites estáticos de concorrência (`max_connections = 100`) são perigosos: ou subutilizam o hardware em períodos normais ou causam esgotamento de threads quando o banco fica momentaneamente lento. A limitação adaptativa aplica a **Lei de Little** ($L = \lambda W$) e algoritmos de controle de congestionamento de rede (**TCP Vegas / CoDel / Netflix Concurrency Limits**):
+
+- **Monitoramento de RTT:** O limitador mede continuamente o tempo mínimo de resposta em carga ideal ($RTT_{\min}$) e o tempo de resposta mediano da janela recente ($RTT$).
+- **Detecção de Filas:** Quando $RTT > RTT_{\min} \times \alpha$, o sistema detecta que o hardware começou a enfileirar requisições em vez de processá-las em paralelo.
+- **Ajuste Dinâmico (AIMD):** O teto de concorrência permitida é reduzido multiplicativamente para proteger o servidor contra colapso (*Load Shedding* descartando requisições com `HTTP 503` ou `HTTP 429`); quando a latência volta ao $RTT_{\min}$, o teto é ampliado aditivamente.
+
+##### 🛡️ Padrão Avançado: Defesas contra Cache Stampede (Dogpiling / Thundering Herd em Caching)
+
+Quando uma chave de cache muito consultada expira, múltiplos nós podem emitir simultaneamente queries pesadas contra o banco primário:
+
+1. **XFetch Probabilístico:** Algoritmo estatístico que antecipa a revalidação da chave em background antes da expiração:
+   $$\Delta t - \beta \cdot \delta \cdot \ln(\text{rand}()) < 0$$
+   Onde $\Delta t$ é o tempo até expirar, $\delta$ é o tempo de computação da chave e $\beta > 0$ é a agressividade (calibragem padrão $\beta = 1.0$). A função $\text{rand}()$ deve ser um gerador pseudo-aleatório leve da biblioteca padrão (ex.: `random.random()` em Python ou `Math.random()` em TypeScript), dispensando geradores criptográficos (`secrets`). À medida que o TTL se aproxima do fim, a chance de um cliente recomputar a chave silenciosamente em background sobe assintoticamente para 100%, eliminando o instante de *cache miss* total.
+2. **Single-Flight Distributed Mutex:** Utiliza lock atômico distribuído no Redis (`SET lock_key token NX PX 5000`) para que apenas um único worker execute o cálculo pesado no banco de dados, enquanto os demais aguardam ou servem temporariamente o valor *stale* (*Stale-While-Revalidate*).
+
 ---
 
 #### VII. Dead Letter Queue (DLQ) — Tratamento de Mensagens Envenenadas
@@ -1294,31 +1375,53 @@ O usuário clica no botão "Aprovar Transação". O backend processa o débito c
 ###### Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota): Reserva Atômica de Idempotência no Banco de Dados (Referência em Python)
 
 ```python
-from fastapi import APIRouter, Header, HTTPException, status, Depends
+import hashlib
+import json
+
+from fastapi import APIRouter, Header, HTTPException, Request, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select, insert, update
+from sqlalchemy import select, insert, update, delete
 
 router = APIRouter(prefix="/transacoes", tags=["Transacoes"])
 
 @router.post("")
 async def processar_transacao_idempotente(
     payload: dict,
+    request: Request,
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    # 0. AuthN/AuthZ (RBAC + posse/tenant) resolvidos ANTES de tocar na chave:
+    #    um 401/403 nunca "queima" a Idempotency-Key.
+    usuario: Usuario = Depends(exigir_permissao("TRANSACAO_APROVAR")),
     db: AsyncSession = Depends(get_db_session)
 ):
+    # Chave escopada por tenant + usuário + rota: a mesma Idempotency-Key enviada
+    # por outro tenant/usuário NUNCA colide nem devolve resposta cacheada alheia.
+    chave = f"{usuario.tenant_id}:{usuario.id}:{request.url.path}:{idempotency_key}"
+    # Hash canônico do payload: mesma chave com corpo diferente é erro de cliente.
+    hash_payload = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
     # 1. Reserva atomicamente a chave no banco ANTES de executar o efeito
     try:
         stmt_reserva = insert(IdempotencyRecord).values(
-            chave=idempotency_key,
+            chave=chave,
+            hash_payload=hash_payload,
             status="PROCESSING"
         )
         await db.execute(stmt_reserva)
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        stmt_consulta = select(IdempotencyRecord).where(IdempotencyRecord.chave == idempotency_key)
+        stmt_consulta = select(IdempotencyRecord).where(IdempotencyRecord.chave == chave)
         registro = (await db.execute(stmt_consulta)).scalar_one_or_none()
+
+        if registro and registro.hash_payload != hash_payload:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Idempotency-Key reutilizada com payload diferente."
+            )
 
         if registro and registro.status == "DONE":
             # Retorna exatamente o resultado gravado previamente
@@ -1330,20 +1433,29 @@ async def processar_transacao_idempotente(
         )
 
     # 2. Executa o efeito colateral UMA ÚNICA VEZ
+    efeito_executado = False
     try:
-        resultado = await executar_transacao_externa(payload)
+        # A mesma chave é repassada ao provedor externo para deduplicação do lado dele
+        resultado = await executar_transacao_externa(payload, idempotency_key=chave)
+        efeito_executado = True
 
         # 3. Atualiza o registro para DONE
         stmt_update = update(IdempotencyRecord).where(
-            IdempotencyRecord.chave == idempotency_key
+            IdempotencyRecord.chave == chave
         ).values(status="DONE", response_payload=resultado)
         await db.execute(stmt_update)
         await db.commit()
         return resultado
-    except Exception as exc:
+    except Exception:
         await db.rollback()
-        raise exc
+        # Libera a reserva só se o efeito NÃO ocorreu: sem isso a retentativa veria PROCESSING indefinidamente
+        if not efeito_executado:
+            await db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.chave == chave))
+            await db.commit()
+        raise
 ```
+
+> **Notas do exemplo:** `chave` já contém tenant, usuário e rota, por isso a coluna `chave` deve ter índice único; `hash_payload` é gravado junto para a comparação que devolve `422`. Se o efeito ocorreu e o `DONE` falhou, a reserva **não** é liberada: reexecutar o efeito duplicaria o débito, nem mesmo após TTL. Nesse caso, reconcilie pelo provedor externo (que recebe a mesma chave) ou pelo resultado gravado. Um `PROCESSING` órfão por crash antes do efeito pode expirar por TTL com segurança, para que a retentativa após o prazo reassuma a chave em vez de receber `409` indefinidamente.
 
 ###### Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota): Middleware de Idempotência com Lock Distribuído e Cache (Referência em PHP)
 
@@ -1446,6 +1558,15 @@ export class TransacaoService {
   }
 }
 ```
+
+##### Idempotência não basta: Concorrência em Aprovações e Mutações de Estado
+
+A `Idempotency-Key` protege o **retry do mesmo clique**. Ela não impede que **dois aprovadores distintos** (ou duas abas) decidam o mesmo registro ao mesmo tempo, cada um com sua própria chave. Fluxos financeiros e de aprovação exigem, além da idempotência:
+
+1. **Máquina de Estados no Servidor:** a transição só é válida a partir do estado de origem esperado (`PENDING → APPROVED`). Implemente como `UPDATE ... SET status='APPROVED' WHERE id = :id AND status = 'PENDING'` e trate `rowcount == 0` como conflito (`409`), nunca como sucesso silencioso.
+2. **Lock Otimista (`version` / `ETag`):** o cliente envia `If-Match` (ou `version`) lido na tela; o servidor compara na escrita (`WHERE id = :id AND version = :version`) e responde `412`/`409` se o registro mudou. Use `SELECT ... FOR UPDATE` apenas quando a decisão depender de múltiplas linhas (ex.: saldo e limite).
+3. **Segregação de Funções (SoD):** quem criou ou solicitou a operação não pode aprová-la; a regra é validada no backend junto do RBAC, não na visibilidade do botão.
+4. **Ordem das Barreiras:** AuthN → RBAC/ownership/tenant → validação de payload → reserva da `Idempotency-Key` → transição de estado com lock otimista (itens 1 e 2, não ilustrados no exemplo acima) → efeito colateral. Falhas de autorização nunca consomem a chave.
 
 ---
 
@@ -1639,8 +1760,11 @@ Readiness Probe    /readyz       Verifica se o app pode receber tráfego      K8
 ###### Exemplo Conceitual Ilustrativo (Não-Normativo / Poliglota): Implementação de Probes Desacopladas de Liveness e Readiness (Referência em Python)
 
 ```python
+import logging
+
 from fastapi import APIRouter, Response, status
 
+logger = logging.getLogger(__name__)
 probe_router = APIRouter(tags=["Probes"])
 
 @probe_router.get("/livez")
@@ -1657,10 +1781,13 @@ async def readiness_probe(response: Response):
         return {"status": "ready"}
     except Exception as exc:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "unready", "reason": str(exc)}
+        # Detalhe técnico (host, DSN, driver) vai só para o log; a resposta pública usa código fixo
+        logger.warning("readyz falhou", exc_info=exc)
+        return {"status": "unready", "reason": "db_unreachable"}
 ```
 
 > **Regra de Ouro:** Se o Circuit Breaker para a API de SMS abrir, o `/readyz` **NÃO deve retornar 503**. A aplicação continua pronta para atender checkout e login; apenas o envio de SMS operará em contingência.
+> **Higiene de Segurança em Probes (`/livez`, `/readyz`, `/health/*`):** Endpoints públicos de saúde devem retornar **exclusivamente status booleano ou código fixo** (e erros em RFC 9457 sem detalhes internos). É estritamente proibido expor endereços internos RFC 1918 (LDAP, banco de dados, serviços internos), rotas administrativas, IDs de objetos ou tokens de validação em respostas de health check ou telemetria pública.
 
 ---
 
@@ -1728,17 +1855,21 @@ A **IETF RFC 9457 (*Problem Details for HTTP APIs*, julho de 2023)** é a sucess
 
 #### 4.3. Métricas e Telemetria OpenTelemetry de Resiliência
 
-Todo padrão de resiliência implementado deve exportar métricas padronizadas para visualização no Prometheus/Grafana:
+Todo padrão de resiliência implementado deve exportar métricas padronizadas para visualização no Prometheus/Grafana. Os nomes seguem as diretrizes de nomenclatura do OpenTelemetry (namespaces com ponto, sem unidade e sem sufixo `_total` no nome); são convenções internas, não semconv oficiais. Os atributos reutilizam semconv estáveis (`service.name`, `server.address`, `http.route`, `http.response.status_code`, `error.type`, `messaging.destination.name`). Ao exportar para Prometheus, o exporter converte pontos em `_` e acrescenta `_total` aos contadores monotônicos. Fontes: https://opentelemetry.io/docs/specs/semconv/general/naming/ · https://opentelemetry.io/docs/specs/otel/compatibility/prometheus_and_openmetrics/ (acesso em 2026-12-07).
 
-| Padrão                | Nome Canônico da Métrica            | Tipo                                  | Labels Recomendados                                    |
-| :-------------------- | :---------------------------------- | :------------------------------------ | :----------------------------------------------------- |
-| **Circuit Breaker**   | `circuit_breaker_state`             | Gauge (0=Closed, 1=Half-Open, 2=Open) | `service`, `target_dependency`                         |
-| **Circuit Breaker**   | `circuit_breaker_transitions_total` | Counter                               | `service`, `from_state`, `to_state`                    |
-| **Retry**             | `resilience_retry_attempts_total`   | Counter                               | `service`, `endpoint`, `attempt_number`, `status_code` |
-| **Bulkhead**          | `bulkhead_permits_available`        | Gauge                                 | `service`, `pool_name`                                 |
-| **Bulkhead**          | `bulkhead_rejections_total`         | Counter                               | `service`, `pool_name`                                 |
-| **Rate Limiter**      | `rate_limit_rejected_total`         | Counter                               | `service`, `route`, `client_id`                        |
-| **Dead Letter Queue** | `dlq_messages_enqueued_total`       | Counter                               | `service`, `queue_name`, `error_type`                  |
+A latência das dependências não precisa de métrica própria: use as semconv de cliente `http.client.request.duration` e `db.client.operation.duration` (esta com status *Stable*). Ao migrar instrumentações antigas de banco, defina `OTEL_SEMCONV_STABILITY_OPT_IN=database/dup` para emitir as convenções experimentais e estáveis em paralelo até trocar dashboards e alertas, depois `database`. Fontes: https://opentelemetry.io/docs/specs/semconv/database/database-metrics/ · https://opentelemetry.io/docs/specs/semconv/http/http-metrics/ (acesso em 2026-12-07).
+
+| Padrão                | Nome Canônico da Métrica                  | Tipo                                  | Atributos Recomendados                                              |
+| :-------------------- | :---------------------------------------- | :------------------------------------ | :------------------------------------------------------------------ |
+| **Circuit Breaker**   | `resilience.circuit_breaker.state`        | Gauge (0=Closed, 1=Half-Open, 2=Open) | `service.name`, `server.address`                                    |
+| **Circuit Breaker**   | `resilience.circuit_breaker.transitions`  | Counter                               | `service.name`, `from_state`, `to_state`                            |
+| **Retry**             | `resilience.retry.attempts`               | Counter                               | `service.name`, `http.route`, `attempt_bucket` (`1`, `2`, `3+`), `http.response.status_code` |
+| **Bulkhead**          | `resilience.bulkhead.available_permits`   | Gauge                                 | `service.name`, `pool_name`                                         |
+| **Bulkhead**          | `resilience.bulkhead.rejections`          | Counter                               | `service.name`, `pool_name`                                         |
+| **Rate Limiter**      | `resilience.rate_limiter.rejections`      | Counter                               | `service.name`, `http.route`                                        |
+| **Dead Letter Queue** | `resilience.dlq.enqueued_messages`        | Counter                               | `service.name`, `messaging.destination.name`, `error.type`          |
+
+> **Cardinalidade:** nunca use como atributo identificadores ilimitados (`client_id`, `user_id`, URL bruta, número exato de tentativa). Use rota templada (`http.route`) e faixas (`attempt_bucket`); identificadores de cliente ficam em logs/traces.
 
 ---
 
@@ -1806,6 +1937,7 @@ Em uma requisição de produção, os padrões de resiliência compõem uma cade
 8. ❌ **Circuit Breaker com Limiar Global:** Usar um único disjuntor para todas as APIs externas. Se o serviço de SMS falhar, o serviço de Pagamentos não deve ser desligado.
 9. ❌ **Requisições e Streams sem Cancelamento no Cliente:** Disparar requisições ou assinar fluxos assíncronos sem gerenciamento de ciclo de vida (`AbortController`, descarte de observadores/subscrições), retendo conexões HTTP obsoletas e gerando vazamentos de memória.
 10. ❌ **Erros HTTP Ad-Hoc em Projetos Novos ou Vazamento de Exceção Bruta:** Criar novos projetos retornando strings soltas (`{"err": msg}`) ou stack traces de banco/framework em vez de adotar a **RFC 9457 (`application/problem+json`)** por padrão, ou forçar migração quebrando consumidores existentes sem estratégia de compatibilidade.
+11. ❌ **Tratamento Ingênuo de Códigos de Erro Externos (`error code 0` / *falsy*):** Assumir sucesso por avaliação *falsy* (`if not error_code:`) ou presumir catálogo fechado de códigos de erro de APIs terceiras. Conectores externos devem validar conjuntamente HTTP status + envelope de erro e operar em modo **fail-closed** para códigos desconhecidos ou zero inesperados (com circuit breaker, retry limitado com backoff + jitter quando idempotente e log estruturado sanitizado, sem derrubar o worker).
 
 ---
 
@@ -1815,13 +1947,15 @@ Antes de aprovar Pull Requests ou subir novas rotas de integração para produç
 
 - [ ] **Timeouts Granulares:** Todos os clientes HTTP externos (SDKs de rede, HTTP clients) e conexões de persistência possuem limites rígidos de socket, conexão e leitura explicitamente configurados?
 - [ ] **Tratamento de 5xx:** Os retries automáticos filtram estritamente erros $\ge 500$ e utilizam _Backoff Exponencial_ com _Jitter_?
-- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`?
+- [ ] **Idempotência:** Rotas com efeitos colaterais sensíveis exigem o cabeçalho `Idempotency-Key`, escopada por tenant + usuário + rota, com hash do payload (`422` se divergir) e reservada só depois da autorização?
+- [ ] **Concorrência em Aprovações:** Transições de estado usam `WHERE status = <origem>` ou lock otimista (`version`/`If-Match`), tratam conflito como `409`/`412` e aplicam segregação de funções (quem solicita não aprova)?
 - [ ] **Isolamento:** Endpoints de relatórios pesados ou exportações possuem limites estritos de concorrência (_Bulkhead_)?
 - [ ] **Outbox Pattern:** Eventos de mensageria críticos são persistidos na mesma transação atômica do banco de dados?
 - [ ] **Graceful Shutdown:** Servidores web e workers escutam `SIGTERM` e drenam tarefas pendentes antes do término?
 - [ ] **Probes Corretas:** `/livez` verifica apenas o processo interno e `/readyz` verifica conectividade com infraestrutura crítica?
 - [ ] **Respostas de Erro Padronizadas (RFC 9457):** Projetos novos ou sem padronização retornam `application/problem+json` seguindo a **RFC 9457** (`type`, `title`, `status`, `detail`, `instance`, `errors[]`)? Projetos existentes (especialmente com RFC 7807) receberam sugestão de evolução compatível para a RFC 9457 sem quebrar clientes ativos?
 - [ ] **Observabilidade:** Métricas e logs estruturados são emitidos na abertura de disjuntores, quedas para DLQ e ativação de fallbacks?
+- [ ] **Códigos de Erro Inesperados (`error code 0`):** Conectores externos validam status HTTP + envelope completo em modo *fail-closed*, sem inferir sucesso por avaliação *falsy* e sem crashar o worker diante de códigos desconhecidos?
 
 ---
 
@@ -1835,4 +1969,4 @@ Antes de aprovar Pull Requests ou subir novas rotas de integração para produç
   - **Python:** `tenacity` (Retries com Jitter), `pybreaker` (Circuit Breakers), `httpx` (Timeouts granulares), `slowapi` (Rate Limiting).
   - **PHP / Frameworks Modernos:** Clientes HTTP com suporte a retry e timeout (`Guzzle`, wrappers corporativos), gerenciadores de taxa (`RateLimiter`, Redis Token Bucket), workers assíncronos com DLQ e backoff nativo.
   - **TypeScript / Frontend & Node.js:** Primitivas de rede (`fetch` com `AbortController`), bibliotecas reativas e de manipulação assíncrona (`rxjs`, interceptors HTTP), gerenciadores de query/cache com rollback otimista (`TanStack Query`, `Apollo Client`, stores reativos).
-  - **Go / Java / JVM / .NET:** `Polly` (.NET), `Resilience4j` (Java), `failsafe-go` / `hystrix-go` (Go) para Circuit Breakers, Bulkheads e Rate Limiters de alta performance.
+  - **Go / Java / JVM / .NET:** **Polly v8** (`ResiliencePipeline`) via `Microsoft.Extensions.Http.Resilience` → `AddStandardResilienceHandler()` (.NET), **Resilience4j 2.x** (Java), `failsafe-go` ou `sony/gobreaker` (Go) para Circuit Breakers, Bulkheads e Rate Limiters de alta performance. **Não** use Hystrix nem ports dele (ex.: `hystrix-go`) em código novo: o Netflix Hystrix está oficialmente em modo de manutenção. Fontes: https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience · https://github.com/App-vNext/Polly/releases (8.9.1) · https://github.com/resilience4j/resilience4j/releases (v2.4.0) · https://github.com/Netflix/Hystrix#hystrix-status (acesso em 2026-12-07).

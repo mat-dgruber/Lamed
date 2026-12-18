@@ -99,9 +99,10 @@ Para evitar que o emulador trave o runner por falta de GPU física:
 set -euo pipefail
 
 echo "==> Criando AVD (Android Virtual Device)..."
+# API 36 = target exigido pelo Google Play desde 2026-08-31 (https://support.google.com/googleplay/android-developer/answer/11926878, acesso em 2026-12-07)
 echo "no" | avdmanager create avd \
   -n test_avd \
-  -k "system-images;android-34;google_apis;x86_64" \
+  -k "system-images;android-36;google_apis;x86_64" \
   --force
 
 echo "==> Inicializando emulador em background..."
@@ -194,7 +195,7 @@ jobs:
       - name: Setup Node / Flutter / Java
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24 # Node 20 EOL em 2026-04-30 (https://github.com/nodejs/Release, acesso em 2026-12-07)
           cache: 'npm'
 
       - name: Instalar Dependências
@@ -230,12 +231,16 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Instalar Maestro CLI
+        # Versão fixada: sem MAESTRO_VERSION o script baixa releases/latest (supply chain não reprodutível).
+        # Fonte: script oficial https://get.maestro.mobile.dev e https://github.com/mobile-dev-inc/maestro/releases (acesso em 2026-12-07)
+        env:
+          MAESTRO_VERSION: 2.13.0
         run: curl -fsSL "https://get.maestro.mobile.dev" | bash
 
       - name: Executar Teste E2E no Emulador Headless
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36 # target exigido pelo Google Play desde 2026-08-31
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -264,13 +269,13 @@ Emuladores são excelentes para verificar lógica de telas e fluxos E2E padroniz
 
 ### 4.2. Integração com Firebase Test Lab (Matriz de Fabricantes)
 
-Para compilações noturnas (*nightly builds*) ou disparos pré-release, submeta o APK/AAB diretamente ao Firebase Test Lab:
+Para compilações noturnas (*nightly builds*) ou disparos pré-release, submeta ao Firebase Test Lab o APK do app e o APK de instrumentação **do mesmo build variant e assinatura** (ex.: `./gradlew assembleDebug assembleDebugAndroidTest`); um APK release não assinado não instala no dispositivo ([firebase.google.com/docs/test-lab/android/command-line](https://firebase.google.com/docs/test-lab/android/command-line), acesso em 2026-12-06):
 
 ```bash
 gcloud firebase test android run \
   --type instrumentation \
-  --app app-release-unsigned.apk \
-  --test app-debug-androidTest.apk \
+  --app app/build/outputs/apk/debug/app-debug.apk \
+  --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
   --device model=oriole,version=34,locale=pt_BR,orientation=portrait \
   --device model=a52,version=33,locale=pt_BR,orientation=portrait \
   --timeout 10m \

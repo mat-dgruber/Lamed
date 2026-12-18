@@ -1,8 +1,8 @@
 ---
 title: Guia Definitivo de System Design e Arquitetura de Sistemas Distribuídos
 description: Manual técnico e framework de engenharia para sistemas escaláveis e distribuídos, cobrindo fronteiras Frontend/Edge/Backend, CAP/PACELC, sharding com consistent hashing, estratégias de cache, mensageria assíncrona, load balancing, replicação de dados e observabilidade.
-version: 1.2.0
-date: 2026-09-18
+version: 1.3.0
+date: 2026-12-07
 author: Comitê Corporativo de Arquitetura & Engenharia de Software
 ---
 <!-- markdownlint-disable MD051 -->
@@ -21,6 +21,7 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 |               |                                                            | Particionamento, Réplicas Leitoras/Escritoras, Consistência Eventual CAP/PACELC       |
 |               |                                                            | e Barramentos de Mensageria).                                                          |
 | 2026-10-14    | Eduardo Batista                                            | AGENTS.md como instrução única: referência SYSD-03 passa a ser verificada no AGENTS.md. Bloco na versão 2. |
+| 2026-12-07    | Comitê Corporativo de Arquitetura & Engenharia de Software | v1.3.0 — Revisão de 2026-12: DDIA 2ª ed., aviso de manutenção do Hystrix, Inbox/contratos de eventos, MD5 com `usedforsecurity=False`, DST (§12.1) e bloco na versão 4. |
 =================================================================================
 -->
 
@@ -34,7 +35,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: system-design-distribuidos
-version: 2
+version: 4
 requires: [padrao-criacao-adrs]
 heuristics:
   - id: SYSD-01
@@ -42,8 +43,15 @@ heuristics:
     when: "! test -f .agents/rules/system-design-distribuidos.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" .agents/rules/system-design-distribuidos.md
-    verify: "grep -q 'Review de System Design' .agents/rules/system-design-distribuidos.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" > .agents/rules/system-design-distribuidos.md
+    update: |
+      if test -f .agents/rules/system-design-distribuidos.md && grep -q '<!-- Fonte canônica:' .agents/rules/system-design-distribuidos.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/system-design-distribuidos.md || ! grep -q '^paths:' .agents/rules/system-design-distribuidos.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" > .agents/rules/system-design-distribuidos.md
+      fi
+      if test -f .claude/rules/system-design-distribuidos.md && grep -q '<!-- Fonte canônica:' .claude/rules/system-design-distribuidos.md && ! grep -q '^paths:' .claude/rules/system-design-distribuidos.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/system-design-distribuidos.md" .claude/rules/system-design-distribuidos.md
+      fi
+    verify: "grep -q 'Review de System Design' .agents/rules/system-design-distribuidos.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/system-design-distribuidos.md"
 
   - id: SYSD-02
     title: docs/architecture/system-design.md com escopo, QARs e estimativas preenchidos (§1, 4-Step Blueprint)
@@ -887,8 +895,10 @@ class ConsistentHashRing:
         self.vnode_to_node = {}   # Mapeamento: hash_vnode -> id_no_fisico
 
     def _hash(self, key: str) -> int:
-        # MD5 / Murmur3 de 128-bits mapeado no anel circular
-        return int(hashlib.md5(key.encode('utf-8')).hexdigest(), 16)
+        # MD5 de 128 bits mapeado no anel circular; uso não-criptográfico (só distribuição).
+        # usedforsecurity=False (Python 3.9+) documenta a intenção, evita alerta de SAST e
+        # funciona em ambientes FIPS. Fonte: https://docs.python.org/3/library/hashlib.html (acesso em 2026-12-07)
+        return int(hashlib.md5(key.encode('utf-8'), usedforsecurity=False).hexdigest(), 16)
 
     def add_node(self, node: str) -> None:
         """Adiciona um nó físico criando múltiplos nós virtuais no anel."""
@@ -1190,6 +1200,8 @@ sequenceDiagram
     Relay->>DB: Marca evento como processado (ou atualiza offset do CDC)
 ```
 
+> **Contratos de eventos.** A tabela `processed_events` da §7.2 é o padrão **Inbox**, espelho do Outbox (§7.3) no consumidor. Para que a deduplicação funcione entre serviços, publique no envelope [CloudEvents v1.0.2](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md): a spec exige `source` + `id` únicos por evento distinto e permite ao consumidor tratar repetições do par como duplicatas (mapeiam para `source_service`/`event_id`). Descreva canais e payloads em [AsyncAPI 3.1.0](https://www.asyncapi.com/docs/reference/specification/v3.1.0) e versione schemas Avro/Protobuf num Schema Registry com compatibilidade `BACKWARD_TRANSITIVE`, para que o consumidor novo leia eventos de todas as versões anteriores ([Confluent](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html)). Acesso em 2026-12-07.
+
 ---
 
 #### 7.4. Backpressure e Controle de Fluxo
@@ -1377,6 +1389,8 @@ A Netflix opera como uma das maiores fontes de tráfego de Internet do mundo, re
 
 - **Separação Rígida entre Control Plane e Data Plane:** A infraestrutura na AWS gerencia apenas o plano de controle (navegação, recomendações e regras de negócio). O streaming dos arquivos de vídeo (Data Plane) nunca toca os servidores centrais da AWS.
 - **Open Connect CDN:** A Netflix construiu sua própria infraestrutura de hardware (Open Connect Appliances - OCAs) e distribuiu gratuitamente esses servidores para serem instalados fisicamente dentro dos datacenters dos provedores de Internet (ISPs) locais ao redor do globo.
+> ⚠️ **Histórico:** o Netflix Hystrix está oficialmente em modo de manutenção (https://github.com/Netflix/Hystrix#hystrix-status, acesso em 2026-12-07). Para código novo, use Resilience4j 2.x / Polly v8 conforme o [guia de resiliência](guia-padroes-resiliencia-defensiva.md).
+
 - **Cultura de Engenharia do Caos (Chaos Engineering):** Criação do *Chaos Monkey* e da suíte *Simian Army*, ferramentas automatizadas que desligam aleatoriamente instâncias de produção durante o horário comercial para forçar os engenheiros a desenharem sistemas intrinsecamente tolerantes a falhas parciais.
 
 ---
@@ -1455,6 +1469,15 @@ O Facebook opera o maior deployment de cache em memória do planeta, servindo bi
 
 ---
 
+#### 12.1. Deterministic Simulation Testing (DST) para Sistemas Distribuídos
+
+Para validar sistemas sujeitos a partições de rede, reordenação de mensagens, falhas parciais e condições de corrida antes de produção, adote **Deterministic Simulation Testing (DST)**:
+
+- **Princípio:** abstraia fontes de não-determinismo (relógio do sistema, gerador aleatório, agendador de tarefas e camada de rede/I/O) por simuladores guiados por uma única `seed`. Qualquer falha descoberta em milhares de execuções aceleradas é reproduzida exatamente reexecutando a mesma `seed`.
+- **Fronteira de Aplicabilidade:** aplique DST em **motores distribuídos e concorrentes** (filas com retry/backoff, locks distribuídos, transactional outbox/CDC, replicação e consenso). Não aplique em serviços CRUD simples.
+
+---
+
 ### ✅ 13. Checklist de Homologação e Review de System Design
 
 Utilize este checklist em sabatinas arquiteturais, sessões de design review e antes do go-live de qualquer sistema distribuído de grande porte:
@@ -1488,12 +1511,13 @@ Utilize este checklist em sabatinas arquiteturais, sessões de design review e a
 - [ ] Operações lentas foram descarregadas para workers assíncronos desacoplados por filas ou event streams?
 - [ ] Mensagens venenosas são isoladas em Dead Letter Queues (DLQ) com alertas automáticos para o time de plantão?
 - [ ] O sistema implementa os 3 pilares da observabilidade (Logs estruturados, Métricas RED/USE e Distributed Tracing OpenTelemetry)?
+- [ ] Motores concorrentes ou distribuídos (filas, retries, locks, outbox, consenso) contam com simulação determinística (DST com clock/seed controlados) — dispensada em CRUDs simples?
 
 ---
 
 ### 📚 14. Referências Canônicas e Bibliografia
 
-1. **Kleppmann, Martin.** *Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems.* O'Reilly Media, 2017. (A bíblia definitiva sobre modelos de dados, replicação, particionamento e consistência distribuída).
+1. **Kleppmann, Martin & Riccomini, Chris.** *Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems*, 2nd Edition. O'Reilly Media, 2026 (1ª ed. 2017 como referência histórica; fonte: https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html, acesso em 2026-12-07). (A bíblia definitiva sobre modelos de dados, replicação, particionamento e consistência distribuída).
 2. **Xu, Alex.** *System Design Interview – An Insider's Guide (Volumes 1 e 2).* ByteByteGo, 2020/2022. (Frameworks práticos e estudos de caso aplicados da indústria).
 3. **Burns, Brendan.** *Designing Distributed Systems: Patterns and Paradigms for Scalable, Reliable Services.* O'Reilly Media, 2018. (Padrões de containerização, sidecars e deployment stamps).
 4. **Hohpe, Gregor & Woolf, Bobby.** *Enterprise Integration Patterns: Designing, Building, and Deploying Messaging Solutions.* Addison-Wesley, 2003. (O catálogo canônico de padrões de mensageria assíncrona).

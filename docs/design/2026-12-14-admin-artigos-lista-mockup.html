@@ -1,0 +1,193 @@
+<h2>Admin refinado: shell + lista de Artigos</h2>
+<p class="subtitle">Direção A+B: tabela funcional (busca, filtros com contagem, ordenação, seleção em lote, paginação) com mais respiro e ícones. Cores reais do Lamed (pergaminho, vinho, âmbar). Os mesmos blocos seriam reaproveitados em Materiais, Vídeos, Abraços e Histórico.</p>
+
+<style>
+  .ad{--bg:#fffaf2;--surf:#fff;--warm:#fff7ed;--ink:#2c1e10;--mut:#6b5a48;--line:rgba(44,30,16,.14);--act:#c2410c;--acc:#940312;--wine:#7a020f;--ok:#15803d;--warn:#b45309;
+    display:flex;min-height:640px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+  .ad svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ad aside{width:236px;background:var(--surf);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:14px;flex:none}
+  .ad .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 10px;font-weight:800;font-size:16px}
+  .ad .brand b{width:34px;height:34px;border-radius:10px;background:var(--act);color:#fff;display:grid;place-items:center}
+  .ad .grp{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:0 10px 4px}
+  .ad .nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-weight:700;border:1px solid transparent;color:var(--ink)}
+  .ad .nav.on{background:var(--warm);color:var(--acc);border-color:var(--line)}
+  .ad .nav em{margin-left:auto;font-style:normal;font-size:11px;background:var(--warm);border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--mut)}
+  .ad .nav.on em{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .ad .who{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid var(--line)}
+  .ad .av{width:32px;height:32px;border-radius:99px;background:var(--wine);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}
+  .ad main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .ad .top{display:flex;align-items:center;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.7)}
+  .ad .crumb{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center}
+  .ad .gs{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surf);border-radius:99px;padding:7px 14px;color:var(--mut);min-width:240px}
+  .ad .gs kbd{margin-left:auto;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px}
+  .ad .ib{width:38px;height:38px;border-radius:99px;border:1px solid var(--line);background:var(--surf);display:grid;place-items:center;color:var(--ink)}
+  .ad .body{padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+  .ad .head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+  .ad .eyebrow{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+  .ad h1{margin:4px 0 0;font-size:28px;font-weight:800;line-height:1.1}
+  .ad .sub{color:var(--mut);margin-top:4px}
+  .ad .btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:10px 16px;font-weight:800;border:1px solid var(--line);background:var(--surf);color:var(--ink)}
+  .ad .btn.p{background:var(--act);border-color:var(--act);color:#fff}
+  .ad .card{background:var(--surf);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(44,30,16,.06)}
+  .ad .tools{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .ad .sb{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:260px;color:var(--mut);background:var(--bg)}
+  .ad .seg{display:flex;gap:4px;background:var(--warm);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .ad .seg span{padding:6px 12px;border-radius:9px;font-weight:700;color:var(--mut);display:flex;gap:6px;align-items:center}
+  .ad .seg span b{font-weight:700;font-size:11px;opacity:.8}
+  .ad .seg .on{background:var(--surf);color:var(--ink);box-shadow:0 1px 2px rgba(44,30,16,.12)}
+  .ad .sel{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700}
+  .ad .bulk{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--wine);color:#fff;font-weight:700}
+  .ad .bulk .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);padding:5px 12px;border-radius:9px}
+  .ad table{width:100%;border-collapse:collapse}
+  .ad th{position:sticky;top:0;text-align:left;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);padding:12px 16px;background:var(--warm);border-bottom:1px solid var(--line);white-space:nowrap}
+  .ad th .i{width:13px;height:13px;vertical-align:-2px}
+  .ad td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .ad tr:hover td{background:var(--bg)}
+  .ad tr.sel td{background:#fdecec}
+  .ad .cb{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--mut);display:inline-grid;place-items:center;background:#fff}
+  .ad .cb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .ad .cb.on svg{width:12px;height:12px;stroke-width:3}
+  .ad .th{width:56px;height:40px;border-radius:9px;background:linear-gradient(135deg,#e9c9a0,#c2410c);flex:none}
+  .ad .th.b{background:linear-gradient(135deg,#d9a7ad,#7a020f)}
+  .ad .th.c{background:linear-gradient(135deg,#cdbf9e,#6b5a48)}
+  .ad .t{display:flex;gap:12px;align-items:center}
+  .ad .t strong{display:block;font-weight:800}
+  .ad .t small{color:var(--mut)}
+  .ad .pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800;border:1px solid}
+  .ad .pill::before{content:"";width:7px;height:7px;border-radius:99px;background:currentColor}
+  .ad .pub{color:var(--ok);background:#ecfdf3;border-color:#bbf7d0}
+  .ad .dra{color:var(--warn);background:#fffbeb;border-color:#fde68a}
+  .ad .arq{color:var(--mut);background:var(--warm);border-color:var(--line)}
+  .ad .num{font-variant-numeric:tabular-nums;text-align:right}
+  .ad .acts{display:flex;gap:4px;justify-content:flex-end}
+  .ad .acts span{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--mut);border:1px solid transparent}
+  .ad tr:hover .acts span{border-color:var(--line);background:var(--surf);color:var(--ink)}
+  .ad .foot{display:flex;align-items:center;gap:16px;padding:12px 16px;color:var(--mut)}
+  .ad .pg{margin-left:auto;display:flex;gap:4px;align-items:center}
+  .ad .pg span{min-width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:800;border:1px solid var(--line);background:var(--surf);color:var(--ink);padding:0 6px}
+  .ad .pg .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .ad .tip{margin-top:12px;padding:12px 16px;border-left:3px solid var(--act);background:var(--warm);border-radius:0 10px 10px 0;font-size:13px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol>
+  <symbol id="i-vid" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 6 3-6 3Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevl" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+  <symbol id="i-arch" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+</svg>
+
+<div class="ad">
+  <aside aria-label="Menu administrativo">
+    <div class="brand"><b>L</b>Lamed Admin</div>
+    <div>
+      <div class="grp">Editorial</div>
+      <div class="nav"><svg class="i"><use href="#i-grid"/></svg>Visão Geral</div>
+      <div class="nav"><svg class="i"><use href="#i-box"/></svg>Materiais da Semana<em>12</em></div>
+      <div class="nav on"><svg class="i"><use href="#i-doc"/></svg>Artigos<em>143</em></div>
+      <div class="nav"><svg class="i"><use href="#i-vid"/></svg>Vídeos<em>87</em></div>
+      <div class="nav"><svg class="i"><use href="#i-heart"/></svg>Abraços</div>
+    </div>
+    <div>
+      <div class="grp">Administração</div>
+      <div class="nav"><svg class="i"><use href="#i-db"/></svg>Arquivos &amp; Cache</div>
+      <div class="nav"><svg class="i"><use href="#i-shield"/></svg>Equipe &amp; Histórico</div>
+    </div>
+    <div class="who"><div class="av">MD</div><div><strong>Matheus</strong><br><small style="color:var(--mut)">Administrador</small></div></div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="crumb">Admin <svg class="i" style="width:14px;height:14px"><use href="#i-chev"/></svg> <strong style="color:var(--ink)">Artigos</strong></div>
+      <div class="gs"><svg class="i"><use href="#i-search"/></svg>Buscar em todo o painel<kbd>⌘K</kbd></div>
+      <div class="ib"><svg class="i"><use href="#i-bell"/></svg></div>
+      <div class="ib"><svg class="i"><use href="#i-ext"/></svg></div>
+    </div>
+
+    <div class="body">
+      <div class="head">
+        <div>
+          <div class="eyebrow">Editorial</div>
+          <h1>Artigos</h1>
+          <div class="sub">143 artigos · 4 aguardando revisão · atualizado há 2 min</div>
+        </div>
+        <span class="btn p"><svg class="i"><use href="#i-plus"/></svg>Novo artigo</span>
+      </div>
+
+      <div class="card">
+        <div class="tools">
+          <div class="sb"><svg class="i"><use href="#i-search"/></svg>Buscar por título ou slug…</div>
+          <div class="seg">
+            <span class="on">Todos <b>143</b></span>
+            <span>Publicados <b>128</b></span>
+            <span>Rascunhos <b>11</b></span>
+            <span>Arquivados <b>4</b></span>
+          </div>
+          <div class="sel"><svg class="i"><use href="#i-sort"/></svg>Mais recentes<svg class="i"><use href="#i-chevd"/></svg></div>
+        </div>
+
+        <div class="bulk">
+          <span>2 selecionados</span>
+          <span class="btn"><svg class="i"><use href="#i-eye"/></svg>Publicar</span>
+          <span class="btn"><svg class="i"><use href="#i-arch"/></svg>Arquivar</span>
+          <span class="btn"><svg class="i"><use href="#i-trash"/></svg>Excluir</span>
+          <span style="margin-left:auto;opacity:.8">Limpar seleção</span>
+        </div>
+
+        <table>
+          <thead><tr>
+            <th style="width:44px"><span class="cb"></span></th>
+            <th>Título <svg class="i"><use href="#i-sort"/></svg></th>
+            <th>Status</th>
+            <th>Categoria</th>
+            <th class="num">Visualizações <svg class="i"><use href="#i-sort"/></svg></th>
+            <th>Atualizado <svg class="i"><use href="#i-sort"/></svg></th>
+            <th style="width:128px"></th>
+          </tr></thead>
+          <tbody>
+            <tr class="sel"><td><span class="cb on"><svg class="i"><use href="#i-check"/></svg></span></td>
+              <td><div class="t"><div class="th"></div><div><strong>O amor que permanece</strong><small>/artigos/o-amor-que-permanece</small></div></div></td>
+              <td><span class="pill pub">Publicado</span></td><td>Devocional</td><td class="num">1.284</td><td>hoje, 14:20</td>
+              <td><div class="acts"><span><svg class="i"><use href="#i-edit"/></svg></span><span><svg class="i"><use href="#i-eye"/></svg></span><span><svg class="i"><use href="#i-more"/></svg></span></div></td></tr>
+            <tr class="sel"><td><span class="cb on"><svg class="i"><use href="#i-check"/></svg></span></td>
+              <td><div class="t"><div class="th b"></div><div><strong>Como estudar a Bíblia em grupo</strong><small>/artigos/estudar-biblia-em-grupo</small></div></div></td>
+              <td><span class="pill dra">Rascunho</span></td><td>Estudo</td><td class="num">—</td><td>ontem, 19:02</td>
+              <td><div class="acts"><span><svg class="i"><use href="#i-edit"/></svg></span><span><svg class="i"><use href="#i-eye"/></svg></span><span><svg class="i"><use href="#i-more"/></svg></span></div></td></tr>
+            <tr><td><span class="cb"></span></td>
+              <td><div class="t"><div class="th c"></div><div><strong>Esperança em tempos difíceis</strong><small>/artigos/esperanca-tempos-dificeis</small></div></div></td>
+              <td><span class="pill pub">Publicado</span></td><td>Devocional</td><td class="num">932</td><td>10 dez</td>
+              <td><div class="acts"><span><svg class="i"><use href="#i-edit"/></svg></span><span><svg class="i"><use href="#i-eye"/></svg></span><span><svg class="i"><use href="#i-more"/></svg></span></div></td></tr>
+            <tr><td><span class="cb"></span></td>
+              <td><div class="t"><div class="th"></div><div><strong>Guia para líderes de base</strong><small>/artigos/guia-lideres-de-base</small></div></div></td>
+              <td><span class="pill arq">Arquivado</span></td><td>Liderança</td><td class="num">417</td><td>02 dez</td>
+              <td><div class="acts"><span><svg class="i"><use href="#i-edit"/></svg></span><span><svg class="i"><use href="#i-eye"/></svg></span><span><svg class="i"><use href="#i-more"/></svg></span></div></td></tr>
+          </tbody>
+        </table>
+
+        <div class="foot">
+          <span>1–20 de 143</span>
+          <span style="display:flex;align-items:center;gap:6px">Por página <strong style="color:var(--ink)">20</strong><svg class="i" style="width:14px;height:14px"><use href="#i-chevd"/></svg></span>
+          <div class="pg"><span><svg class="i"><use href="#i-chevl"/></svg></span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>8</span><span><svg class="i"><use href="#i-chev"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="tip"><strong>O que mudou em relação ao atual:</strong> ícone em cada item do menu com contagem; busca global (⌘K); cabeçalho com subtítulo útil; busca + filtros com contagem + ordenação na lista; miniatura e slug no título; status em pílula com cor; ações com ícone por linha; barra de ações em lote ao selecionar; paginação com total e itens por página; em telas menores, a tabela vira cards.</div>

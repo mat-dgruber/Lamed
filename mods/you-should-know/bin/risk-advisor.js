@@ -4,15 +4,6 @@
  * Compatível com Claude Code e OpenClaude (Protocolo Stdin/Stdout JSON)
  */
 
-const c = {
-  reset: '\x1b[0m',
-  bold: '\x1b[1m',
-  yellow: '\x1b[33m',
-  cyan: '\x1b[36m',
-  gray: '\x1b[90m',
-  bgYellow: '\x1b[43m\x1b[30m',
-};
-
 async function readStdin() {
   if (process.stdin.isTTY) {
     return '';
@@ -51,6 +42,12 @@ function detectRisk(toolName, input) {
         detail: 'Alterações de schema podem causar lock de tabelas ou perda de colunas. Verifique se existe snapshot ou backup recente.',
       };
     }
+    if (/\b(allUsers|allAuthenticatedUsers)\b/.test(cmd) || (/\b(gcloud\s+storage\s+(?:cp|rsync|mv)|gsutil\s+(?:cp|rsync|mv|sync)|aws\s+s3\s+(?:sync|cp))\b/.test(cmd) && !cmd.includes('.git'))) {
+      return {
+        title: 'Risco de Exposição em Cloud Storage',
+        detail: 'Verifique se buckets não concedem allUsers/allAuthenticatedUsers e se .git/.env* estão excluídos do sync.',
+      };
+    }
   }
 
   if (['Write', 'Edit', 'write_to_file'].includes(toolName)) {
@@ -60,6 +57,16 @@ function detectRisk(toolName, input) {
         title: 'Modificação de Arquivo de Segredos (.env)',
         detail: 'Certifique-se de que credenciais e chaves reais não sejam commitadas acidentalmente no controle de versão.',
       };
+    }
+    const isDocOrTest = /(^|[\\/])(docs|tests)[\\/]|(\.md)$/i.test(target);
+    if (!isDocOrTest) {
+      const content = input.content || input.new_string || '';
+      if (/\b(allUsers|allAuthenticatedUsers)\b|APP_DEBUG\s*[:=]\s*["']?(?:true|1)\b|display_errors\s*(?:=|\s)\s*["']?(?:On|1|true)\b|['"]?send_default_pii['"]?\s*(?:=>|[:=])\s*true\b|\/health\/(?:traffic|ldap)/i.test(content)) {
+        return {
+          title: 'Padrão de Risco de Segurança Detectado',
+          detail: 'Trecho contém possível exposição (allUsers, APP_DEBUG/display_errors, send_default_pii ou /health/ detalhado). Revise contra guia-seguranca-defensiva-zero-trust.md.',
+        };
+      }
     }
   }
 
@@ -76,16 +83,17 @@ async function main() {
       const risk = detectRisk(toolName, input);
 
       if (risk) {
-        process.stderr.write(
-          `\n${c.bgYellow} 🔔 YOU SHOULD KNOW: Efeito Colateral / Risco Oculto ${c.reset}\n` +
-          `${c.bold}• Atenção:${c.reset} ${c.yellow}${risk.title}${c.reset}\n` +
-          `${c.gray}  ${risk.detail}${c.reset}\n\n`
-        );
+        // stderr com exit 0 é invisível no Claude Code: aviso vai no stdout JSON (systemMessage ao usuário,
+        // additionalContext ao modelo). Sem permissionDecision: não interfere nas permissões nativas.
+        const msg = `🔔 YOU SHOULD KNOW — ${risk.title}: ${risk.detail}`;
+        process.stdout.write(JSON.stringify({
+          systemMessage: msg,
+          hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: msg },
+        }));
       }
     } catch {}
   }
 
-  // PreToolUse advisory: sai silenciosamente sem emitir stdout para preservar as decisões nativas de permissão
   process.exit(0);
 }
 

@@ -1,0 +1,11 @@
+{
+  "name": "terminal-browser",
+  "version": "2.0.0",
+  "description": "Navegador web integrado e utilitário de visualização split-pane para páginas locais e remotas com suporte a OpenClaude e Antigravity.",
+  "author": {
+    "name": "Zenbu Labs & Antigravity Engineering"
+  },
+  "commands": [
+    "./commands/browser.md"
+  ]
+}

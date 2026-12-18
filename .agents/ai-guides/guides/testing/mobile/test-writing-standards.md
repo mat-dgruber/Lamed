@@ -21,6 +21,8 @@ Testes unitários móveis não inicializam emuladores e executam em milissegundo
 
 ### 2.1 Kotlin / Android (JUnit 5 + Coroutines Test)
 
+> O AGP documenta testes locais com JUnit 4 (`junit:junit`); JUnit 5 (`@BeforeEach`/`@AfterEach`) exige o plugin de terceiros `de.mannodermaus.android-junit`. Sem ele, use JUnit 4 (`@Before`/`@After`). Fontes: https://developer.android.com/training/testing/local-tests e https://github.com/mannodermaus/android-junit5 (acesso em 2026-12-07).
+
 ```kotlin
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaskViewModelTest {
@@ -44,7 +46,7 @@ class TaskViewModelTest {
     fun `quando carregar tarefas com sucesso, deve emitir estado Success com a lista`() = runTest(testDispatcher) {
         // Arrange
         val expectedTasks = listOf(Task(id = "1", title = "Estudar Mobile"))
-        fakeRepository.emitTasks(expectedTasks)
+        fakeRepository.prepareTasks(expectedTasks)
 
         // Act
         viewModel.loadTasks()
@@ -90,6 +92,7 @@ describe('TaskStore', () => {
 import Testing
 @testable import AppEnterprise
 
+@MainActor // ViewModel isolado no main actor; Swift Testing roda em task arbitrária (https://developer.apple.com/documentation/testing/migratingfromxctest, acesso em 2026-12-07)
 @Suite("Suíte de Testes do TaskListViewModel")
 struct TaskListViewModelTests {
 
@@ -99,7 +102,7 @@ struct TaskListViewModelTests {
         let fakeRepo = FakeTaskRepository(initialTasks: [
             Task(id: UUID(), title: "Implementar Swift Testing", isCompleted: false)
         ])
-        let viewModel = await TaskListViewModel(repository: fakeRepo)
+        let viewModel = TaskListViewModel(repository: fakeRepo)
 
         // Act
         await viewModel.loadTasks()
@@ -114,7 +117,7 @@ struct TaskListViewModelTests {
     func loadTasksFailure() async {
         // Arrange
         let fakeRepo = FakeTaskRepository(shouldThrowError: true)
-        let viewModel = await TaskListViewModel(repository: fakeRepo)
+        let viewModel = TaskListViewModel(repository: fakeRepo)
 
         // Act
         await viewModel.loadTasks()
@@ -174,7 +177,7 @@ appId: com.cpb.enterprise.app
 - inputText: "usuario@cpb.com.br"
 
 - tapOn: "Senha"
-- inputText: "SenhaSegura123!"
+- inputText: ${E2E_PASSWORD} # maestro test -e E2E_PASSWORD="$E2E_PASSWORD" (segredo injetado via `op run`; https://docs.maestro.dev/maestro-flows/flow-control-and-logic/parameters-and-constants, acesso em 2026-12-07)
 
 - tapOn: "Entrar"
 

@@ -1,6 +1,7 @@
 {
   "extends": ["stylelint-config-standard"],
   "rules": {
+    "at-rule-no-unknown": [true, { "ignoreAtRules": ["tailwind"] }],
     "color-no-hex": [true, { "message": "Use tokens semânticos (var(--...)) em vez de hex hardcoded — guia-universal-design-ui-ux-acessibilidade.md §4" }],
     "declaration-property-unit-disallowed-list": [
       { "font-size": ["px"], "line-height": ["px"] },

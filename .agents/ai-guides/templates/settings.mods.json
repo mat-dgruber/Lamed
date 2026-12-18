@@ -1,0 +1,65 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/blast-radius/bin/blast-radius.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/blast-radius/bin/blast-radius.js\" ] && exec node \"$ROOT/mods/blast-radius/bin/blast-radius.js\"; exit 0",
+            "statusMessage": "Auditando blast radius de comandos críticos..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/you-should-know/bin/risk-advisor.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/you-should-know/bin/risk-advisor.js\" ] && exec node \"$ROOT/mods/you-should-know/bin/risk-advisor.js\"; exit 0",
+            "statusMessage": "Inspecionando riscos de arquitetura e segredos..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/replay-theater/bin/replay-collector.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/replay-theater/bin/replay-collector.js\" ] && exec node \"$ROOT/mods/replay-theater/bin/replay-collector.js\"; exit 0",
+            "statusMessage": "Registrando diffs para o Replay Theater..."
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/cache-tax/bin/cache-check.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/cache-tax/bin/cache-check.js\" ] && exec node \"$ROOT/mods/cache-tax/bin/cache-check.js\"; exit 0",
+            "statusMessage": "Verificando expiração de cache de contexto..."
+          },
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/reflect/bin/reflect.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/reflect/bin/reflect.js\" ] && exec node \"$ROOT/mods/reflect/bin/reflect.js\"; exit 0",
+            "statusMessage": "Capturando correções e novas convenções..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] && exec node \"$ROOT/mods/next-steps/bin/next-steps.js\"; exit 0",
+            "statusMessage": "Sugerindo próximos passos contextuais..."
+          }
+        ]
+      }
+    ]
+  }
+}

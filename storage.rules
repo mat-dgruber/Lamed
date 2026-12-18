@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Leitura pública exclusivamente para pacotes pré-gerados, capas e ativos institucionais.
+    // Escrita bloqueada no client SDK; uploads ocorrem exclusivamente via Firebase Admin SDK no FastAPI.
+    match /bundles-zips/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /covers/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /about/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,53 +2,74 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <title>Lamed - Estudos Bíblicos Profundos</title>
+    <title>Lamed — Estudos Bíblicos</title>
     <base href="/" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Lamed - Estudos bíblicos profundos, guias para a Lição da Escola Sabatina, artigos teológicos e vídeos explicativos para jovens e professores." />
-    <meta name="keywords" content="estudos bíblicos, teologia, lição da escola sabatina, lamed, artigos teológicos, exegese bíblica" />
-    <meta name="author" content="Lamed" />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="theme-color" content="#0f172a" />
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://lamed148.com.br/" />
-    <meta property="og:title" content="Lamed - Estudos Bíblicos Profundos" />
-    <meta property="og:description" content="Aprofunde seu estudo da Bíblia e da Lição da Escola Sabatina com artigos, vídeos e materiais exclusivos do Lamed." />
-    <meta property="og:image" content="https://lamed148.com.br/assets/Imagens/lamed-logo.png" />
-    <meta property="og:site_name" content="Lamed" />
-    <meta property="og:locale" content="pt_BR" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://lamed148.com.br/" />
-    <meta name="twitter:title" content="Lamed - Estudos Bíblicos Profundos" />
-    <meta name="twitter:description" content="Aprofunde seu estudo da Bíblia e da Lição da Escola Sabatina com artigos, vídeos e materiais exclusivos do Lamed." />
-    <meta name="twitter:image" content="https://lamed148.com.br/assets/Imagens/lamed-logo.png" />
-
-    <!-- Canonical Link -->
-    <link rel="canonical" href="https://lamed148.com.br/" />
-
-    <!-- Favicons -->
-    <link rel="icon" type="image/svg+xml" href="favicon/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon/favicon-96x96.png" />
-    <link rel="shortcut icon" href="favicon/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="favicon/apple-touch-icon.png" />
-    <link rel="manifest" href="favicon/site.webmanifest" />
-
-    <!-- GEO Discovery (llmstxt.org) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Estudos bíblicos profundos, acessíveis e visuais para adolescentes, jovens e professores da Escola Sabatina."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="lamed-firebase-api-key" content="AIzaSyA-O5OuinkLc_Jjh2H66SAMvASSMLjn-Ew" />
     <link rel="describedby" href="/llms.txt" />
 
-    <!-- Fonts: preconnect antes do stylesheet para reduzir FOIT/LCP -->
+    <!-- Anti-FOUC synchronous theme initialization -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('lamed-theme');
+          var isValid = stored === 'light' || stored === 'dark' || stored === 'high-contrast';
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var prefersContrast =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-contrast: more)').matches;
+          var theme = isValid
+            ? stored
+            : prefersContrast
+              ? 'high-contrast'
+              : prefersDark
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+        } catch (_err) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+
+    <!-- Adobe Typekit (Caecilia) -->
     <link rel="preconnect" href="https://use.typekit.net" crossorigin />
     <link rel="preconnect" href="https://p.typekit.net" crossorigin />
     <link rel="stylesheet" href="https://use.typekit.net/wub6ikz.css" />
 
-    <!-- Preconnect -->
-    <link rel="preconnect" href="https://www.googletagmanager.com" />
+    <!-- Google Analytics 4 (rotas públicas) -->
+    <script>
+      if (!window.location.pathname.startsWith('/admin')) {
+        var gaScript = document.createElement('script');
+        gaScript.async = true;
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-6XRD5FCRNY';
+        document.head.appendChild(gaScript);
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.dataLayer.push(arguments);
+        }
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', 'G-6XRD5FCRNY', { send_page_view: false });
+      }
+    </script>
+
+    <!-- Favicons & Web Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon/favicon-96x96.png" />
+    <link rel="shortcut icon" href="/assets/favicon/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png" />
+    <link rel="manifest" href="/assets/favicon/site.webmanifest" />
   </head>
   <body>
-    <app-root></app-root>
+    <lmd-root></lmd-root>
   </body>
 </html>

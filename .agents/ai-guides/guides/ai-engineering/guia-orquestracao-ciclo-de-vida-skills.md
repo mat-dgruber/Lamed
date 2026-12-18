@@ -41,8 +41,6 @@ heuristics:
 
 ---
 
----
-
 ## 📚 Fundamentos
 
 ### 🎯 1. Visão Geral & Filosofia de Execução
@@ -78,37 +76,40 @@ flowchart TD
         F2A["5. grill-me-architecture<br/><i>(Sabatina Exaustiva de Trade-offs)</i>"]
         F2P["6. plan-criticize<br/><i>(Red Team & Blindagem de Planos/Specs)</i>"]
         F2B["7. architecture-review<br/><i>(ADRs, C4 Model & Clean Arch)</i>"]
-        F2R["*. forensic-adr-recovery<br/><i>(Arqueologia Git em Repositórios Legados)</i>"]
-        F2C["8. db-documentar<br/><i>(DDL, Relacionamentos & Mermaid ERD)</i>"]
+        F2R["8. forensic-adr-recovery<br/><i>(Arqueologia Git em Repositórios Legados)</i>"]
+        F2C["9. db-documentar<br/><i>(DDL, Relacionamentos & Mermaid ERD)</i>"]
         F2A --> F2P --> F2B --> F2C
         F2R -.->|Repositórios existentes| F2B
     end
 
     subgraph FASE3["Fase 3: Design, Usabilidade & Acessibilidade"]
         direction TB
-        F3A["9. ux-reviewer<br/><i>(Fogg B=MAP, CREATE & Carga Cognitiva)</i>"]
-        F3B["10. design-review<br/><i>(Tokens, WCAG 2.2 AAA & Anti-Slop)</i>"]
-        F3C["11. Especialistas de UI<br/><i>(table-review / liquid-glass-review)</i>"]
+        F3A["10. ux-reviewer<br/><i>(Fogg B=MAP, CREATE & Carga Cognitiva)</i>"]
+        F3B["11. design-review<br/><i>(Tokens, WCAG 2.2 AA + AAA em contraste & Anti-Slop)</i>"]
+        F3C["12. Especialistas de UI<br/><i>(table-review / liquid-glass-review)</i>"]
         F3A --> F3B --> F3C
     end
 
     subgraph FASE4["Fase 4: Implementação & Documentação Contínua"]
         direction TB
-        F4A["12. Construção TDD & Clean Code<br/><i>(Red-Green-Refactor)</i>"]
-        F4B["13. code-documentar<br/><i>(Docstrings & Tipagem Idiomática)</i>"]
+        F4A["13. Construção TDD & Clean Code<br/><i>(Red-Green-Refactor)</i>"]
+        F4B["14. code-documentar<br/><i>(Docstrings & Tipagem Idiomática)</i>"]
         F4A --> F4B
     end
 
     subgraph FASE5["Fase 5: Segurança, Auditoria & Presença"]
         direction TB
-        F5A["14. security-audit<br/><i>(SAST OWASP Top 10, Secrets & LGPD)</i>"]
-        F5B["15. seo-aeo-geo<br/><i>(Motores de Busca & Motores de IA)</i>"]
-        F5A --> F5B
+        F5A["15. security-audit<br/><i>(SAST OWASP Top 10, Secrets & LGPD)</i>"]
+        F5R["16. review<br/><i>(Auditoria 360° com Blast Radius Graphify)</i>"]
+        F5B["17. seo-aeo-geo<br/><i>(Motores de Busca & Motores de IA)</i>"]
+        F5A --> F5R --> F5B
     end
 
     subgraph FASE6["Fase 6: Fechamento & Release"]
         direction TB
-        F6A["16. commit-e-documentar<br/><i>(Micro-commits & Changelog)</i>"]
+        F6A["18. commit-e-documentar<br/><i>(Micro-commits & Changelog)</i>"]
+        F6B["19. report-executive<br/><i>(Status Executivo Opcional)</i>"]
+        F6A -.->|Sob demanda| F6B
     end
 
     subgraph TRANSVERSAL["⚡ Camada Transversal Contínua (Token Economy)"]
@@ -144,13 +145,15 @@ flowchart TD
 | **08** | **Arqueologia** | [`forensic-adr-recovery`](../../skills/software-engineering/forensic-adr-recovery/SKILL.md)                                                         | _"Repositório legado sem ADRs documentadas"_    | Catálogo histórico de ADRs recuperado em `docs/adrs/`         |
 | **09** | **Dados**       | [`db-documentar`](../../skills/data-engineering/db-documentar/SKILL.md)                                                                             | _"Modele as entidades e tabelas"_               | Scripts DDL + Diagrama Entidade-Relacionamento (ERD)         |
 | **10** | **UX/UI**       | [`ux-reviewer`](../../skills/design-ui-ux/ux-reviewer/SKILL.md)                                                                                     | _"Avalie a jornada e telas do usuário"_         | Auditoria comportamental (Fogg B=MAP, CREATE)                |
-| **11** | **UX/UI**       | [`design-review`](../../skills/design-ui-ux/design-review/SKILL.md)                                                                                 | _"Verifique o Design System e WCAG"_            | Laudo de acessibilidade WCAG 2.2 AAA e tokens                |
+| **11** | **UX/UI**       | [`design-review`](../../skills/design-ui-ux/design-review/SKILL.md)                                                                                 | _"Verifique o Design System e WCAG"_            | Laudo de acessibilidade WCAG 2.2 AA (AAA em contraste) e tokens |
 | **12** | **UX/UI**       | [`table-review`](../../skills/design-ui-ux/table-review/SKILL.md) / [`liquid-glass-review`](../../skills/design-ui-ux/liquid-glass-review/SKILL.md) | _Se houver tabelas densas ou glassmorphism_     | Otimizações visuais e comportamentais específicas            |
 | **13** | **Código**      | **Execução TDD**                                                                                                                                    | _"Implemente os módulos"_                       | Código fonte coberto por testes unitários/integrados         |
 | **14** | **Código**      | [`code-documentar`](../../skills/software-engineering/code-documentar/SKILL.md)                                                                     | _"Documente as classes e métodos críticos"_     | Docstrings idiomáticas e type annotations sem ruído          |
 | **15** | **Segurança**   | [`security-audit`](../../skills/governance-security/security-audit/SKILL.md)                                                                        | _"Audite a segurança antes de subir"_           | Relatório SAST, OWASP Top 10 e mitigação de vulnerabilidades |
-| **16** | **SEO/AEO**     | [`seo-aeo-geo`](../../skills/seo-marketing/seo-aeo-geo/SKILL.md)                                                                                    | _Se for aplicação web/pública_                  | Schema.org, metadados semânticos e otimização para IA        |
-| **17** | **Release**     | [`commit-e-documentar`](../../skills/software-engineering/commit-e-documentar/SKILL.md)                                                             | _"Finalize e comite a entrega"_                 | Commits atômicos (Conventional Commits) e Changelog          |
+| **16** | **Revisão**     | [`review`](../../skills/software-engineering/review/SKILL.md)                                                                                        | _"Faça um /review no código ou na PR"_          | Auditoria técnica 360° nos 8 eixos com blast radius Graphify |
+| **17** | **SEO/AEO**     | [`seo-aeo-geo`](../../skills/seo-marketing/seo-aeo-geo/SKILL.md)                                                                                    | _Se for aplicação web/pública_                  | Schema.org, metadados semânticos e otimização para IA        |
+| **18** | **Release**     | [`commit-e-documentar`](../../skills/software-engineering/commit-e-documentar/SKILL.md)                                                             | _"Finalize e comite a entrega"_                 | Commits atômicos (Conventional Commits) e "Novidades" do README |
+| **19** | **Release**     | [`report-executive`](../../skills/software-engineering/report-executive/SKILL.md)                                                                   | _"Gere o relatório executivo do projeto"_       | Relatório executivo BLUF com semáforo determinístico (chat, WhatsApp ou `docs/ai/reports/`) |
 
 ---
 
@@ -201,6 +204,7 @@ flowchart TD
 - **Quando usar:** Obrigatoriamente por padrão após redigir ou atualizar qualquer especificação (`docs/ai/specs/`) ou plano de implementação (`docs/ai/plans/`), antes do gate de aprovação do usuário.
 - **Ação do agente:** Executa o motor determinístico `plan_critic.py` e aplica sabatina adversária pré-mortem, exigindo matriz de trade-offs (2 a 3 alternativas), casos de borda/invariantes, plano de rollback, governança de ADRs e critérios verificáveis (Risk Score $\le 15$).
 - **Critério de Saída:** Spec e Plano auditados com Risk Score Baixo (`🟢`) prontos para aprovação explícita do usuário.
+- **Limiares:** $\le 15$ é a meta do time; o motor marca `🟢` até 25 e classifica `egm_tier: "lite"` (dispensa `@goldfish-critic`) quando Risk Score $\le 25$, $\le 2$ arquivos mapeados, os 3 gates EGM em `PASS` e sem escopo crítico (`plan_critic.py` `compute_egm_tier`).
 
 ##### 7. `architecture-review`
 
@@ -208,13 +212,13 @@ flowchart TD
 - **Ação do agente:** Consolida a especificação arquitetural formal: fronteiras de bounded contexts (DDD), diagramas C4 (Context, Container, Component), padrões aplicados (Ports & Adapters, Clean Architecture) e gera as **ADRs (Architecture Decision Records)** numeradas em `docs/adrs/`.
 - **Critério de Saída:** ADRs persistidas e arquitetura homologada.
 
-##### 7. `forensic-adr-recovery`
+##### 8. `forensic-adr-recovery`
 
 - **Quando usar:** Ao assumir repositórios legados, sistemas com histórico no Git mas sem catálogo formal de ADRs, ou com débito documental arquitetural.
 - **Ação do agente:** Minera cronologicamente commits, merges e tags, identifica pontos de inflexão estrutural e reconstrói retroativamente as ADRs no formato canônico v2.0.0 em `docs/adrs/`, com índice automatizado e linter de CI.
 - **Critério de Saída:** Catálogo cronológico de ADRs reconstituído e auditado em `docs/adrs/`.
 
-##### 8. `db-documentar`
+##### 9. `db-documentar`
 
 - **Quando usar:** Logo após a definição de entidades de domínio.
 - **Ação do agente:** Gera os scripts DDL ou migrações (SQL / NoSQL), define chaves primárias, índices compostos de alta performance, constraints de integridade e renderiza o diagrama ERD Mermaid.
@@ -226,19 +230,19 @@ flowchart TD
 
 > **Objetivo:** Assegurar que a interface entregue reduza atrito cognitivo, respeite padrões visuais corporativos e atenda universalmente a todos os usuários.
 
-##### 9. `ux-reviewer`
+##### 10. `ux-reviewer`
 
 - **Quando usar:** Na prototipação ou validação de layouts e fluxos de navegação.
 - **Ação do agente:** Analisa a jornada com base em psicologia comportamental: Fogg Behavior Model ($B = MAP$), framework CREATE (Cue, Reaction, Evaluation, Ability, Timing, Execution) e carga mental (Leis de Hick e Miller).
 - **Critério de Saída:** Eliminação de gargalos cognitivos, redução de passos desnecessários e clareza de micro-copy.
 
-##### 10. `design-review`
+##### 11. `design-review`
 
 - **Quando usar:** Na definição ou inspeção dos componentes visuais.
-- **Ação do agente:** Avalia o uso rigoroso de tokens de design (espaçamento, tipografia, elevação), paleta semântica e conformidade estrita com **WCAG 2.2 AAA** (contraste mínimo de 7:1, targets de toque de 44x44px, estados de foco).
+- **Ação do agente:** Avalia o uso rigoroso de tokens de design (espaçamento, tipografia, elevação), paleta semântica e conformidade com **WCAG 2.2 AA** (obrigatório) e AAA em contraste (7:1) e tipografia, com APCA $L_c$ como complemento (targets de toque de 44x44px, estados de foco).
 - **Critério de Saída:** Interface 100% aderente a acessibilidade e anti-slop visual.
 
-##### 11. Especialistas de UI (Contextuais)
+##### 12. Especialistas de UI (Contextuais)
 
 - **`table-review`:** Aplicar quando houver grades de dados complexas para auditar ordenação, filtros em lote, pinned columns, paginação no servidor e virtualização de linhas.
 - **`liquid-glass-review`:** Aplicar quando o estilo exigir interfaces contemporâneas com glassmorphism, profundidade e materiais translúcidos sem degradação de legibilidade.
@@ -249,12 +253,12 @@ flowchart TD
 
 > **Objetivo:** Construir o software em ciclos ágeis de Red-Green-Refactor, garantindo código limpo e contratos de código autodocumentados.
 
-##### 12. Construção TDD & Clean Code
+##### 13. Construção TDD & Clean Code
 
 - **Execução:** Desenvolvimento guiado a testes unitários e de integração (seguindo os guias de `guides/testing/`).
 - **Boas Práticas:** Zero warnings de linter, tipagem estrita e resiliência defensiva (circuit breakers, timeouts).
 
-##### 13. `code-documentar`
+##### 14. `code-documentar`
 
 - **Quando usar:** Durante ou ao concluir a implementação de serviços, repositórios ou bibliotecas.
 - **Ação do agente:** Insere docstrings idiomáticas (JSDoc, PEP 257, PHPDoc ou rustdoc) documentando exceções lançadas, invariantes, parâmetros e tipagem estrita, **sem jamais adicionar comentários redundantes ou óbvios**.
@@ -266,13 +270,19 @@ flowchart TD
 
 > **Objetivo:** Blindar o sistema contra vetores de ataque e garantir que produtos públicos alcancem visibilidade máxima em motores tradicionais e generativos.
 
-##### 14. `security-audit`
+##### 15. `security-audit`
 
 - **Quando usar:** Como gate obrigatório antes de qualquer merge ou release.
 - **Ação do agente:** Executa auditoria estática SAST: varre o código contra o OWASP Top 10 (SQL injection, XSS, CSRF, IDOR, SSRF), verifica sanitização de inputs, validação de tokens JWT, exposição de segredos e conformidade com LGPD/GDPR.
 - **Critério de Saída:** Zero vulnerabilidades críticas ou altas no relatório de auditoria.
 
-##### 15. `seo-aeo-geo` _(Condicional para Frontends Públicos)_
+##### 16. `review` _(ou `/review max`)_
+
+- **Quando usar:** Auditoria técnica formal antes de abrir PR, em branches de trabalho ou diffs pendentes.
+- **Ação do agente:** Avalia o código sob os 8 eixos normativos corporativos (corretude, segurança, banco/RCSI, DevOps, resiliência, mobile/desktop, A11y WCAG 2.2/APCA e testes AAA), computando o blast radius estrutural via Graphify e emitindo o parecer no padrão CLI Dashboard de terminal.
+- **Critério de Saída:** Veredito `APROVADO` ou `APROVADO COM RESSALVAS`, com todos os apontamentos `BUG`, `SEC` e `RISK` resolvidos.
+
+##### 17. `seo-aeo-geo` _(Condicional para Frontends Públicos)_
 
 - **Quando usar:** Para websites, landing pages, e-commerces ou plataformas indexáveis.
 - **Ação do agente:** Audita e implementa marcações estruturadas JSON-LD (Schema.org), metadados OpenGraph/Twitter Cards, Core Web Vitals (LCP, INP, CLS) e otimização para motores de resposta com IA (AEO/GEO: Perplexity, ChatGPT Search, Gemini).
@@ -284,11 +294,17 @@ flowchart TD
 
 > **Objetivo:** Encerrar a sessão de trabalho de forma determinística, versionada e auditável.
 
-##### 16. `commit-e-documentar`
+##### 18. `commit-e-documentar`
 
 - **Quando usar:** No encerramento da demanda.
-- **Ação do agente:** Audita o workspace, separa alterações em micro-commits lógicos e atômicos seguindo **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`), atualiza os arquivos `CHANGELOG.md` e `README.md` e prepara o branch para Pull Request.
+- **Ação do agente:** Audita o workspace, separa alterações em micro-commits lógicos e atômicos seguindo **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`), atualiza a seção "Novidades" do `README.md` e a versão SemVer (sem `CHANGELOG.md` na raiz, ver AGENTS.md) e prepara o branch para Pull Request.
 - **Alternativa:** Caso a sessão esteja restrita por tokens, utilizar `stoneage-commit` para uma versão ultracompacta.
+
+##### 19. `report-executive` _(Opcional / Sob Demanda)_
+
+- **Quando usar:** Ao consolidar o status executivo do projeto para stakeholders (semanal, pós-release ou antes de reuniões de alinhamento).
+- **Ação do agente:** Coleta evidências reais via `collect_report.py` (`BACKLOG.md`, git, docs, PRs/CI), calcula o semáforo determinístico sem inventar dados ausentes (`n/d`) e entrega em chat, WhatsApp (clipboard) ou Markdown em `docs/ai/reports/`.
+- **Critério de Saída:** Relatório BLUF auditável, sem segredos vazados e com cada afirmação lastreada nas evidências coletadas.
 
 ---
 
@@ -362,7 +378,7 @@ graph LR
 - [ ] **Arquitetura**: Sabatina arquitetural realizada (`grill-me-architecture`)
 - [ ] **Decisões**: ADR registrada em docs/adrs/ (`architecture-review`)
 - [ ] **Banco de Dados**: DDL e ERD Mermaid sincronizados (`db-documentar`)
-- [ ] **UX/Acessibilidade**: WCAG 2.2 AAA e fluxo sem atrito cognitivo (`design-review` & `ux-reviewer`)
+- [ ] **UX/Acessibilidade**: WCAG 2.2 AA (AAA em contraste e tipografia) e fluxo sem atrito cognitivo (`design-review` & `ux-reviewer`)
 - [ ] **Qualidade de Código**: Testes unitários passando e docstrings idiomáticas (`code-documentar`)
 - [ ] **Segurança**: Auditoria SAST OWASP Top 10 aprovada sem vulnerabilidades críticas (`security-audit`)
 - [ ] **SEO/AEO**: Metadados semânticos validados (`seo-aeo-geo`) [se aplicável]

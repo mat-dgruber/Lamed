@@ -17,8 +17,8 @@ if echo "$COMMAND" | grep -qE "git merge|git push.*main|git push.*develop|gh pr 
 
         if [ "$HAS_CODE_CHANGES" = true ] && [ "$HAS_DOCS_CHANGES" = false ]; then
             MSG="⚠️ [BLOQUEIO DE DOCUMENTAÇÃO] Alterações em src/ detectadas sem atualização de docs/. Atualize a documentação antes do merge."
-            echo "{\"continue\": false, \"stopReason\": \"$MSG\"}"
-            exit 0
+            echo "$MSG" >&2
+            exit 2
         fi
     fi
 fi

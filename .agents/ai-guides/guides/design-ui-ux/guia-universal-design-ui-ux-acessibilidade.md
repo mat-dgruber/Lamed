@@ -1,14 +1,14 @@
 ---
 title: Guia Universal de Design de Interface (UI), Experiência do Usuário (UX) e Acessibilidade Digital (a11y)
 description: Manual e framework técnico definitivo de diretrizes visuais, usabilidade, acessibilidade WCAG 2.2, tipografia fluida, responsividade com Container Queries, animações modernas, gestão de Z-Index e stacking contexts, padrão anti-slop e zero hex hardcoded para projetos modernos de software.
-version: 2.2.0
-date: 2026-09-18
+version: 2.3.3
+date: 2026-12-14
 author: Matheus Diniz (Engenharia de Software & Design Systems)
 ---
 
-# <!--
-
-# LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
+<!--
+=================================================================================
+LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 
 | Data          | Autor                                                  | Descrição da Alteração                              |
 | ------------- | ------------------------------------------------------ | --------------------------------------------------- |
@@ -43,6 +43,10 @@ author: Matheus Diniz (Engenharia de Software & Design Systems)
 |               | rubber-banding, materiais translúcidos com hierarquia  |
 |               | de profundidade, tracking óptico e sensory feedback.   |
 | 2026-10-14    | Eduardo Batista                                        | AGENTS.md como instrução única: referência UI-07 passa a ser verificada no AGENTS.md. Bloco na versão 2. |
+| 2026-11-12    | Matheus Diniz                                          | Inclusão na §6.2, §10.4 e §12 dos padrões obrigatórios de formulários: máscaras e validadores semânticos (CPF, celular, e-mail etc.), indicador `*` em obrigatórios, estado vermelho + shake no envio inválido, Toast nominando o campo faltante e scroll/foco automático até o campo. |
+| 2026-11-17    | Matheus Diniz (OpenClaude)                             | Inclusão na §3.4 e §12 da regra de imunidade a tradutores automáticos para ícones Material Symbols / Material Icons via `data-icon` + CSS `::before` (`content: attr(data-icon)`), nó de texto vazio, regra CSS em `templates/design/tokens.css` e trava estática AST. |
+| 2026-12-07    | Matheus Diniz                                          | v2.3.2 — `text-secondary` escuro sobe de `#94a3b8` (4.04:1 sobre `surface-subtle`) para `#cbd5e1`; `text-muted` recalibrado: claro `#56647a` (5.48–6.00:1), escuro `#aab5c6` (5.00–8.62:1), mantendo muted abaixo de secondary na hierarquia. Razões na §4.2 (RISK-03 da revisão do PR #41). |
+| 2026-12-14    | Matheus Diniz                                          | v2.3.3 — Heurística UI-08 (gate manual de a11y para UI gerada por IA: `accessibility_checker.py` e `ux_audit.py`, documentado no AGENTS.md). Bloco na versão 5. |
 
 =================================================================================
 -->
@@ -53,13 +57,17 @@ author: Matheus Diniz (Engenharia de Software & Design Systems)
 
 ---
 
+> 🔗 **Veja também:** [`guides/web-platform/guia-plataforma-web-moderna.md`](../web-platform/guia-plataforma-web-moderna.md) — `<dialog>`, `popover`, `inert` e `prefers-reduced-motion` nativos, com faixas de suporte e fallback.
+
+---
+
 ## ⚙️ Heurísticas Executáveis
 
 Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`verify` são shell (cwd = raiz do projeto, `AI_GUIDES_RUNTIME` aponta para `.agents/ai-guides`). `do` é shell ou começa com `agent:`.
 
 ```yaml heuristics
 guide: design-universal-acessibilidade
-version: 2
+version: 5
 requires: []
 heuristics:
   - id: UI-01
@@ -67,8 +75,15 @@ heuristics:
     when: "! test -f .agents/rules/design-universal-acessibilidade.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/design-universal-acessibilidade.md" .agents/rules/design-universal-acessibilidade.md
-    verify: "grep -q 'Scorecard' .agents/rules/design-universal-acessibilidade.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/design-universal-acessibilidade.md" > .agents/rules/design-universal-acessibilidade.md
+    update: |
+      if test -f .agents/rules/design-universal-acessibilidade.md && grep -q '<!-- Fonte canônica:' .agents/rules/design-universal-acessibilidade.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/design-universal-acessibilidade.md || ! grep -q '^paths:' .agents/rules/design-universal-acessibilidade.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/design-universal-acessibilidade.md" > .agents/rules/design-universal-acessibilidade.md
+      fi
+      if test -f .claude/rules/design-universal-acessibilidade.md && grep -q '<!-- Fonte canônica:' .claude/rules/design-universal-acessibilidade.md && ! grep -q '^paths:' .claude/rules/design-universal-acessibilidade.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/design-universal-acessibilidade.md" .claude/rules/design-universal-acessibilidade.md
+      fi
+    verify: "grep -q 'Scorecard' .agents/rules/design-universal-acessibilidade.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/design-universal-acessibilidade.md"
 
   - id: UI-02
     title: Tokens semânticos dos 3 temas, escala --z-* e safety checks importados no CSS global (§2, §4, §7)
@@ -78,7 +93,8 @@ heuristics:
       agent: Copie "$AI_GUIDES_RUNTIME/templates/design/tokens.css" para o diretório de estilos globais do projeto
       (ex.: src/styles/tokens.css; Angular: ao lado de src/styles.css; Next: ao lado de app/globals.css) e importe-o no
       entrypoint de estilos antes de qualquer outro CSS (@import './tokens.css'; ou o mecanismo do framework). Se o projeto
-      usa Tailwind, exponha os tokens em theme.extend (colors via var(--...)) em vez de duplicar valores.
+      usa Tailwind v4, exponha os tokens em @theme inline { --color-surface: var(--surface-canvas); } (CSS-first,
+      https://tailwindcss.com/docs/theme, acesso em 2026-12-07); theme.extend só em projetos Tailwind v3. Não duplique valores.
     verify: "git grep -q --untracked -e '--z-modal' -- '*.css' '*.scss' '*.pcss' ':!.agents'"
 
   - id: UI-03
@@ -94,14 +110,14 @@ heuristics:
   - id: UI-04
     title: Plugin ESLint de acessibilidade do framework (§5 WCAG 2.2)
     when: |
-      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && ! sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all frontend "python3 \"$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py\" eslint-plugin-jsx-a11y eslint-plugin-vuejs-accessibility @angular-eslint/eslint-plugin-template eslint-plugin-svelte"
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && ! sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all node "python3 "$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py" eslint-plugin-jsx-a11y eslint-plugin-vuejs-accessibility @angular-eslint/eslint-plugin-template eslint-plugin-svelte"
     do: |
       agent: Instale como devDependency e habilite na configuração do ESLint o plugin de acessibilidade do framework:
       React/Next → eslint-plugin-jsx-a11y (plugin:jsx-a11y/recommended); Vue/Nuxt → eslint-plugin-vuejs-accessibility;
       Angular → @angular-eslint/eslint-plugin-template (plugin:@angular-eslint/template/accessibility);
       Svelte → eslint-plugin-svelte (regras a11y). Rode o lint e corrija as violações.
     verify: |
-      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all frontend "python3 \"$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py\" eslint-plugin-jsx-a11y eslint-plugin-vuejs-accessibility @angular-eslint/eslint-plugin-template eslint-plugin-svelte"
+      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all node "python3 "$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py" eslint-plugin-jsx-a11y eslint-plugin-vuejs-accessibility @angular-eslint/eslint-plugin-template eslint-plugin-svelte"
     optional: true
 
   - id: UI-05
@@ -118,13 +134,13 @@ heuristics:
   - id: UI-06
     title: Stylelint proibindo hex hardcoded, font-size em px e z-index literal (§2-4 tokens)
     when: |
-      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --any frontend "! ls .stylelintrc .stylelintrc.json .stylelintrc.js .stylelintrc.cjs stylelint.config.js stylelint.config.mjs stylelint.config.cjs 2>/dev/null | grep -q ."
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --any node "! ls .stylelintrc .stylelintrc.json .stylelintrc.js .stylelintrc.cjs stylelint.config.js stylelint.config.mjs stylelint.config.cjs 2>/dev/null | grep -q ."
     do: |
       agent: Copie "$AI_GUIDES_RUNTIME/templates/design/stylelintrc.json" para .stylelintrc.json, instale stylelint e
       stylelint-config-standard como devDependencies e crie o script "lint:css": "stylelint \"**/*.{css,scss}\"".
       Rode-o; violações existentes viram tarefas de migração para tokens (não desabilite as regras).
     verify: |
-      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all frontend "grep -qs color-no-hex .stylelintrc.json && python3 \"$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py\" stylelint"
+      sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all node "grep -qs color-no-hex .stylelintrc.json && python3 "$AI_GUIDES_RUNTIME/templates/testing/npm_dep.py" stylelint"
     optional: true
 
   - id: UI-07
@@ -135,6 +151,16 @@ heuristics:
       "- **Design & UI/UX:** Siga os guias em `.agents/ai-guides/guides/design-ui-ux/` — `guia-universal-design-ui-ux-acessibilidade.md` (5 Lentes, WCAG 2.2, tokens dos 3 temas, `--z-*`, `prefers-reduced-motion`); checklists em `.agents/rules/`." Se a linha da categoria já existir, complete-a com este guia em vez de duplicá-la.
       Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'guia-universal-design-ui-ux-acessibilidade' AGENTS.md"
+
+  - id: UI-08
+    title: Gate manual de a11y para UI gerada por IA (accessibility_checker.py e ux_audit.py) documentado no AGENTS.md (rules/frontend-web/guidelines.md)
+    when: |
+      sh "$AI_GUIDES_RUNTIME/templates/detect_stack.sh" frontend && ! grep -q 'accessibility_checker' AGENTS.md 2>/dev/null
+    do: |
+      agent: Acrescente ao AGENTS.md, na seção de regras de frontend, a linha:
+      "- **Gate de UI gerada por IA:** antes de aceitar código de UI gerado por agente, rode `skills/design-ui-ux/design-review/scripts/accessibility_checker.py` e `ux_audit.py` sobre os arquivos alterados; achados de foco, semântica de botão, `alt` e label de inputs bloqueiam o merge. Contraste é revisado manualmente com `design-review`." A execução é manual (sem gate automático em CI). Se a linha já existir, complete-a em vez de duplicá-la.
+    verify: "grep -q 'accessibility_checker' AGENTS.md"
+    optional: true
 ```
 
 ---
@@ -280,6 +306,8 @@ Evite números mágicos como `z-index: 99999`. Utilize a escala semântica abaix
 
 **Consequência prática:** Um dropdown com `z-index: var(--z-popover)` (500) que seja **filho de um container com `transform: translateZ(0)` ou `will-change: transform`** ficará preso dentro desse stacking context e **nunca** aparecerá acima de elementos de fora do grupo, mesmo com `z-index: 9999`.
 
+> **Top layer:** `<dialog>` aberto com `showModal()` e elementos `popover` abertos são renderizados na *top layer*, acima de todo o documento, e ignoram `z-index` e stacking contexts dos ancestrais. Para eles, prefira os nativos ao portal manual (ver `guides/web-platform/guia-plataforma-web-moderna.md` §3.1; `popover` é Baseline Newly desde 2025-01-27, https://webstatus.dev/features/popover, acesso em 2026-12-07). A escala `--z-*` vale só para elementos fora da top layer.
+
 ```css
 /* ❌ ARMADILHA COMUM: Animação no container prende z-index dos filhos */
 .animated-card {
@@ -400,7 +428,7 @@ Para assegurar consistência visual, ausência de código duplicado, zero _CSS d
    - Animações complexas de aceleração por hardware (`@keyframes`) com múltiplos estágios ou curvas de Bezier não padronizadas.
    - Pseudo-elementos complexos (`::before`, `::after`) com camadas e geometrias intrincadas.
    - Regras específicas de mídia de impressão (`@media print`).
-   - Customização de barras de rolagem nativas (`::-webkit-scrollbar`).
+   - Customização de barras de rolagem nativas via `scrollbar-color`/`scrollbar-width` (padrão; Baseline Newly desde 2025-12-12, https://webstatus.dev/features/scrollbar-color, acesso em 2026-12-07; ver `guides/web-platform/guia-plataforma-web-moderna.md` §3.2). `::-webkit-scrollbar` só como complemento legado.
 3. **Proibição de Estilos Paralelos Redundantes:** É expressamente proibido criar blocos ou arquivos `.scss`/`.css` paralelos apenas para replicar regras triviais já atendidas pelo Tailwind (ex: criar classes personalizadas com apenas `display: flex`, `padding: 1rem` ou `border-radius: 0.5rem`).
 
 ---
@@ -527,6 +555,31 @@ A consistência iconográfica é indispensável para reconhecimento visual e har
 4. **Acessibilidade em Ícones:**
    - **Ícone Decorativo:** Quando acompanhado de texto visível, declare sempre `aria-hidden="true"`.
    - **Ícone como Ação Isolada (Icon-only Button):** Exija `aria-label="Descrição da ação"` no botão ou `<span class="sr-only">Texto</span>`.
+5. **Imunidade a Tradutores Automáticos (`data-icon` + `::before`):**
+   - **Problema:** Fontes com ligaduras (Material Symbols / Material Icons) renderizadas como *text node* (`<span class="material-symbols-outlined">search</span>`) são reescritas por tradutores de navegador/extensões (ex.: `search` → `pesquisar`), quebrando o glifo em texto literal visível na tela. Atributos `translate="no"` e `.notranslate` não bastam porque extensões de tradução ignoram esses hints.
+   - **Regra Obrigatória:** Todo elemento `.material-symbols-outlined` ou `.material-icons` **DEVE** permanecer com o corpo/text node **vazio** e receber o nome da ligadura via atributo `data-icon`, injetado via pseudo-elemento CSS (`templates/design/tokens.css`):
+
+```css
+.material-symbols-outlined[data-icon]::before,
+.material-icons[data-icon]::before {
+  content: attr(data-icon);
+}
+```
+
+```html
+<!-- ❌ DON'T: Text node traduzível dentro da tag -->
+<span class="material-symbols-outlined" aria-hidden="true">search</span>
+<span class="material-symbols-outlined">{{ icone() }}</span>
+
+<!-- ✅ DO: Nó de texto vazio + atributo data-icon (estático ou binding) -->
+<span class="material-symbols-outlined" data-icon="search" aria-hidden="true"></span>
+<!-- Angular: -->
+<span class="material-symbols-outlined" [attr.data-icon]="icone()" aria-hidden="true"></span>
+<!-- React / JSX / Svelte: -->
+<span className="material-symbols-outlined" data-icon={icone} aria-hidden="true" />
+```
+
+   - **Prevenção em CI/SAST:** Adicione verificação estática AST nos templates do projeto para falhar o build/audit caso qualquer elemento `.material-symbols-outlined` ou `.material-icons` possua conteúdo textual interno não vazio.
 
 ---
 
@@ -573,8 +626,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
 
   /* Textos & Conteúdo */
   --text-primary: #0f172a; /* Contraste ≥ 12:1 */
-  --text-secondary: #475569; /* Contraste ≥ 4.5:1 */
-  --text-muted: #64748b;
+  --text-secondary: #475569; /* Contraste ≥ 6.92:1 (AA) */
+  --text-muted: #56647a; /* Contraste ≥ 5.48:1 (AA) */
   --text-inverse: #ffffff;
   --text-on-primary: #ffffff;
 
@@ -593,6 +646,7 @@ Cores constroem significado e direcionam a atenção para o que realmente import
   --status-warning: #f59e0b;
   --status-warning-subtle: #fffbeb;
   --status-danger: #ef4444;
+  --status-danger-text: #b91c1c; /* Contraste >= 5.91:1 sobre #ffffff e #fef2f2 (WCAG 2.2 AA) */
   --status-danger-subtle: #fef2f2;
   --status-info: #0284c7;
   --status-info-subtle: #f0f9ff;
@@ -606,8 +660,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
 /* ==========================================================================
    TEMA 2: ESCURO (Dark Mode - Conforto Visual & Profundidade)
    ========================================================================== */
-@media (prefers-color-scheme: dark), [data-theme="dark"], .theme-dark {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(.theme-light):not([data-theme="high-contrast"]):not(.theme-high-contrast) {
     /* Superfícies em Camadas — Elevação por Luminosidade, não por sombra */
     --surface-canvas: #0f172a;
     --surface-card: #1e293b;
@@ -615,8 +669,8 @@ Cores constroem significado e direcionam a atenção para o que realmente import
     --surface-overlay: rgba(0, 0, 0, 0.6);
 
     --text-primary: #f8fafc; /* Contraste ≥ 13:1 */
-    --text-secondary: #94a3b8; /* Contraste ≥ 5.2:1 */
-    --text-muted: #64748b;
+    --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+    --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
     --text-inverse: #0f172a;
     --text-on-primary: #ffffff;
 
@@ -633,6 +687,7 @@ Cores constroem significado e direcionam a atenção para o que realmente import
     --status-warning: #fbbf24;
     --status-warning-subtle: rgba(251, 191, 36, 0.12);
     --status-danger: #f87171;
+    --status-danger-text: #fca5a5;
     --status-danger-subtle: rgba(248, 113, 113, 0.12);
     --status-info: #38bdf8;
     --status-info-subtle: rgba(56, 189, 248, 0.12);
@@ -643,13 +698,49 @@ Cores constroem significado e direcionam a atenção para o que realmente import
   }
 }
 
+:root[data-theme="dark"],
+:root.theme-dark,
+[data-theme="dark"],
+.theme-dark {
+  --surface-canvas: #0f172a;
+  --surface-card: #1e293b;
+  --surface-subtle: #334155;
+  --surface-overlay: rgba(0, 0, 0, 0.6);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1; /* Contraste ≥ 6.97:1 (AA) */
+  --text-muted: #aab5c6; /* Contraste ≥ 5.00:1 (AA) */
+  --text-inverse: #0f172a;
+  --text-on-primary: #ffffff;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: #334155;
+  --border-strong: #475569;
+  --border-focus: #60a5fa;
+
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-primary-subtle: rgba(59, 130, 246, 0.12);
+  --status-success: #34d399;
+  --status-success-subtle: rgba(52, 211, 153, 0.12);
+  --status-warning: #fbbf24;
+  --status-warning-subtle: rgba(251, 191, 36, 0.12);
+  --status-danger: #f87171;
+  --status-danger-text: #fca5a5;
+  --status-danger-subtle: rgba(248, 113, 113, 0.12);
+  --status-info: #38bdf8;
+  --status-info-subtle: rgba(56, 189, 248, 0.12);
+
+  --glass-bg: rgba(15, 23, 42, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(12px) saturate(180%);
+}
+
 /* ==========================================================================
    TEMA 3: ALTO CONTRASTE (High Contrast - WCAG AAA & Baixa Visão)
    ========================================================================== */
-@media (prefers-contrast: more),
-  [data-theme="high-contrast"],
-  .theme-high-contrast {
-  :root {
+@media (prefers-contrast: more) {
+  :root:not([data-theme="light"]):not(.theme-light) {
     --surface-canvas: #000000;
     --surface-card: #090d16;
     --surface-subtle: #172033;
@@ -674,6 +765,7 @@ Cores constroem significado e direcionam a atenção para o que realmente import
     --status-warning: #facc15;
     --status-warning-subtle: rgba(250, 204, 21, 0.2);
     --status-danger: #f87171;
+    --status-danger-text: #fecaca;
     --status-danger-subtle: rgba(248, 113, 113, 0.2);
     --status-info: #38bdf8;
     --status-info-subtle: rgba(56, 189, 248, 0.2);
@@ -683,6 +775,44 @@ Cores constroem significado e direcionam a atenção para o que realmente import
     --glass-border: var(--border-default);
     --glass-blur: none;
   }
+}
+
+:root[data-theme="high-contrast"],
+:root.theme-high-contrast,
+[data-theme="high-contrast"],
+.theme-high-contrast {
+  --surface-canvas: #000000;
+  --surface-card: #090d16;
+  --surface-subtle: #172033;
+  --surface-overlay: rgba(0, 0, 0, 0.85);
+
+  --text-primary: #ffffff;
+  --text-secondary: #facc15;
+  --text-muted: #fef08a;
+  --text-inverse: #000000;
+  --text-on-primary: #000000;
+
+  --border-subtle: #facc15;
+  --border-default: #facc15;
+  --border-strong: #ffffff;
+  --border-focus: #ffffff;
+
+  --color-primary: #facc15;
+  --color-primary-hover: #eab308;
+  --color-primary-subtle: rgba(250, 204, 21, 0.2);
+  --status-success: #4ade80;
+  --status-success-subtle: rgba(74, 222, 128, 0.2);
+  --status-warning: #facc15;
+  --status-warning-subtle: rgba(250, 204, 21, 0.2);
+  --status-danger: #f87171;
+  --status-danger-text: #fecaca;
+  --status-danger-subtle: rgba(248, 113, 113, 0.2);
+  --status-info: #38bdf8;
+  --status-info-subtle: rgba(56, 189, 248, 0.2);
+
+  --glass-bg: var(--surface-card);
+  --glass-border: var(--border-default);
+  --glass-blur: none;
 }
 
 /* ==========================================================================
@@ -704,16 +834,28 @@ Cores constroem significado e direcionam a atenção para o que realmente import
 }
 ```
 
+**Razões de contraste de `text-secondary` e `text-muted` (WCAG 2.2, luminância relativa, calculadas em 2026-12-07 sobre os tokens de `templates/design/tokens.json`):**
+
+| Tema | Token | Cor do texto | Sobre `surface-canvas` | Sobre `surface-card` | Sobre `surface-subtle` | Conformidade |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Claro | `text-secondary` | `#475569` | 7.24:1 | 7.58:1 | 6.92:1 | AA em todas as superfícies |
+| Claro | `text-muted` | `#56647a` | 5.74:1 | 6.00:1 | 5.48:1 | AA em todas as superfícies |
+| Escuro | `text-secondary` | `#cbd5e1` | 12.02:1 | 9.85:1 | 6.97:1 | AA em todas as superfícies |
+| Escuro | `text-muted` | `#aab5c6` | 8.62:1 | 7.06:1 | 5.00:1 | AA em todas as superfícies |
+
+- No escuro, `text-secondary` sobe para `#cbd5e1` porque `#94a3b8` reprova sobre `surface-subtle` (4.04:1); `text-muted` (`#aab5c6`) fica abaixo dele na hierarquia e passa AA em todas as superfícies.
+- **Uso permitido de `text-muted`:** apenas texto secundário (legendas, metadados, rótulos auxiliares). Como nenhuma combinação atinge 7:1 em `surface-subtle`, **não** use `text-muted` para corpo de texto nem para conteúdo que o usuário precisa ler para concluir uma tarefa; use `text-secondary` ou `text-primary` nesses casos.
 #### 4.3. Diretrizes de Planejamento para Dark Mode e Alto Contraste
 
 O suporte a múltiplos temas deve ser estrutural e não um ajuste cosmético tardio:
 
-1. **Ergonomia do Dark Mode:**
-   - **Nunca use preto puro para o fundo geral:** Utilize `--surface-canvas: #0f172a` (azul profundo) para mitigar fadiga ocular em sessões prolongadas.
+1. **Ergonomia do Dark Mode & Compensação Ótica (Anti-Halation):**
+   - **Nunca use preto puro (`#000000`) para o fundo nem branco puro (`#ffffff`) para textos contínuos:** O contraste absoluto gera espalhamento de luz intraocular na retina (*halation effect*), desfocando as bordas dos caracteres e provocando fadiga visual severa. Adote como base um fundo grafite ou slate profundo (`--surface-canvas: #0f172a` ou `oklch(0.15 0.01 260)`) e tipografia em cinza claro suavizado (`--text-primary: #f1f5f9` ou `oklch(0.94 0.01 260)`).
+   - **Espaço de Cores Perceptual OKLCH:** Recomenda-se a adoção de **OKLCH (`oklch(L C H)`)** para a parametrização de paletas do design system. Ao contrário do RGB/HEX ou HSL, o OKLCH é **perceptualmente uniforme**: manter o valor de Luminosidade ($L$) inalterado garante que cores de matizes diferentes (azul, verde, amarelo) tenham exatamente a mesma percepção de brilho e contraste na retina humana, eliminando aberrações visuais e saltos de contraste em trocas de tema.
    - **Elevação por Luminosidade:** No tema escuro, sombras tornam-se quase invisíveis. A hierarquia de modais, drawers e cartões deve ser comunicada clareando progressivamente a cor de fundo da superfície (`canvas → card → subtle`).
    - **Desaturação de Cores:** Os tokens de dark mode já refletem variações mais claras e suaves das cores primárias.
 2. **Arquitetura do Tema de Alto Contraste (WCAG AAA):**
-   - **Rácios Extremos de Contraste:** Todos os textos devem cumprir ou exceder o rácio de **7:1** (Nível AAA) contra o fundo.
+   - **Razões Extremas de Contraste:** Todos os textos devem cumprir ou exceder a razão de **7:1** (Nível AAA) contra o fundo.
    - **Bordas Obrigatórias:** Desative sombras difusas e substitua por bordas sólidas de contraste extremo.
    - **Eliminação de Transparências e Blurs:** Veja seção 4.4 abaixo.
    - **`@media (forced-colors: active)`:** Já incluído nos tokens acima para compatibilidade com Windows High Contrast e macOS Increase Contrast.
@@ -783,7 +925,7 @@ O efeito de material translúcido (`backdrop-filter: blur()`) atua como uma **ca
     background-color: var(--surface-card);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--border-default);
   }
 }
 
@@ -804,14 +946,49 @@ O efeito de material translúcido (`backdrop-filter: blur()`) atua como uma **ca
 
 Acessibilidade não é opcional nem recurso para "depois". É um requisito básico de engenharia.
 
-#### 5.1. Regras de Contraste Cromático
+#### 5.1. Regras de Contraste Cromático & Algoritmo Perceptual (APCA)
 
+##### 1. Métricas Canônicas WCAG 2.2:
 - **Texto Normal (< 18pt / 24px regular):** Proporção de contraste mínima de **4.5:1** (Nível AA) ou **7.0:1** (Nível AAA) contra o fundo.
 - **Texto Grande (≥ 18pt / 24px regular ou ≥ 14pt / 18.6px bold):** Proporção mínima de **3.0:1** (AA) ou **4.5:1** (AAA).
 - **Componentes de Interface & Ícones Essenciais:** Proporção mínima de **3.0:1** contra elementos adjacentes.
 - **Aviso:** Nunca transmita informação **apenas pela cor**. Sempre acompanhe com texto, ícone explicativo ou padrão gráfico.
 
-#### 5.2. Navegação Completa por Teclado & Gestão de Foco
+##### 2. Contraste Perceptual Avançado (APCA - Advanced Perceptual Contrast Algorithm):
+Enquanto a razão tradicional da WCAG 2.x calcula luminosidade relativa simples (ignorando a fisiologia ocular), o algoritmo **APCA ($L_c$)** modela como a retina humana e o córtex visual percebem contrastes sob diferentes polaridades e tamanhos tipográficos:
+> ⚠️ O APCA é referência complementar e **não normativa**: a WCAG 3 ainda é Working Draft e não fixou o algoritmo de contraste; conformidade legal continua medida pela razão da WCAG 2.2 (4.5:1 texto, 3:1 texto grande e componentes).
+
+- **Texto de Leitura Contínua (Corpo 16px regular):** Contraste mínimo de **$L_c \ge 75$**.
+- **Títulos e Destaques (≥ 24px regular ou ≥ 18px bold):** Contraste mínimo de **$L_c \ge 60$**.
+- **Textos Secundários, Placeholders e Legendas:** Contraste mínimo de **$L_c \ge 45$** (proibido qualquer texto abaixo de $L_c 45$).
+- **Polaridade Inversa (Dark Mode):** Texto claro sobre fundo escuro sofre espalhamento óptico (*halation/irradiação*). O APCA compensa isso reduzindo a necessidade de brilho extremo para preservar a nitidez das bordas das fontes.
+
+---
+
+#### 5.2. Novos Critérios Mandatórios da WCAG 2.2
+
+A versão **WCAG 2.2 (Recomendação W3C Oficial)** introduz critérios de conformidade mandatórios que devem ser validados em toda interface:
+
+1. **Critério 2.5.8 — Tamanho do Alvo Interativo Mínimo (Target Size - Minimum, Nível AA):**
+   - Todo elemento interativo clicável ou tocável (botões, links, checkboxes, ícones de ação) deve possuir uma área delimitada de pelo menos **$24 \times 24\text{px}$**, ou um espaçamento (*spacing clearance*) ao redor tal que uma circunferência imaginária de $24\text{px}$ centrada no elemento não intercepte nenhum outro elemento interativo.
+   - *Nota Ergonômica:* Embora o padrão regulatório mínimo da WCAG 2.2 seja $24\text{px}$, para telas de toque móveis mantenha a recomendação ergonômica de **$44 \times 44\text{px}$** (WCAG 2.5.5, nível AAA / Apple HIG).
+2. **Critérios 2.4.11 e 2.4.12 — Foco Não Obscurecido (Focus Not Obscured, Níveis AA e AAA):**
+   - Quando um elemento de interface recebe foco via teclado, ele **não pode ser totalmente encoberto** (Nível AA) ou **parcialmente encoberto** (Nível AAA) por componentes fixos, flutuantes ou com `position: sticky` (como barras de navegação fixas, banners de consentimento de cookies, chats de suporte ou gavetas inferiores).
+   - *Solução Arquitetural em CSS:* Configure `scroll-padding-top` no elemento raiz/container de scroll (`html { scroll-padding-top: var(--header-height, 4rem); }`) ou `scroll-margin-top` nos componentes interativos, assegurando que o scroll automático do navegador posicione o componente focado inteiramente dentro da área visível desobstruída.
+3. **Critério 3.3.8 — Autenticação Acessível (Accessible Authentication - Minimum, Nível AA):**
+   - O fluxo de autenticação e recuperação de credenciais **não deve depender exclusivamente de um teste cognitivo de memória** (memorizar senhas alfanuméricas complexas sem poder colar, resolver cálculos aritméticos, puzzles de arrastar ou captchas com distorção visual).
+   - *Implementação Obrigatória:* Permitir colagem de texto em campos de senha (`paste` liberado), fornecer atributos HTML de preenchimento automático para gerenciadores de senhas (`autocomplete="username"`, `autocomplete="current-password"`), e disponibilizar suporte nativo a **Passkeys (FIDO2 / WebAuthn)**.
+4. **Critério 2.5.7 — Movimentos de Arrasto (Dragging Movements, Nível AA):** toda função operada por arrasto (reordenar colunas ou cards, sliders, kanban) tem alternativa de ponteiro único sem arrastar (botões mover para cima/baixo, clique no trilho do slider).
+5. **Critério 3.2.6 — Ajuda Consistente (Consistent Help, Nível A):** mecanismos de ajuda repetidos entre páginas (contato, chat, FAQ) aparecem na mesma ordem relativa em todas elas.
+6. **Critério 3.3.7 — Entrada Redundante (Redundant Entry, Nível A):** dado já informado no mesmo processo (ex.: endereço de entrega → cobrança) vem preenchido ou selecionável, nunca redigitado.
+7. **Critérios AAA 2.4.13 (Aparência do Foco) e 3.3.9 (Autenticação Acessível Aprimorada):** indicador de foco com área ≥ perímetro de 2 CSS px e contraste ≥ 3:1 entre estados focado e não focado; o 3.3.9 retira as exceções "reconhecer objetos" e "conteúdo pessoal" do 3.3.8 (restam só método alternativo ou mecanismo de assistência).
+8. **Critério 4.1.1 (Parsing) foi removido (obsoleto) na WCAG 2.2:** não reprove auditoria por HTML malformado sob esse critério; os problemas reais de nome/papel/estado continuam cobertos pelo 4.1.2.
+
+Fonte dos itens 4 a 8: https://www.w3.org/TR/WCAG22/ (acesso em 2026-12-07).
+
+---
+
+#### 5.3. Navegação Completa por Teclado & Gestão de Foco
 
 1. **Foco Visível Obrigatório (`:focus-visible`):** Nunca use `outline: none` sem fornecer um anel de foco. Use `:focus-visible` (não `:focus`) para não mostrar o ring em cliques de mouse.
 
@@ -904,9 +1081,9 @@ Acessibilidade não é opcional nem recurso para "depois". É um requisito bási
 ></div>
 ```
 
-#### 5.3. Acessibilidade Motora & Alvos de Toque (_Touch Targets_)
+#### 5.4. Acessibilidade Motora & Alvos de Toque (_Touch Targets_)
 
-- **Tamanho Mínimo de Alvo Interativo:** Todo elemento clicável ou tocável deve ter área de pelo menos **`2.75rem` × `2.75rem`** (equivalente a 44px em base 16) — WCAG 2.5.5 / 2.5.8.
+- **Tamanho Mínimo de Alvo Interativo:** Todo elemento clicável ou tocável deve ter área de pelo menos **`2.75rem` × `2.75rem`** (equivalente a 44px em base 16) — WCAG 2.5.5 (AAA); o mínimo AA do critério 2.5.8 é 24px.
 - **Espaçamento entre Alvos:** Pelo menos `0.5rem` (8px) entre elementos tocáveis adjacentes.
 - **Para ícones pequenos:** Expanda a área de toque com padding, não o ícone em si:
 
@@ -921,7 +1098,7 @@ Acessibilidade não é opcional nem recurso para "depois". É um requisito bási
 }
 ```
 
-#### 5.4. Acessibilidade Sensorial, Movimento Reduzido & Transparência (Apple Sensory Standards)
+#### 5.5. Acessibilidade Sensorial, Movimento Reduzido & Transparência (Apple Sensory Standards)
 
 Movimento reduzido e mitigação sensorial não significam eliminar o feedback — significam oferecer um equivalente calmo, suave e não-vestibular. O sistema deve responder a **três sinais independentes do usuário**:
 
@@ -1004,24 +1181,32 @@ stateDiagram-v2
 
 #### 6.2. Formulários, Inputs e Validação sem Fricção
 
-- **Labels Visíveis:** Nunca substitua `<label>` por `placeholder`. O placeholder desaparece ao digitar.
-- **Validação Oportuna (_Inline Validation_):** Valide no evento `blur`, nunca enquanto o usuário digita. Limpe erros imediatamente no evento `input` após correção.
+- **Labels Visíveis & Indicador `*` em Obrigatórios:** Nunca substitua `<label>` por `placeholder`. O placeholder desaparece ao digitar. Todo campo obrigatório deve exibir `*` visível no `<label>` e declarar `required` / `aria-required="true"` (detalhamento completo na **§10.4**).
+- **Máscaras & Validadores Semânticos de Domínio:** Campos estruturados (`CPF`, `CNPJ`, `Celular`, `CEP`, `E-mail`, datas) devem combinar máscara tolerante à colagem (`paste` sem pontuação) com validador semântico/algorítmico real (ex.: dígitos verificadores de CPF/CNPJ).
+- **Validação Oportuna (_Inline Validation_):** Valide no evento `blur`, nunca enquanto o usuário digita os primeiros caracteres. Limpe erros imediatamente no evento `input` após correção e revalide todo o formulário no `submit`.
+- **Resposta Completa a Envio Inválido:** Ao submeter sem preencher campos obrigatórios (ou com valores inválidos), aplique estado de erro vermelho (`var(--status-danger)` na borda e `var(--status-danger-text)` no texto/ícone + `aria-invalid="true"` + mensagem inline), animação curta horizontal de alerta (`shake` GPU-only respeitando `prefers-reduced-motion`), **Toast nominando exatamente o campo faltante** e **rolagem automática com foco** até o primeiro campo pendente (`scroll-margin-top` contra headers fixos).
 - **Prevenção de Perda de Dados:** Confirme antes de fechar formulários com dados não salvos.
-- **Teclados Virtuais Adequados:** Use `type="email"`, `type="tel"`, `inputmode="numeric"`.
+- **Teclados Virtuais Adequados:** Use `type="email"`, `type="tel"`, `inputmode="numeric"` e `autocomplete`.
 - **Associar erros com `aria-describedby`:**
 
 ```html
-<!-- ✅ Input acessível com erro inline -->
+<!-- ✅ Input acessível com obrigatoriedade (*) e estado de erro inline ativo -->
 <div class="field">
-  <label for="email-input">E-mail</label>
+  <label for="email-input">
+    E-mail <span class="field-required" aria-hidden="true">*</span>
+  </label>
   <input
     id="email-input"
+    class="field-control"
     type="email"
+    data-validate="email"
+    required
+    aria-required="true"
     aria-describedby="email-error"
     aria-invalid="true"
     autocomplete="email"
   />
-  <p id="email-error" role="alert">
+  <p id="email-error" class="field-error">
     E-mail inválido. Use o formato usuario@dominio.com
   </p>
 </div>
@@ -1184,34 +1369,37 @@ export function rubberband(
 ##### Dropdown / Popover com `@starting-style`
 
 ```css
-/* ✅ Dropdown com @starting-style — animação de entrada nativa sem JS */
-.dropdown-menu {
-  position: absolute;
-  z-index: var(--z-popover);
+/* ✅ Dropdown com popover nativo: vai para a top layer, dispensa z-index e portal */
+/* <button popovertarget="acoes">Ações</button> <div id="acoes" popover>…</div> */
+/* Ancorar ao botão: anchor positioning (🔴 C) como melhoria; sem ele, posicione via JS */
+[popover] {
   transform-origin: top center;
+  opacity: 0;
+  transform: scaleY(0.92) translateY(-0.5rem);
+  /* Saída: overlay + display allow-discrete mantêm o elemento na top layer até o fim */
+  transition:
+    opacity 120ms ease-in,
+    transform 120ms ease-in,
+    overlay 120ms allow-discrete,
+    display 120ms allow-discrete;
+}
+
+[popover]:popover-open {
   opacity: 1;
   transform: scaleY(1) translateY(0);
   transition:
     opacity 150ms ease-out,
-    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
 }
 
-/* Estado inicial antes de aparecer (Chrome 117+, Firefox 129+) */
+/* Estado inicial da entrada */
 @starting-style {
-  .dropdown-menu {
+  [popover]:popover-open {
     opacity: 0;
     transform: scaleY(0.92) translateY(-0.5rem);
   }
-}
-
-/* Animação de saída com display allow-discrete */
-.dropdown-menu[hidden] {
-  opacity: 0;
-  transform: scaleY(0.92) translateY(-0.5rem);
-  transition:
-    opacity 120ms ease-in,
-    transform 120ms ease-in,
-    display 120ms allow-discrete;
 }
 ```
 
@@ -1310,8 +1498,24 @@ A View Transitions API permite animações nativas de transição entre estados 
 /* Nomear elementos para transições coordenadas (hero animations) */
 .product-card {
   view-transition-name: product-card; /* Deve ser único por página */
+  view-transition-class: card; /* Agrupa vários nomes sob um mesmo estilo */
+}
+
+::view-transition-group(*.card) {
+  animation-duration: 250ms;
+}
+
+/* Movimento reduzido: troca instantânea, sem animar o snapshot */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 ```
+
+> View Transitions na mesma página e `view-transition-class` são Baseline Newly (🟡 B, desde 2025-10-14); a transição entre documentos (`@view-transition { navigation: auto; }`) é Limited (🔴 C), use só como melhoria progressiva. Fonte: https://api.webstatus.dev/v1/features/view-transition-class e https://api.webstatus.dev/v1/features/cross-document-view-transitions (acesso em 2026-12-07).
 
 ```js
 // ✅ Disparar View Transition via JS com fallback
@@ -1398,13 +1602,23 @@ graph LR
 }
 
 /* No dark mode, sombras ficam invisíveis — elevar via borda */
-@media (prefers-color-scheme: dark), [data-theme="dark"] {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(.theme-light) {
     --shadow-sm: none;
     --shadow-md: none;
     --shadow-lg: 0 0 0 1px var(--border-subtle);
     --shadow-xl: 0 0 0 1px var(--border-default);
   }
+}
+
+:root[data-theme="dark"],
+:root.theme-dark,
+[data-theme="dark"],
+.theme-dark {
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 0 0 1px var(--border-subtle);
+  --shadow-xl: 0 0 0 1px var(--border-default);
 }
 ```
 
@@ -1416,6 +1630,34 @@ Adote uma escala harmoniosa em `rem` (não `px` fixo em componentes):
 - **Inputs & Botões:** `border-radius: 0.5rem`
 - **Cartões & Painéis:** `border-radius: 0.75rem` a `1rem`
 - **Modais & Caixas Grandes:** `border-radius: 1rem` a `1.25rem`
+
+#### 8.3. Catálogo de "LLM UI Smells" (Anti-Padrões de Interfaces Geradas por IA)
+
+Em analogia direta aos *code smells* de engenharia de software, **LLM UI Smells** (catalogados por Taylor Finley e destacados por Simon Willison — fonte: https://simonwillison.net/2026/Dec/7/llm-ui-smells/, acesso em 2026-12-07) são tiques visuais e textuais que modelos repetem por padrão estatístico quando geram interfaces sem direção de design explícita. Todo PR ou tela gerada com IA **DEVE** ser auditado contra estes quatro smells e o combo estético associado:
+
+| Smell | Sintoma Típico (❌ Reprovar) | Correção Canônica (✅ Aplicar) |
+| :--- | :--- | :--- |
+| **Monospace "Eyebrows" & Tactical Furniture** | Micro-subtítulos `ALL CAPS` em fonte monoespaçada e tracking largo no topo de toda seção (`01 // OVERVIEW`, `RELEASE PLANNING`), pulsing dots (`● Live`) e *status-chip soup* onde tudo parece urgente. | Elimine eyebrows decorativos e pontos pulsantes; construa hierarquia por escala tipográfica e peso, reservando cor de status apenas para desvios ou ações reais. |
+| **"Fingernail" Cards & Card Inception** | Cards com barrinha colorida curva no topo/lateral (parecendo uma unha) e cards aninhados dentro de cards com bordas e fundos cinza/bege empilhados. | Separe blocos com espaço negativo, alinhamento e ritmo vertical (grid 4/8pt); limite contêineres a no máximo 1 nível de superfície (`--surface-card`). |
+| **Context Leakage na Copy** | A interface vaza detalhes internos de implementação no texto (ex.: adicionar *"All files processed locally in your browser"* só porque há `<input type="file">`, ou exibir *"AI is thinking"* sem solicitação). | Remova explicações técnicas não solicitadas; descreva apenas o estado e a ação relevantes para o usuário final. |
+| **Performative Marketing Copy** | Telas internas de operação (dashboard/admin/configurações) redigidas como landing page de startup insegura (*"Unlock your potential today"*, *"The operating system for modern teams"*, CTAs vagos *"Get started →"*). | Use microcopy objetiva orientada à tarefa real da tela (verbo + objeto: *"Criar fatura"*, *"Filtrar por período"*). |
+| **Combo "AI Beige"** | Fundo creme/bege claro + título serifado itálico + ícones decorativos (`✦`, `⌁`, `↗`) + botões pílula sem vínculo com a marca. | Parta sempre dos tokens reais do produto (`.tokens.json` / `tokens.css`) e da identidade definida no `DESIGN.md` / especificação de design. |
+
+**Quatro falhas técnicas reais por trás dos smells (além da estética genérica):**
+1. **Hierarquia plana:** título de seção, CTA primário, métricas secundárias e badges disputam o mesmo peso visual.
+2. **Desalinhamento de propósito da tela:** tela de operação rápida recebe estética e volume textual de página de persuasão.
+3. **Falhas silenciosas de acessibilidade (P0/P1):** `<input>` sem `<label>` visível (apenas `placeholder`), pulo de níveis de heading (`h1` direto para `h3`), contraste insuficiente em avatares/badges sobre gradiente (`2.6:1`–`3.9:1`) e alvos clicáveis abaixo de `24px` (ex.: `20px`).
+4. **Quebra em dados reais e i18n:** layout montado para 3 strings curtas em inglês quebra com nomes reais de **30+ caracteres**, expansão de texto de **1.6×** em português/alemão, listas vazias (*empty state*) ou estados semanticamente distintos com aparência idêntica (ex.: convite `Pending` igual a usuário `Active`).
+
+#### 8.4. Vocabulário Estruturado de Refinamento & Verificação Determinística (Impeccable)
+
+Em vez de instruções subjetivas (*"deixa mais bonito"*), adote um vocabulário preciso de direção de design e checagem determinística em código puro — padrão formalizado pelo **Impeccable** (Paul Bakaus — fonte: https://github.com/pbakaus/impeccable, acesso em 2026-12-07):
+
+- **Memória de Produto e Design System:** manter contexto explícito de produto (`PRODUCT.md`) e do sistema visual extraído do código (`DESIGN.md` referenciando `.tokens.json` como SSOT; em projetos sob `doc_guard.py`, respeitar os destinos canônicos de documentação).
+- **Vocabulário de Avaliação:** `critique` (fluxo e hierarquia por heurísticas de usabilidade) e `audit` (achados priorizados de **P0 bloqueante** a **P3 polimento** cobrindo acessibilidade, contraste, responsividade e tema).
+- **Vocabulário de Refinamento:** `typeset` (escala tipográfica e largura de linha `45ch–75ch`), `distill` (cortar excesso de cards e ruído visual), `clarify` (trocar copy genérico/vazado por microcopy objetiva), `quieter` / `bolder` (calibrar peso visual), `polish` (acabamento final) e `harden` (blindar contra nomes de 30+ chars, expansão i18n 1.6×, estados vazios e falhas de rede).
+- **Detector Determinístico (Sem LLM) & Hooks/CI:** o Impeccable oferece **62 regras determinísticas** em código puro (sem LLM/API key) executáveis via CLI (`npx impeccable detect src/`), hooks automáticos de agente (`/impeccable hooks on`) e CI para zerar achados de AI slop, card inception, contraste e headings pulados antes do merge.
+- **Iteração Visual Local (`/impeccable live`):** overlay exclusivo para ambiente local (`localhost`) que permite selecionar elementos no navegador e comparar variantes ao vivo gravando direto no fonte (**nunca** injetar em ambiente publicado nem afrouxar CSP de produção).
 
 ---
 
@@ -1526,10 +1768,57 @@ Container Queries permitem que um componente reaja ao **tamanho de seu container
 - **Áreas Seguras de Tela (_Safe Areas_):**
 
 ```css
-/* ✅ Bottom bar com safe area para iOS */
+/* ✅ Bottom bar e Header com safe area insets para iOS e navegadores móveis */
 .bottom-nav {
-  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+  padding-left: max(env(safe-area-inset-left), 1rem);
+  padding-right: max(env(safe-area-inset-right), 1rem);
 }
+
+.top-header {
+  padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+```
+
+#### 9.6. Telas Médias, Tablets & Dispositivos Híbridos (iPads, Foldables e Telas Médicas)
+
+Tablets (768px a 1024px+) representam o desafio mais crítico de responsividade: eles alternam dinamicamente entre toque direto, trackpad/mouse (Magic Keyboard), orientação retrato/paisagem e modos multitarefa (Split View do iPadOS, onde a largura pode cair para 320px):
+
+1. **A Armadilha do Hover em Dispositivos de Toque:**
+   - **NUNCA** esconda botões críticos (ações de deletar, editar, favoritar, menu de opções) dependendo de pseudo-classe `:hover`. Em telas de toque, o hover não existe ou requer um primeiro clique fantasma, gerando atrito grave.
+   - Utilize Media Queries de Apontamento (`pointer` e `hover`):
+   ```css
+   /* Dispositivo primariamente com toque (iPads, Tablets Android, Smartphones) */
+   @media (pointer: coarse) {
+     .action-trigger {
+       opacity: 1; /* Ações sempre expostas */
+       min-width: 44px;
+       min-height: 44px;
+     }
+   }
+
+   /* Cursor preciso (Mouse ou Trackpad) */
+   @media (pointer: fine) and (hover: hover) {
+     .action-trigger {
+       opacity: 0.7;
+       transition: opacity 0.2s ease;
+     }
+     .action-trigger:hover {
+       opacity: 1;
+     }
+   }
+   ```
+2. **Layouts de Coluna Adaptativa para Tablets:**
+   - Evite forçar grids desktop de 3 ou 4 colunas em tablets. Telas entre 768px e 1024px devem operar em 2 colunas com espaço generoso para toque (`gap >= 1rem`), colapsando lateralmente para sidebars recolhíveis (_drawers_).
+3. **Telas Médicas, Terminais e POS:**
+   - Em aplicações hospitalares, laboratoriais ou industriais, o operador frequentemente usa luvas ou interage sob pressão de tempo. Alvos de toque devem ser elevados para no mínimo **56 × 56px**, com espaçamento de segurança $\ge 12$px e feedback tátil/visual imediato sem atrasos de 300ms de duplo-toque (`touch-action: manipulation`).
+
+#### 9.7. Skill Obrigatória de Engenharia Responsiva: `/responsive-web-design`
+
+Para auditoria automatizada e implementação de padrões responsivos avançados (Dynamic Viewports `dvh`/`svh`, Container Queries `@container`, tipografia fluida `clamp()`, scorecard de 0 a 100 e compatibilidade com navegadores móveis), acione a skill canônica:
+
+```bash
+/responsive-web-design
 ```
 
 ---
@@ -1567,6 +1856,240 @@ Para garantir máxima performance, acessibilidade e alinhamento visual, adotamos
 2. **Controle Total do DOM e Acessibilidade:** HTML semântico limpo, atributos `aria-*` diretos, foco nativo e conformidade WCAG 2.2.
 3. **Harmonia e Fidelidade Visual 100%:** Todos os componentes compartilham os mesmos tokens semânticos.
 4. **Independência e Facilidade de Manutenção:** Sem quebras por atualização de dependências de terceiros.
+
+#### 10.4. Máscaras, Validadores Semânticos, Campos Obrigatórios (`*`) & Protocolo de Erro no Envio (`shake`, Toast e Scroll-to-Field)
+
+Todo formulário ou input com dados estruturados ou campos obrigatórios **DEVE** cumprir integralmente os 4 contratos abaixo:
+
+1. **Máscaras de Digitação & Validadores Semânticos Obrigatórios:**
+   - Sempre que houver campos como **CPF, CNPJ, Celular/Telefone, CEP, E-mail, Data ou Cartão/Moeda**, aplique em conjunto: **(a) máscara progressiva não destrutiva** (preservando posição de cursor, `Backspace` fluido e sanitização ao colar valor com ou sem pontuação) e **(b) validador algorítmico/sintático real** (client-side para UX imediata + server-side como fronteira de confiança).
+   - Ao enviar para a API, normalize removendo os caracteres puramente visuais da máscara (exceto onde o contrato exigir formatação explícita).
+
+| Campo | Máscara Canônica | Atributos HTML/Mobile | Validação Obrigatória |
+| :--- | :--- | :--- | :--- |
+| **CPF** | `000.000.000-00` | `inputmode="numeric"`, `maxlength="14"`, `autocomplete="off"` | 11 dígitos, rejeitar sequências repetidas (`000...`..`999...`) e conferir os 2 DVs (módulo 11). |
+| **CNPJ** | `00.000.000/0000-00` | `inputmode="numeric"` (ou `text` se alfanumérico), `maxlength="18"` | 14 caracteres válidos + cálculo dos 2 DVs (módulo 11). |
+| **Celular / Telefone** | `(00) 00000-0000` / `(00) 0000-0000` | `type="tel"`, `inputmode="tel"`, `autocomplete="tel-national"`, `maxlength="15"` | 10 ou 11 dígitos, DDD brasileiro válido (11–99) e prefixo `9` para celular de 11 dígitos. |
+| **CEP** | `00000-000` | `inputmode="numeric"`, `autocomplete="postal-code"`, `maxlength="9"` | Exatamente 8 dígitos + autopreenchimento de endereço quando integrado. |
+| **E-mail** | Normalização (`trim().toLowerCase()`) | `type="email"`, `inputmode="email"`, `autocomplete="email"` | Sintaxe válida (`local@dominio.tld`), sem espaços, com feedback humano claro. |
+| **Data** | `DD/MM/AAAA` (ou `type="date"`) | `inputmode="numeric"`, `maxlength="10"` | Verificação real de calendário (mês `1..12`, dias por mês, ano bissexto e faixa válida). |
+
+2. **Indicação Explícita de Campos Obrigatórios (`*`):**
+   - Todo campo obrigatório **DEVE** apresentar o asterisco `*` imediatamente no `<label>` (`<span class="field-required" aria-hidden="true">*</span>` em tom `var(--status-danger-text)` com contraste $\ge 4.5:1$ — ex.: `#b91c1c` com `6.47:1` em fundo claro e `5.91:1` sobre `--status-danger-subtle`), acompanhado de legenda contextual (`* Campos obrigatórios`), `required` e `aria-required="true"` no controle.
+   - Utilize `<form novalidate>` para substituir tooltips nativos inconsistentes do navegador pelo protocolo unificado de erro do Design System.
+
+3. **Alerta Visual em Vermelho + Animação `shake` no `submit` Inválido:**
+   - Ao tentar enviar sem os campos obrigatórios preenchidos (ou com valor inválido), marque todos os campos reprovados com borda/anel em vermelho (`var(--status-danger)` na borda e `var(--status-danger-subtle)` no fundo), `aria-invalid="true"`, mantendo anel de foco explícito em `:focus-visible`, ícone e mensagem inline preenchida via `aria-describedby` (nunca depender apenas da cor para WCAG).
+   - Dispare uma micro-animação horizontal curta de alerta (**`shake`** via `transform: translateX(...)` — exclusivamente propriedade compositor GPU, duração `350ms`–`400ms`), reiniciável em lote via `requestAnimationFrame` em novas tentativas inválidas. Sob **`@media (prefers-reduced-motion: reduce)`**, desabilite a oscilação lateral (`transform: none`) mantendo o destaque visual de borda/foco.
+
+4. **Toast Nominativo + Rolagem Automática e Foco até o Campo (`Scroll-to-Field`):**
+   - Dispare uma notificação **Toast** no portal global (`#portal-root`, `z-index: var(--z-toast)`, `role="alert"` / `aria-live="assertive"`, renderizando sempre com `textContent` para prevenir XSS) **especificando nominalmente o rótulo do campo faltante ou inválido** (ex.: *"Preencha o campo obrigatório: CPF"* ou *"Preencha o campo obrigatório: CPF (+1 campo(s) pendente(s))"* — proibido toast genérico sem citar o campo).
+   - Caso o primeiro campo obrigatório faltante/inválido esteja fora da área visível da tela (ou em formulário longo / dentro de accordion/aba), execute **rolagem automática até ele** (`scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" })` protegido por `scroll-margin-top` contra headers sticky para atender **WCAG 2.4.11 Focus Not Obscured**) e transfira o foco (`firstInvalid.focus({ preventScroll: true })`).
+
+```css
+/* ✅ Tokens de Erro, Scroll Seguro & Animação Shake Compositor-Only (§10.4) */
+.field-required,
+.field-error {
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+
+.field-required {
+  margin-inline-start: 0.25rem;
+}
+
+.field-error {
+  margin-block-start: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.field-control {
+  scroll-margin-top: 6rem; /* Evita corte sob header sticky (WCAG 2.4.11) */
+  scroll-margin-bottom: 5rem; /* Evita corte sob barra/CTA fixa inferior */
+  border: 1px solid var(--border-default);
+}
+
+.field-control[aria-invalid="true"] {
+  border-color: var(--status-danger);
+  background-color: var(--status-danger-subtle);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-danger) 20%, transparent);
+}
+
+.field-control[aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--surface-card),
+    0 0 0 4px var(--border-focus);
+}
+
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.field-control.is-shaking {
+  animation: field-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-control.is-shaking {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+```
+
+```ts
+// ✅ Máscaras/Validadores + Handler Unificado de Submit (Agnóstico a Framework)
+export const digitsOnly = (v: string): string => v.replace(/\D/g, "");
+
+export function maskCPF(value: string): string {
+  const d = digitsOnly(value).slice(0, 11);
+  return d
+    .replace(/^(\d{3})(\d)/, "$1.$2")
+    .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+}
+
+export function isValidCPF(value: string): boolean {
+  const cpf = digitsOnly(value);
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const calcDigit = (sliceLen: number): number => {
+    const sum = cpf
+      .slice(0, sliceLen)
+      .split("")
+      .reduce((acc, n, i) => acc + Number(n) * (sliceLen + 1 - i), 0);
+    const mod = (sum * 10) % 11;
+    return mod === 10 ? 0 : mod;
+  };
+  return calcDigit(9) === Number(cpf[9]) && calcDigit(10) === Number(cpf[10]);
+}
+
+const VALID_BR_DDDS = new Set([
+  "11", "12", "13", "14", "15", "16", "17", "18", "19",
+  "21", "22", "24", "27", "28", "31", "32", "33", "34", "35", "37", "38",
+  "41", "42", "43", "44", "45", "46", "47", "48", "49",
+  "51", "53", "54", "55", "61", "62", "63", "64", "65", "66", "67", "68", "69",
+  "71", "73", "74", "75", "77", "79", "81", "82", "83", "84", "85", "86", "87", "88", "89",
+  "91", "92", "93", "94", "95", "96", "97", "98", "99",
+]);
+
+function normalizePhoneDigitsBR(value: string): string {
+  let d = digitsOnly(value);
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  return d.slice(0, 11);
+}
+
+export function maskPhoneBR(value: string): string {
+  const d = normalizePhoneDigitsBR(value);
+  if (d.length <= 2) return d.length ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+export function isValidPhoneBR(value: string): boolean {
+  const d = normalizePhoneDigitsBR(value);
+  if (d.length !== 10 && d.length !== 11) return false;
+  if (!VALID_BR_DDDS.has(d.slice(0, 2))) return false;
+  const local = d.slice(2);
+  if (/^(\d)\1+$/.test(local)) return false;
+  return d.length === 11 ? local[0] === "9" : /^[2-5]/.test(local);
+}
+
+export function maskCEP(value: string): string {
+  const d = digitsOnly(value).slice(0, 8);
+  return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+export const isValidCEP = (value: string): boolean => digitsOnly(value).length === 8;
+
+export const isValidEmail = (value: string): boolean =>
+  /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value.trim());
+
+type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+function resolveFieldLabel(form: HTMLFormElement, el: FormControl): string {
+  const byFor = el.id ? form.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent : null;
+  const raw = byFor ?? el.closest("label")?.textContent ?? el.getAttribute("aria-label") ?? (el.name || "Campo");
+  return raw.replace(/\*/g, "").trim();
+}
+
+function setInlineError(el: FormControl, message: string | null): void {
+  const errorId = el.getAttribute("aria-describedby")?.split(/\s+/).find((id) => id.endsWith("-error"));
+  const errorEl = errorId ? document.getElementById(errorId) : null;
+  if (!errorEl) return;
+  errorEl.textContent = message ?? "";
+  errorEl.hidden = message === null;
+}
+
+// Requer que `showToast` renderize texto com `textContent` (nunca `innerHTML`) para evitar XSS.
+export function triggerInvalidFieldFeedback(
+  form: HTMLFormElement,
+  showToast: (msg: string) => void,
+): boolean {
+  const controls = Array.from(
+    form.querySelectorAll<FormControl>(
+      "[required]:not(:disabled), [data-validate]:not(:disabled), [data-validator]:not(:disabled), [data-mask]:not(:disabled)",
+    ),
+  );
+  const seenRadioNames = new Set<string>();
+  const invalidEntries: { el: FormControl; reason: string }[] = [];
+
+  for (const el of controls) {
+    if (el instanceof HTMLInputElement && el.type === "hidden") continue;
+    if (el instanceof HTMLInputElement && el.type === "radio") {
+      if (el.name && seenRadioNames.has(el.name)) continue;
+      if (el.name) seenRadioNames.add(el.name);
+    }
+
+    const labelText = resolveFieldLabel(form, el);
+    const trimmed = el.value.trim();
+    const isCheckable = el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio");
+    const isEmpty = el.hasAttribute("required") && (el.validity.valueMissing || (!isCheckable && !trimmed));
+
+    const kind = el.dataset.validator ?? el.dataset.validate ?? el.dataset.mask;
+    const customInvalid = !isEmpty && (
+      trimmed.length > 0 && kind === "cpf" ? !isValidCPF(trimmed)
+      : trimmed.length > 0 && (kind === "phone" || kind === "phone-br") ? !isValidPhoneBR(trimmed)
+      : trimmed.length > 0 && kind === "cep" ? !isValidCEP(trimmed)
+      : trimmed.length > 0 && (kind === "email" || el.type === "email") ? !isValidEmail(trimmed)
+      : !el.checkValidity()
+    );
+
+    if (isEmpty || customInvalid) {
+      const reason = isEmpty ? `Preencha o campo obrigatório: ${labelText}` : `Corrija o campo: ${labelText}`;
+      el.setAttribute("aria-invalid", "true");
+      setInlineError(el, reason);
+      invalidEntries.push({ el, reason });
+    } else {
+      el.removeAttribute("aria-invalid");
+      el.classList.remove("is-shaking");
+      setInlineError(el, null);
+    }
+  }
+
+  if (invalidEntries.length === 0) return true;
+
+  // Reinicia shake em lote fora do loop de leitura para evitar layout thrashing (N reflows)
+  invalidEntries.forEach(({ el }) => el.classList.remove("is-shaking"));
+  requestAnimationFrame(() => invalidEntries.forEach(({ el }) => el.classList.add("is-shaking")));
+
+  const [first, ...rest] = invalidEntries;
+  const suffix = rest.length > 0 ? ` (+${rest.length} campo(s) pendente(s))` : "";
+  showToast(`${first.reason}${suffix}`);
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  first.el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+  first.el.focus({ preventScroll: true });
+  return false;
+}
+```
 
 ---
 
@@ -1625,6 +2148,24 @@ DevTools → **Rendering tab** → Emulate CSS media features:
 4. `forced-colors` → Simular Windows High Contrast Mode.
 5. **Emulate vision deficiencies** → Simular daltonismo, visão borrada, etc.
 
+#### 11.4. Ferramentas Avançadas de Auditoria Automatizada & Benchmarking de Mercado
+
+| Ferramenta / Skill | Protocolo / Tipo | Uso Recomendado no Design System |
+| :--- | :--- | :--- |
+| **Chrome DevTools MCP (`chrome-devtools`)** | Servidor MCP | Auditoria de runtime direta pelo agente: `a11y-debugging` (checagem de contrastes, ARIA roles, tap targets < 24px), `memory-leak-debugging` e `cookie-debugging`. |
+| **Mobbin (`mobbin`)** | Skill / Plugin | Pesquisa empírica de fluxos completos de UI e telas reais de mercado (`search_screens`, `search_flows`) para fundamentar decisões de UX com benchmarks líderes. |
+| **Impeccable (`npx impeccable`)** | CLI / Hooks / Skill | 62 checagens determinísticas sem LLM contra *LLM UI Smells* (`npx impeccable detect`, `/impeccable hooks on`), vocabulário de refinamento (`critique`, `audit` P0–P3, `distill`, `clarify`, `typeset`, `quieter`/`bolder`, `harden`, `polish`) e `/impeccable live` local (fonte: https://github.com/pbakaus/impeccable, acesso em 2026-12-07). |
+| **Genjutsu Suite (`genjutsu`, `cast`, `paint`)** | Creative Coding | Direção de arte anti-AI-slop, micro-interações fluidas e paletas perceptuais com suporte obrigatório a `prefers-reduced-motion`. |
+
+---
+
+### 📜 11.1. Componentes como Contratos de Estado & Padrão W3C DTCG (`tokens.json`)
+
+- **Contrato Funcional de Estados (Pré-Handoff):** Todo componente de UI deve especificar explicitamente antes do handoff de engenharia os estados `empty`, `skeleton` (loading sem CLS), `validation error`, `read-only`, `disabled`, dados mínimos/máximos (overflow/truncamento) e foco por teclado (`:focus-visible`).
+- **Tokens Semânticos ≠ Cor de Marca:** Nunca reutilize um token de cor de marca (ex.: vermelho primário) para estado de foco ou erro sem diferenciação visual e semântica clara (borda dedicada `--border-focus`/`--status-danger`, ícone explícito e `aria-invalid="true"`).
+- **Desacoplamento Figma vs. Código:** Um card monolítico no Figma pode ser implementado como composição ergonômica (`Card`, `CardHeader`, `CardContent`) em código, desde que todas as variantes e estados contratuais sejam preservados.
+- **Fonte Única W3C DTCG (`tokens.json`):** Mantenha o arquivo `templates/design/tokens.json` (formato W3C Design Tokens Community Group **2025.10** com `$type`, `$value`, `$description`; em tokens `color`, o `$value` é obrigatoriamente um objeto, ex.: `{"$type":"color","$value":{"colorSpace":"srgb","components":[0.7255,0.1098,0.1098],"hex":"#b91c1c"}}`, com transparência em `alpha` — fonte: https://www.designtokens.org/tr/2025.10/color/, acesso em 2026-12-06) em paridade com `tokens.css` como fonte única entre Figma, CSS/Tailwind/PrimeNG e agentes de IA.
+
 ---
 
 ### 📋 12. Scorecard e Checklist de Auditoria `/design-review`
@@ -1635,11 +2176,11 @@ Utilize esta matriz como roteiro compulsório de auditoria antes de lançar qual
 
 | Dimensão                                    | Critérios de Avaliação                                                                                                                                                                                                                                                                      | Nota (0-10) |  Status  |
 | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------: | :------: |
-| **1. Arquitetura & UX**                     | Grid 4/8pt via `rem`/`clamp()`, hierarquia visual, contraste WCAG 2.2 AA (≥ 4.5:1), Tailwind CSS First, componentes in-house sem libs pesadas                                                                                                                                               |   `__/10`   | 🟢/🟡/🔴 |
-| **2. Polimento & Micro-UX**                 | 5 estados (Loading, Empty, Error, Success, Disabled), skeletons sem CLS, touch targets ≥ `2.75rem`, `aria-live` em atualizações dinâmicas                                                                                                                                                   |   `__/10`   | 🟢/🟡/🔴 |
+| **1. Arquitetura & UX**                     | Grid 4/8pt via `rem`/`clamp()`, hierarquia visual, contraste WCAG 2.2 AA (≥ 4.5:1 / APCA $L_c \ge 75$), paletas OKLCH, Target Size 2.5.8 (≥ 24px/44px touch), Focus Not Obscured 2.4.11/12, Accessible Auth 3.3.8, Tailwind CSS First, componentes in-house sem libs pesadas |   `__/10`   | 🟢/🟡/🔴 |
+| **2. Polimento & Micro-UX**                 | 5 estados (Loading, Empty, Error, Success, Disabled), resiliência a nomes longos (`30+` chars), expansão i18n (`1.6×`) e estados visualmente distintos (`Pending` vs `Active`), skeletons sem CLS, touch targets ≥ `2.75rem` (44px), `aria-live`, anti-halation no dark mode, máscaras/validadores (CPF/celular/e-mail), `*` em obrigatórios, erro vermelho + `shake` + Toast nominativo + scroll até o campo |   `__/10`   | 🟢/🟡/🔴 |
 | **3. Animação & Interação (Física Fluida)** | Molas com damping/response adequados, resposta imediata a pointerdown, tracking 1:1 sem travamento, interruptibilidade em voo a partir do valor atual, projeção de momentum, rubber-banding, GPU only (transform/opacity), `@starting-style`, `prefers-reduced-motion` e harmonia sensorial |   `__/10`   | 🟢/🟡/🔴 |
-| **4. Tipografia & Identidade**              | Escala fluida com `clamp()`, optical sizing (`font-optical-sizing: auto`), tracking específico por tamanho (negativo em display, positivo em legendas), zero `font-size` em `px`, measure de 45-75ch, Inter, Material Symbols, zero hex hardcoded                                           |   `__/10`   | 🟢/🟡/🔴 |
-| **5. Estética & Multi-Tema**                | 3 temas (Claro, Escuro, Alto Contraste AAA), elevação por luminosidade, materiais translúcidos com hierarquia de peso (proibido empilhar glass claro sobre claro), `forced-colors`, `prefers-reduced-transparency`, zero AI slop                                                            |   `__/10`   | 🟢/🟡/🔴 |
+| **4. Tipografia & Identidade**              | Escala fluida com `clamp()`, optical sizing (`font-optical-sizing: auto`), tracking específico por tamanho (negativo em display, positivo em legendas), zero `font-size` em `px`, measure de 45-75ch, Inter, Material Symbols via `data-icon` + `::before` (nó de texto vazio), zero hex hardcoded                                           |   `__/10`   | 🟢/🟡/🔴 |
+| **5. Estética & Multi-Tema**                | 3 temas (Claro, Escuro, Alto Contraste AAA), elevação por luminosidade, materiais translúcidos com hierarquia de peso (proibido empilhar glass claro sobre claro), `forced-colors`, `prefers-reduced-transparency`, zero AI slop e zero **LLM UI Smells** (sem eyebrows `ALL CAPS` monospace / *status-chip soup*, sem *fingernail cards* / *card inception*, sem *context leakage* nem copy promocional em tela interna, sem combo *AI beige*) |   `__/10`   | 🟢/🟡/🔴 |
 | **6. Z-Index & Overlays**                   | Escala de `--z-*` respeitada, overlays em portal root, sem stacking contexts inesperados, `isolation: isolate` onde necessário, `overflow:hidden` não corta                                                                                                                                 |   `__/10`   | 🟢/🟡/🔴 |
 | **7. Responsividade Fluida**                | `clamp()` em tipo e espaçamento, Container Queries, `svh`/`dvh`, sem larguras/alturas fixas em `px`, safe areas mobile                                                                                                                                                                      |   `__/10`   | 🟢/🟡/🔴 |
 
@@ -1659,7 +2200,7 @@ Ao iniciar um novo projeto:
 
 1. Copie os **Tokens Semânticos** dos **3 Temas** e a escala de **Espaçamentos 8pt em `rem`/`clamp()`**.
 2. Configure a **escala tipográfica fluida** com `clamp()` e a fonte padrão **Inter**.
-3. Configure a biblioteca unificada de ícones **Material Symbols Outlined**.
+3. Configure a biblioteca unificada de ícones **Material Symbols Outlined** via `data-icon` + CSS `::before` (nó de texto vazio + trava AST anti-tradução).
 4. Construa os componentes atômicos próprios (**In-House Design System**), evitando bibliotecas de terceiros.
 5. Adote **Tailwind CSS** para toda estilização utilitária, restringindo CSS/SCSS a casos estritamente indispensáveis.
 6. Valide cada tela nos 3 modos: **Light**, **Dark** e **Alto Contraste**; simule `forced-colors` e `prefers-reduced-motion`.

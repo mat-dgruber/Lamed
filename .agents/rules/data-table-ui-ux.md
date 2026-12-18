@@ -1,8 +1,13 @@
+---
+description: "Arquitetura e UX de Data Tables corporativas, tabular-nums, alinhamento e paginação."
+trigger: model_decision
+---
+
 # Checklist de Data Tables (`.agents/rules/data-table-ui-ux.md`)
 
 <!-- Fonte canônica: templates/rules/data-table-ui-ux.md (guides/design-ui-ux/guia-componente-tabela-data-table-ui-ux.md) — instalado por TABLE-01 -->
 
-Regra always-on: aplique este checklist em PRs que contenham tabelas de dados. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-componente-tabela-data-table-ui-ux.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em PRs que contenham tabelas de dados. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-componente-tabela-data-table-ui-ux.md`.
 
 ## 📋 10. Matriz de Auditoria & Scorecard de Excelência
 

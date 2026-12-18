@@ -1,0 +1,25 @@
+{
+  "name": "terminal-browser",
+  "version": "2.0.0",
+  "description": "Navegador web completo integrado ao terminal lado a lado com fallback inteligente.",
+  "author": "Zenbu Labs & Antigravity Engineering",
+  "type": "mod",
+  "triggers": {
+    "slash": "/browser",
+    "mod": "$browser"
+  },
+  "commands": [
+    {
+      "name": "browser",
+      "description": "Abre o navegador web no terminal (split-pane) ou navegador padrão do sistema",
+      "source": "./commands/browser.md"
+    }
+  ],
+  "ui": {
+    "sidePanel": {
+      "enabled": true,
+      "minWidth": 120,
+      "supportedTerminals": ["kitty", "wezterm", "ghostty"]
+    }
+  }
+}

@@ -1,162 +1,394 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { RouterTestingModule } from '@angular/router/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { VideoItem } from '../../core/services/video.service';
+import { ToastService } from '../../shared/ui';
+import { AdminApiService, AdminSessionUser } from '../admin-api.service';
 import { AdminVideosComponent } from './admin-videos.component';
-import { Video } from '../../services/video.service';
-import { environment } from '../../../environments/environment';
-import { LucideAngularModule, Video as VideoIcon, RefreshCw, Search, Check, X, Smartphone, ArrowLeft } from 'lucide-angular';
+
+const ADMIN_USER: AdminSessionUser = {
+  uid: 'admin-1',
+  email: 'admin@lamed148.com.br',
+  role: 'admin',
+  authenticated: true,
+};
+
+const EDITOR_USER: AdminSessionUser = {
+  uid: 'editor-1',
+  email: 'editor@lamed148.com.br',
+  role: 'editor',
+  authenticated: true,
+};
+
+const MOCK_VIDEOS: VideoItem[] = [
+  {
+    id: 'yt-101',
+    title: 'Lição 10 — O Tempo de Deus',
+    is_short: false,
+    is_active: true,
+    published_at: '2026-10-10T12:00:00Z',
+    quarter_key: '2026-Q4',
+    playlist_title: '4º Trimestre 2026',
+    lesson_key: '2026-Q4-L10',
+  },
+  {
+    id: 'yt-102',
+    title: 'Pílula 01 — Fé em 60s',
+    is_short: true,
+    is_active: false,
+    published_at: '2026-10-11T12:00:00Z',
+    quarter_key: '2026-Q4',
+    playlist_title: 'Shorts 2026',
+    lesson_key: null,
+  },
+];
 
 describe('AdminVideosComponent', () => {
-  let component: AdminVideosComponent;
-  let fixture: ComponentFixture<AdminVideosComponent>;
-  let httpMock: HttpTestingController;
-
-  const mockVideos: Video[] = [
-    {
-      id: 'vid1',
-      title: 'Estudo Bíblico Completo',
-      description: 'Vídeo longo sobre lição',
-      url: 'https://youtube.com/watch?v=vid1',
-      provider: 'youtube',
-      thumbnail_url: 'https://img.youtube.com/vi/vid1/hqdefault.jpg',
-      published_at: '2026-08-10T10:00:00.000Z',
-      is_active: true,
-      is_short: false,
-      author: 'Canal Lamed',
-    },
-    {
-      id: 'short1',
-      title: 'Dica Rápida em 1 Minuto',
-      description: 'Short explicativo',
-      url: 'https://youtube.com/shorts/short1',
-      provider: 'youtube',
-      thumbnail_url: 'https://img.youtube.com/vi/short1/hqdefault.jpg',
-      published_at: '2026-08-11T10:00:00.000Z',
-      is_active: false,
-      is_short: true,
-      author: 'Canal Lamed',
-    },
-  ];
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [
-        AdminVideosComponent,
-        HttpClientTestingModule,
-        RouterTestingModule,
-        LucideAngularModule.pick({ Video: VideoIcon, RefreshCw, Search, Check, X, Smartphone, ArrowLeft }),
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(AdminVideosComponent);
-    component = fixture.componentInstance;
-    httpMock = TestBed.inject(HttpTestingController);
+  afterEach(() => {
+    TestBed.resetTestingModule();
   });
 
-  afterEach(() => {
+  const setup = async (user: AdminSessionUser = ADMIN_USER) => {
+    await TestBed.configureTestingModule({
+      imports: [AdminVideosComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    const adminApi = TestBed.inject(AdminApiService);
+    adminApi.setSessionUser(user);
+
+    const toast = TestBed.inject(ToastService);
+    toast.clear();
+
+    const fixture = TestBed.createComponent(AdminVideosComponent);
+    const httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    return { fixture, httpMock, adminApi, toast };
+  };
+
+  it('loads videos list and renders responsive table and cards with tabular-nums', async () => {
+    const { fixture, httpMock } = await setup();
+
+    const req = httpMock.expectOne((r) => r.url === '/api/admin/videos');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      items: MOCK_VIDEOS,
+      next_cursor: 'yt-102',
+      available_quarters: ['2026-Q4', '2026-Q3'],
+      total: 2,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Lição 10 — O Tempo de Deus');
+    expect(el.textContent).toContain('Pílula 01 — Fé em 60s');
+    expect(el.textContent).toContain('2026-Q4-L10');
+    expect(el.querySelector('table')).not.toBeNull();
+    expect(el.querySelectorAll('[data-part="cards"] > li').length).toBe(2);
     httpMock.verify();
   });
 
-  it('should create component and load videos on init', () => {
-    fixture.detectChanges(); // triggers ngOnInit
+  it('syncs YouTube incrementally for editor and refreshes list', async () => {
+    const { fixture, httpMock, toast } = await setup(EDITOR_USER);
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockVideos);
-
-    expect(component.videos().length).toBe(2);
-    expect(component.loading()).toBeFalse();
-  });
-
-  it('should toggle video active status', () => {
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: null,
+    });
     fixture.detectChanges();
-    const req = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    req.flush(mockVideos);
 
-    const videoToToggle = mockVideos[0];
-    component.toggleActive(videoToToggle);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="import-history-btn"]')).toBeNull();
 
-    const patchReq = httpMock.expectOne(`${environment.apiUrl}/admin/videos/vid1`);
-    expect(patchReq.request.method).toBe('PATCH');
-    expect(patchReq.request.body).toEqual({ is_active: false });
-
-    patchReq.flush({ ...videoToToggle, is_active: false });
-
-    const updated = component.videos().find((v) => v.id === 'vid1');
-    expect(updated?.is_active).toBeFalse();
-  });
-
-  it('should toggle video short format status', () => {
+    const syncBtn = el.querySelector('[data-testid="sync-youtube-btn"] button') as HTMLButtonElement;
+    syncBtn.click();
     fixture.detectChanges();
-    const req = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    req.flush(mockVideos);
 
-    const videoToToggle = mockVideos[0];
-    component.toggleShort(videoToToggle);
-
-    const patchReq = httpMock.expectOne(`${environment.apiUrl}/admin/videos/vid1`);
-    expect(patchReq.request.method).toBe('PATCH');
-    expect(patchReq.request.body).toEqual({ is_short: true });
-
-    patchReq.flush({ ...videoToToggle, is_short: true });
-
-    const updated = component.videos().find((v) => v.id === 'vid1');
-    expect(updated?.is_short).toBeTrue();
-  });
-
-  it('should trigger youtube sync and reload videos', () => {
-    fixture.detectChanges();
-    const initReq = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    initReq.flush(mockVideos);
-
-    component.syncYoutube();
-    expect(component.isSyncing()).toBeTrue();
-
-    const syncReq = httpMock.expectOne(`${environment.apiUrl}/admin/sync-youtube`);
+    const syncReq = httpMock.expectOne('/api/admin/sync-youtube');
     expect(syncReq.request.method).toBe('POST');
-    syncReq.flush({ status: 'success', data: { imported: 1 } });
+    syncReq.flush({ synced: 4, created: 2, updated: 2 });
 
-    expect(component.isSyncing()).toBeFalse();
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: null,
+    });
+    fixture.detectChanges();
 
-    const reloadReq = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    reloadReq.flush(mockVideos);
+    expect(toast.toasts().some((t) => t.tone === 'success' && t.message.includes('4'))).toBe(true);
+    httpMock.verify();
   });
 
-  it('should filter videos by search term, type and status', () => {
+  it('allows admin to import 27 playlists history after modal confirmation', async () => {
+    const { fixture, httpMock, toast } = await setup(ADMIN_USER);
+
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: null,
+    });
     fixture.detectChanges();
-    const req = httpMock.expectOne(`${environment.apiUrl}/admin/videos/`);
-    req.flush(mockVideos);
 
-    // Initial state: all
-    expect(component.filteredVideos().length).toBe(2);
+    const el = fixture.nativeElement as HTMLElement;
+    const importBtn = el.querySelector(
+      '[data-testid="import-history-btn"] button',
+    ) as HTMLButtonElement;
+    expect(importBtn).not.toBeNull();
+    importBtn.click();
+    fixture.detectChanges();
 
-    // Search filter
-    component.searchTerm.set('Estudo');
-    expect(component.filteredVideos().length).toBe(1);
-    expect(component.filteredVideos()[0].id).toBe('vid1');
+    const confirmBtn = document.body.querySelector(
+      '[data-testid="confirm-import-history-btn"]',
+    ) as HTMLButtonElement;
+    expect(confirmBtn).not.toBeNull();
+    confirmBtn.click();
+    fixture.detectChanges();
 
-    // Reset search
-    component.searchTerm.set('');
+    const importReq = httpMock.expectOne('/api/admin/videos/import-history');
+    expect(importReq.request.method).toBe('POST');
+    importReq.flush({ synced: 386 });
 
-    // Type filter: short
-    component.filterType.set('short');
-    expect(component.filteredVideos().length).toBe(1);
-    expect(component.filteredVideos()[0].id).toBe('short1');
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: null,
+    });
+    fixture.detectChanges();
 
-    // Type filter: video
-    component.filterType.set('video');
-    expect(component.filteredVideos().length).toBe(1);
-    expect(component.filteredVideos()[0].id).toBe('vid1');
+    expect(toast.toasts().some((t) => t.message.includes('386'))).toBe(true);
+    httpMock.verify();
+  });
 
-    // Reset type filter, test status filter: active
-    component.filterType.set('all');
-    component.filterStatus.set('active');
-    expect(component.filteredVideos().length).toBe(1);
-    expect(component.filteredVideos()[0].id).toBe('vid1');
+  it('filters by quarter_key and is_short', async () => {
+    const { fixture, httpMock } = await setup();
 
-    // Status filter: inactive
-    component.filterStatus.set('inactive');
-    expect(component.filteredVideos().length).toBe(1);
-    expect(component.filteredVideos()[0].id).toBe('short1');
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      available_quarters: ['2026-Q4', '2026-Q3'],
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const quarterHost = el.querySelector('lmd-select[data-testid="quarter-filter"]') as HTMLElement;
+    (quarterHost.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const q3Opt = Array.from(quarterHost.querySelectorAll('[role="option"]')).find((o) =>
+      o.textContent?.includes('2026-Q3'),
+    ) as HTMLButtonElement;
+    q3Opt.click();
+    fixture.detectChanges();
+
+    const qReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/videos' && r.params.get('quarter_key') === '2026-Q3',
+    );
+    qReq.flush({ items: [], next_cursor: null });
+    fixture.detectChanges();
+
+    const shortsFilter = el.querySelector('[data-testid="type-filter-shorts"]') as HTMLButtonElement;
+    shortsFilter.click();
+    fixture.detectChanges();
+
+    const sReq = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/admin/videos' &&
+        r.params.get('quarter_key') === '2026-Q3' &&
+        r.params.get('is_short') === 'true',
+    );
+    sReq.flush({ items: [MOCK_VIDEOS[1]], next_cursor: null });
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Pílula 01 — Fé em 60s');
+    httpMock.verify();
+  });
+
+  it('selects year/quarter/lesson inline, updates quarter_key and toggles is_active', async () => {
+    const { fixture, httpMock, toast } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const editBtn = el.querySelector('[data-testid="edit-lesson-yt-102"]') as HTMLButtonElement;
+    editBtn.click();
+    fixture.detectChanges();
+
+    const yearSelect = el.querySelector('[data-testid="lesson-year-yt-102"]') as HTMLSelectElement;
+    const quarterSelect = el.querySelector(
+      '[data-testid="lesson-quarter-yt-102"]',
+    ) as HTMLSelectElement;
+    const weekSelect = el.querySelector('[data-testid="lesson-week-yt-102"]') as HTMLSelectElement;
+
+    yearSelect.value = '2026';
+    yearSelect.dispatchEvent(new Event('change'));
+    quarterSelect.value = '3';
+    quarterSelect.dispatchEvent(new Event('change'));
+    weekSelect.value = '11';
+    weekSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const saveBtn = el.querySelector('[data-testid="save-lesson-yt-102"]') as HTMLButtonElement;
+    saveBtn.click();
+    fixture.detectChanges();
+
+    const patchLessonReq = httpMock.expectOne('/api/admin/videos/yt-102');
+    expect(patchLessonReq.request.method).toBe('PATCH');
+    expect(patchLessonReq.request.body).toEqual({
+      lesson_key: '2026-Q3-L11',
+      quarter_key: '2026-Q3',
+    });
+    patchLessonReq.flush({ ...MOCK_VIDEOS[1], lesson_key: '2026-Q3-L11', quarter_key: '2026-Q3' });
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('2026-Q3-L11');
+    expect(el.textContent).toContain('2026-Q3');
+
+    const toggleBtn = el.querySelector('[data-testid="toggle-active-yt-102"]') as HTMLButtonElement;
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    const patchActiveReq = httpMock.expectOne('/api/admin/videos/yt-102');
+    expect(patchActiveReq.request.method).toBe('PATCH');
+    expect(patchActiveReq.request.body).toEqual({ is_active: true });
+    patchActiveReq.flush({
+      ...MOCK_VIDEOS[1],
+      lesson_key: '2026-Q3-L11',
+      quarter_key: '2026-Q3',
+      is_active: true,
+    });
+    fixture.detectChanges();
+
+    expect(toggleBtn.getAttribute('aria-checked')).toBe('true');
+    expect(toast.toasts().length).toBeGreaterThan(0);
+    httpMock.verify();
+  });
+
+  it('shows the active switch with status-colored text, not white text on a green fill', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({ items: MOCK_VIDEOS, next_cursor: null });
+    fixture.detectChanges();
+
+    const active = (fixture.nativeElement as HTMLElement).querySelector(
+      'button[role="switch"][aria-checked="true"]',
+    ) as HTMLButtonElement;
+
+    expect(active).not.toBeNull();
+    expect(active.className).not.toContain('lamed-white');
+    expect(active.className).toContain('status-success');
+    httpMock.verify();
+  });
+
+  it('handles API errors with retry state view', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/videos')
+      .flush({ detail: 'Falha temporária' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('503');
+    const retryBtn = el.querySelector('lmd-state-view button') as HTMLButtonElement;
+    retryBtn.click();
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({ items: [], next_cursor: null });
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Nenhum vídeo encontrado');
+    httpMock.verify();
+  });
+
+  it('supports search, cursor pagination, unlinking lesson_key and error toasts', async () => {
+    const { fixture, httpMock, toast } = await setup(ADMIN_USER);
+
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: MOCK_VIDEOS,
+      next_cursor: 'yt-102',
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const nextBtn = el.querySelector('lmd-pagination button[data-dir="next"]') as HTMLButtonElement;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne(
+        (r) => r.url === '/api/admin/videos' && r.params.get('start_after_id') === 'yt-102',
+      )
+      .flush({ items: MOCK_VIDEOS, next_cursor: null });
+    fixture.detectChanges();
+
+    const prevBtn = el.querySelector('lmd-pagination button[data-dir="prev"]') as HTMLButtonElement;
+    prevBtn.click();
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/videos' && !r.params.has('start_after_id'))
+      .flush({ items: MOCK_VIDEOS, next_cursor: null });
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    comp.onSearchChange('Tempo');
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === '/api/admin/videos' && r.params.get('q') === 'Tempo')
+      .flush({ items: [MOCK_VIDEOS[0]], next_cursor: null });
+    fixture.detectChanges();
+
+    comp.startEditLesson(MOCK_VIDEOS[0]);
+    comp.cancelEditLesson();
+    expect(comp.editingVideoId()).toBeNull();
+
+    comp.startEditLesson(MOCK_VIDEOS[0]);
+    comp.clearLessonKey(MOCK_VIDEOS[0]);
+    httpMock
+      .expectOne('/api/admin/videos/yt-101')
+      .flush({ detail: 'Erro' }, { status: 500, statusText: 'Error' });
+
+    comp.onSyncIncremental();
+    httpMock
+      .expectOne('/api/admin/sync-youtube')
+      .flush({ detail: 'Erro' }, { status: 500, statusText: 'Error' });
+
+    comp.confirmImportHistory();
+    httpMock
+      .expectOne('/api/admin/videos/import-history')
+      .flush({ detail: 'Erro' }, { status: 500, statusText: 'Error' });
+
+    comp.toggleActive(MOCK_VIDEOS[0]);
+    httpMock
+      .expectOne('/api/admin/videos/yt-101')
+      .flush({ detail: 'Erro' }, { status: 500, statusText: 'Error' });
+
+    expect(comp.formatDate('')).toBe('—');
+    expect(comp.formatDate('invalid-date')).toBe('invalid-date');
+    expect(toast.toasts().filter((t) => t.tone === 'danger').length).toBeGreaterThanOrEqual(4);
+    httpMock.verify();
+  });
+
+  it('cancels the previous list request when the search changes', async () => {
+    const { fixture, httpMock } = await setup();
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({ items: MOCK_VIDEOS, total: 2 });
+
+    fixture.componentInstance.onSearchChange('pa');
+    fixture.componentInstance.onSearchChange('pai');
+    const pending = httpMock.match((r) => r.url === '/api/admin/videos');
+
+    expect(pending.length).toBe(2);
+    expect(pending[0].cancelled).toBe(true);
+    pending[1].flush({ items: MOCK_VIDEOS, total: 2 });
+    httpMock.verify();
+  });
+
+  it('renders the page title through the shared lmd-page-header', async () => {
+    const { fixture } = await setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-videos-heading');
+    expect(heading?.textContent?.trim()).toBe('Gestão de Vídeos & Shorts');
   });
 });

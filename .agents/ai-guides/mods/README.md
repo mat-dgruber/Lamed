@@ -13,15 +13,17 @@
 4. [Por que Usar Mods?](#-por-que-usar-mods)
 5. [Segurança & Permissões (Crítico)](#-segurança--permissões-crítico)
 6. [Como Funciona a Instalação de Mods](#-como-funciona-a-instalação-de-mods)
-7. [Os 8 Mods Essenciais (Análise Aprofundada)](#-os-8-mods-essenciais-análise-aprofundada)
+7. [Os 10 Mods Essenciais (Análise Aprofundada)](#-os-10-mods-essenciais-análise-aprofundada)
    - [01. Cache Tax](#01-cache-tax)
    - [02. Blast Radius](#02-blast-radius)
    - [03. Reflect](#03-reflect)
-   - [04. Terminal Browser](#04-terminal-browser)
+   - [04. Terminal Browser v2.0](#04-terminal-browser)
    - [05. Replay Theater](#05-replay-theater)
    - [06. You Should Know (Built-in)](#06-you-should-know-built-in)
    - [07. Savvy Progress](#07-savvy-progress)
    - [08. Next Steps](#08-next-steps)
+   - [09. Task Board](#09-task-board)
+   - [10. Context Meter](#10-context-meter)
 8. [Como Criar o Seu Próprio Mod (Guia Passo a Passo)](#-como-criar-o-seu-próprio-mod-guia-passo-a-passo)
    - [Anatomia Canônica de um Mod](#anatomia-canônica-de-um-mod)
    - [Ciclo de Vida e Event Hooks](#ciclo-de-vida-e-event-hooks)
@@ -319,6 +321,38 @@ Abaixo estão detalhados os 8 mods selecionados com suas características, coman
   ```
 - **Fonte Oficial:** [anthropics/claude-plugins-community](https://github.com/anthropics/claude-plugins-community/tree/main/next-steps)
 - **Exemplo neste repositório:** Veja [`mods/next-steps/`](file:///Users/matheus.diniz_1/Documents/GitHub/ai-guides/mods/next-steps/README.md).
+
+---
+
+### 09. Task Board
+*Painel Visual Interativo de Tarefas In-Session com Navegação por Teclado*
+
+- **O que faz:** Lê automaticamente as tarefas do plano de implementação ativo em `docs/ai/plans/` e abre um painel interativo no terminal (`/task-board` ou `$task-board`). Permite navegar com as setas (`↑`/`↓` ou `k`/`j`), marcar ou desmarcar checkboxes com `Espaço` e salvar o estado no arquivo de forma atômica e segura.
+- **Por que importa:** Elimina a necessidade de rolar páginas de chat ou abrir editores externos para checar quais passos de uma refatoração ou feature já foram concluídos.
+- **Comandos Úteis:**
+  - `/task-board` — Abre a interface interativa com o plano ativo.
+  - `$task-board` — Gatilho de mod nativo no OpenClaude.
+- **Instalação / Teste:**
+  ```bash
+  openclaude --plugin-dir ./mods/task-board
+  ```
+- **Exemplo neste repositório:** Veja [`mods/task-board/`](file:///Users/matheus.diniz_1/Documents/GitHub/ai-guides/mods/task-board/README.md).
+
+---
+
+### 10. Context Meter
+*Monitor de Headroom de Contexto e Taxa de Cache Hits com Prompt Bands*
+
+- **O que faz:** Monitora a ocupação da janela de contexto (200.000 tokens) e a taxa de prompt cache hits. Renderiza uma barra discreta e altamente legível acima da linha de digitação, emitindo alertas preventivos em amarelo ($\ge 75\%$) e vermelho ($\ge 88\%$) para que você compacte o contexto com `/compact` antes de iniciar refatorações pesadas.
+- **Por que importa:** Previne perda súbita de instruções por estouro de contexto e evita custos desnecessários causados pelo esfriamento do cache.
+- **Comandos Úteis:**
+  - `/context-meter` — Exibe a medição detalhada de tokens e headroom.
+  - `$context-meter` — Gatilho de mod nativo no OpenClaude.
+- **Instalação / Teste:**
+  ```bash
+  openclaude --plugin-dir ./mods/context-meter
+  ```
+- **Exemplo neste repositório:** Veja [`mods/context-meter/`](file:///Users/matheus.diniz_1/Documents/GitHub/ai-guides/mods/context-meter/README.md).
 
 ---
 
