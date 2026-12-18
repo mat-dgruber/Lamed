@@ -1,96 +1,27 @@
-# Angular / Frontend
-/frontend/dist/
-/frontend/tmp/
-/frontend/out-tsc/
-/frontend/bazel-out/
-/frontend/node_modules/
-/frontend/.ng/
-/frontend/.angular/
-node_modules/
-.angular/
-
-# Python / Backend
-__pycache__/
-*.py[cod]
-*$py.class
-/backend/venv/
-/backend/env/
-/backend/.env
-/backend/.venv
-/backend/.venv_temp
-/backend/build/
-/backend/dist/
-/backend/*.spec
-/backend/content
-/backend/certs/
-.venv/
-.venv*/
-venv/
-env/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-
-# Firebase / Secrets / Env
-.env
-.env.*
-firebase-debug.log*
-firestore-debug.log*
-ui-debug.log*
-serviceAccountKey.json
-*.key
-backend/certs/
-/.firebase
-
-# JSON Rules
-*.json
-!package.json
-!package-lock.json
-!tsconfig.json
-!tsconfig*.json
-!angular.json
-!ng-package.json
-!nx.json
-!*.config.json
-!frontend/.stylelintrc.json
-!firebase.json
-!firestore.indexes.json
-!**/firestore.indexes.json
-!frontend/src/assets/**/*.json
-!frontend/public/assets/**/*.json
-!backend/data/bible/**/*.json
-
-# Large Media / Assets
-*.mp4
-*.pdf
-frontend/public/assets/Imagens-artigos/*.png
-backend/media/bundles/
-
-# AI Tooling & Local Agent State
-graphify-out/
-.agent/
-.openclaude/
-.remember/
-.superpowers/
-.claude/worktrees/
-
-# Test artifacts & ephemeral reports
-.coverage
-*.coverage
-htmlcov/
-playwright-report/
-test-results/
-/backend/frontend/
-
-# IDE / OS
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-/_BKP
 
 # ai-guides: memória privada local, team/ versionada
 .claude/memory/*
 !.claude/memory/team/
 .gemini/memory/*
 !.gemini/memory/team/
+graphify-out/
+
+# ai-guides: segredos nunca versionados
+.env
+.env.*
+!.env.example
+
+.cache/
+.coverage
+node_modules/
+
+serviceAccountKey.json
+
+# Brainstorm do superpowers (artefatos locais)
+.superpowers/
+
+# Backup local do script de sincronização de memória
+.claude/sync-claude-memory.sh.bak
+
+# Artefatos locais do OpenClaude
+.openclaude/

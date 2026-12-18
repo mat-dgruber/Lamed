@@ -1,0 +1,62 @@
+# Template Canônico de API Assíncrona de Inferência de ML (FastAPI + Pydantic V2)
+import asyncio
+from contextlib import asynccontextmanager
+from typing import List
+from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel, Field
+import numpy as np
+
+# 1. Contratos Tipados com Pydantic V2
+class PredictionInput(BaseModel):
+    feature_a: float = Field(..., description="Feature numérica contínua A")
+    feature_b: float = Field(..., gt=0.0, description="Feature numérica positiva B")
+    categoria: str = Field(..., description="Categoria discreta")
+
+class PredictionOutput(BaseModel):
+    prediction: float = Field(..., description="Predição contínua ou probabilidade")
+    class_label: int = Field(..., description="Classe predita discretizada")
+    model_version: str
+
+# 2. Gerenciamento Seguro de Ciclo de Vida do Modelo
+models_cache = {}
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Carregar modelo e encoders UMA ÚNICA VEZ na subida
+    # Exemplo: models_cache["model"] = load_safetensors_model()
+    models_cache["model"] = "INITIALIZED_MODEL_OBJECT"
+    models_cache["version"] = "1.0.0"
+    yield
+    # Limpeza na parada do contêiner
+    models_cache.clear()
+
+app = FastAPI(title="Serviço de Inferência ML", lifespan=lifespan)
+
+# 3. Probes de Liveness e Readiness
+@app.get("/healthz", status_code=status.HTTP_200_OK)
+def healthz():
+    return {"status": "healthy"}
+
+@app.get("/readyz", status_code=status.HTTP_200_OK)
+def readyz():
+    if "model" not in models_cache or models_cache["model"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Modelo ainda não carregado na memória"
+        )
+    return {"status": "ready", "version": models_cache["version"]}
+
+# 4. Endpoint de Inferência
+@app.post("/predict", response_model=PredictionOutput)
+async def predict(payload: PredictionInput):
+    model = models_cache.get("model")
+    if not model:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Modelo indisponível")
+
+    # Executar transformação e inferência em threadpool (não bloquear event loop)
+    # raw_pred = await asyncio.to_thread(model.predict, vector)
+    return PredictionOutput(
+        prediction=0.8542,
+        class_label=1,
+        model_version=models_cache["version"]
+    )

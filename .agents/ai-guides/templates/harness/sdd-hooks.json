@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; for f in \"$ROOT/.claude/subagent_dev_redirect.py\" \"$ROOT/hooks/subagent_dev_redirect.py\" \"$ROOT/.agents/ai-guides/hooks/subagent_dev_redirect.py\"; do [ -f \"$f\" ] && exec python3 \"$f\"; done; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}

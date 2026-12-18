@@ -35,7 +35,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: product-management-ciclo
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: PM-01
@@ -43,8 +43,15 @@ heuristics:
     when: "! test -f .agents/rules/product-management-ciclo.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" .agents/rules/product-management-ciclo.md
-    verify: "grep -q 'Risco de Valor' .agents/rules/product-management-ciclo.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" > .agents/rules/product-management-ciclo.md
+    update: |
+      if test -f .agents/rules/product-management-ciclo.md && grep -q '<!-- Fonte canônica:' .agents/rules/product-management-ciclo.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/product-management-ciclo.md || ! grep -q '^paths:' .agents/rules/product-management-ciclo.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" > .agents/rules/product-management-ciclo.md
+      fi
+      if test -f .claude/rules/product-management-ciclo.md && grep -q '<!-- Fonte canônica:' .claude/rules/product-management-ciclo.md && ! grep -q '^paths:' .claude/rules/product-management-ciclo.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/product-management-ciclo.md" .claude/rules/product-management-ciclo.md
+      fi
+    verify: "grep -q 'Risco de Valor' .agents/rules/product-management-ciclo.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/product-management-ciclo.md"
 
   - id: PM-02
     title: Template de PRD com critérios BDD em docs/product/PRD-TEMPLATE.md (§6.3-6.4)
@@ -564,6 +571,19 @@ A descoberta é a fase de explorar, pesquisar e entender necessidades do cliente
 
 * **Contínua, não pontual (Teresa Torres):** a boa descoberta é um hábito semanal de contato com usuários, não um projeto que acontece uma vez.
 
+* **Opportunity Solution Tree (OST - Teresa Torres):** Framework visual e hierárquico que conecta a meta de negócio às hipóteses de solução antes de escrever código:
+  ```text
+  [ Outcome de Negócio ] (ex: Reduzir Churn em 12% no Q3)
+           │
+           ├──► [ Oportunidade 1: "Usuário não vê valor na primeira semana" ]
+           │          ├──► [ Solução A: Tour interativo guiado ] ──► [ Teste de Hipótese ]
+           │          └──► [ Solução B: Setup automático com templates ] ──► [ Teste de Hipótese ]
+           │
+           └──► [ Oportunidade 2: "Dificuldade de convidar colegas de time" ]
+                      └──► [ Solução C: Convite mágico por link compartilhado ] ──► [ Teste de Hipótese ]
+  ```
+  Evita o anti-padrão da "Feature Factory" (construir itens de backlog sem saber qual dor real do usuário resolvem).
+
 * **Discovery vs Delivery:** descoberta decide *o que vale a pena construir*; entrega (delivery) constrói bem *o que foi decidido*. Times maduros fazem as duas em paralelo, continuamente.
 
 *Ex.:* antes de construir uma feature de relatórios, o PM entrevista 8 clientes e descobre que o problema real não é "falta de relatórios", mas "não confiar nos dados" — mudando completamente a solução.
@@ -765,6 +785,8 @@ Análise competitiva é o estudo sistemático dos concorrentes — features, pre
 
 * **Cuidado com a obsessão pelo concorrente:** copiar features do rival leva à comoditização; a análise serve para *diferenciar*, não para imitar.
 
+* **Benchmark Visual e de Fluxos Reais (Mobbin):** Para além da comparação tabular de features, audite jornadas reais de produtos de referência utilizando o **Mobbin** (skill `mobbin` com `search_screens`, `search_flows` e `search_sections`). A ferramenta permite inspecionar fluxos completos de onboarding, checkout, configurações e paywalls em apps reais de iOS, Android e Web, fornecendo evidências empíricas de padrões consolidados de UX antes de especificar novas telas.
+
 *Cenário:* o PM monta uma matriz e descobre que todos os concorrentes miram grandes empresas com produtos caros e complexos — abrindo uma lacuna clara para uma solução simples e acessível para pequenos negócios.
 
 ##### 4.1.3. Tendências Emergentes de Mercado (Emerging Market Trends)
@@ -786,7 +808,7 @@ Pesquisa de usuário é a investigação sistemática de necessidades, comportam
 * **Atitudinal vs comportamental:** o que as pessoas *dizem* (atitude) difere do que *fazem* (comportamento); observar o comportamento corrige o viés do autorrelato.
 
 | Método | Tipo | Responde | Melhor para |  
-| \----- | \----- | \----- | \----- |  
+| ----- | ----- | ----- | ----- |  
 | Entrevistas | Qualitativo | Por quê? Motivações | Entender dores em profundidade |  
 | Pesquisas (surveys) | Quantitativo | Quantos? Com que frequência? | Medir e generalizar |  
 | Etnografia | Qualitativo (observação) | O que fazem no contexto real? | Descobrir necessidades latentes |  
@@ -865,7 +887,7 @@ Não basta ter um bom posicionamento: é preciso **defini-lo com clareza e comun
 Segmentação é dividir o mercado em grupos com características, necessidades ou comportamentos semelhantes, para mirar e atender cada um de forma mais eficaz. Entender segmentação permite ao PM focar recursos no público de maior potencial em vez de tentar servir "todo mundo".
 
 | Base de segmentação | Divide por | *Ex.:* |  
-| \----- | \----- | \----- |  
+| ----- | ----- | ----- |  
 | Demográfica | Idade, renda, cargo | Autônomos vs CLT |  
 | Geográfica | Região, país | Brasil vs LATAM |  
 | Comportamental | Uso, frequência, fidelidade | Usuários diários vs esporádicos |  
@@ -890,7 +912,7 @@ Estudos de caso mostram, na prática, como decisões de produto levaram a sucess
 
 *Cenário:* ao estudar como uma empresa reverteu uma queda de retenção reenquadrando o onboarding, o PM extrai um princípio — atacar o "momento aha" cedo — e o adapta ao seu próprio produto, em vez de copiar a solução específica.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -996,7 +1018,7 @@ Estudos de caso mostram, na prática, como decisões de produto levaram a sucess
 
 A estratégia de produto é a ponte entre a visão de longo prazo (aonde o produto quer chegar) e a execução do dia a dia (o que o time constrói neste trimestre). Ela responde a três perguntas: **para quem** criamos valor, **que valor** entregamos e **como venceremos** frente às alternativas. Sem estratégia, o roadmap vira uma lista de pedidos; com ela, cada decisão de priorização pode ser justificada por uma lógica maior. Este nó cobre os cinco blocos que formam uma estratégia de produto sólida: visão e missão, definição de metas, proposta de valor, pensamento estratégico/competitivo e parceiros estratégicos.
 
-\---
+---
 
 #### 5.1. Visão e Missão
 
@@ -1055,7 +1077,7 @@ A *narrativa* é a história que conecta visão, problema do cliente e solução
 * **Por que importa:** dados convencem a razão, mas narrativas mobilizam pessoas. Uma boa narrativa alinha engenharia, design, marketing e liderança em torno do mesmo "porquê".  
 * **Técnica:** estruture como história — contexto, tensão/problema, virada (sua solução) e futuro desejado. O documento de narrativa (*narrative*) da Amazon (memo de 6 páginas) e o "coaching tool" de narrativa da SVPG são referências úteis.
 
-\---
+---
 
 #### 5.2. Definição de Metas (Defining Goals)
 
@@ -1084,7 +1106,7 @@ Estabelecem um **prazo** para atingir resultados específicos. *Ex.:* "lançar a
 ##### 5.2.5. Goal Types — quando usar cada um (comparação)
 
 | Tipo de meta | Quando usar | Exemplo | Risco |  
-| \--- | \--- | \--- | \--- |  
+| --- | --- | --- | --- |  
 | Target | Há um número-alvo claro | Conversão de 4%→6% | Meta arbitrária sem baseline |  
 | Baseline | Proteger/melhorar o atual | Churn < 2% | Acomodação, pouca ambição |  
 | Trend | A direção importa | Acelerar crescimento MoM | Ignorar sazonalidade |  
@@ -1092,7 +1114,7 @@ Estabelecem um **prazo** para atingir resultados específicos. *Ex.:* "lançar a
 
 **Trade-off:** metas por prazo cobram velocidade e podem incentivar cortes de escopo/qualidade; metas por baseline dão estabilidade mas podem faltar ambição. Bons OKRs frequentemente combinam tipos (um objetivo qualitativo com key results de tipos diferentes).
 
-\---
+---
 
 #### 5.3. Proposta de Valor (Value Proposition)
 
@@ -1134,7 +1156,7 @@ Também chamado de *scope creep* ou *requirements creep*, é o acúmulo gradual 
 * **Como evitar:** ancorar decisões na proposta de valor e nas metas; ter um "não" bem fundamentado; usar critérios explícitos de priorização; revisar periodicamente features de baixo uso para depreciação.  
 * *Ex.:* um app de notas que vira agenda, chat, gerenciador de tarefas e planilha ao mesmo tempo — e deixa de ser bom em qualquer coisa.
 
-\---
+---
 
 #### 5.4. Pensamento Estratégico e Estratégia Competitiva
 
@@ -1174,7 +1196,7 @@ Framework de Michael Porter para analisar a atratividade e a dinâmica competiti
 * **Prática:** faça pesquisa contínua de concorrentes (monitorar releases, posicionamento e preços) para entender onde sua vantagem é real e onde está em risco.  
 * **Trade-off:** vantagem por custo exige escala e eficiência; por diferenciação exige inovação contínua. Tentar as duas ao mesmo tempo, sem foco, costuma resultar em "meio-termo" que não vence em nenhuma.
 
-\---
+---
 
 #### 5.5. Parceiros Estratégicos (Strategic Partners)
 
@@ -1195,7 +1217,7 @@ O PM opera na interseção de negócio, tecnologia e experiência do usuário, e
 * **Trade-off:** parcerias aceleram o alcance de capacidades, mas criam dependência externa e risco de desalinhamento. Quanto mais crítico o parceiro, maior o risco se a relação falhar — daí a importância de contratos claros e planos de contingência.  
 * **Colaboração:** grande parte do trabalho é facilitar colaboração entre times (internos e do parceiro), reduzindo atrito e mantendo todos apontados para o mesmo resultado.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -1287,7 +1309,7 @@ O PM opera na interseção de negócio, tecnologia e experiência do usuário, e
 
 Se a estratégia define *aonde* o produto vai e *por que*, o planejamento define *o quê*, *em que ordem* e *quando* será construído. É a camada que traduz visão e metas em um plano executável: um roadmap que comunica direção, critérios de priorização que decidem o que entra primeiro, requisitos que descrevem o que precisa ser feito e histórias de usuário que mantêm o time focado no valor para quem usa. Este nó cobre quatro blocos: roadmap de produto, priorização de funcionalidades, requisitos de produto e histórias de usuário.
 
-\---
+---
 
 #### 6.1. Roadmap de Produto (Product Roadmap)
 
@@ -1326,7 +1348,7 @@ No ambiente dinâmico de produto, o roadmap contínuo trata o roadmap como um do
 * **Por que importa:** alinha-se a métodos ágeis; reduz o desperdício de planejar em detalhe algo que mudará; mantém o roadmap sempre relevante.  
 * *Cenário:* após uma release, os dados de uso reordenam as prioridades do próximo ciclo — o roadmap é ajustado sem um "grande replanejamento" anual.
 
-\---
+---
 
 #### 6.2. Priorização de Funcionalidades (Prioritising Features)
 
@@ -1336,14 +1358,14 @@ Priorizar é uma das tarefas mais frequentes (e difíceis) do PM: decidir o que 
 
 Estratégias estruturadas para determinar a ordem de trabalho. As mais usadas:
 
-* **RICE:** pontua cada item por *Reach* (alcance), *Impact* (impacto), *Confidence* (confiança) e *Effort* (esforço). Score \= (R × I × C) / E. Bom para comparar iniciativas de forma objetiva.  
+* **RICE:** pontua cada item por *Reach* (alcance), *Impact* (impacto), *Confidence* (confiança) e *Effort* (esforço). Score = (R × I × C) / E. Bom para comparar iniciativas de forma objetiva. Use escalas fixas para não virar chute: Impacto 3 = massivo, 2 = alto, 1 = médio, 0,5 = baixo, 0,25 = mínimo; Confiança 100% = alta, 80% = média, 50% = baixa; Esforço em pessoa-mês (fonte: https://www.intercom.com/blog/rice-simple-prioritization-for-product-managers/, acesso em 2026-12-07).  
 * **MoSCoW:** classifica em *Must have*, *Should have*, *Could have*, *Won't have (now)*. Simples e ótimo para escopo de release e alinhamento com stakeholders.  
 * **Kano:** classifica features por como afetam a satisfação — *básicas* (esperadas), *de desempenho* (quanto mais, melhor) e *de encantamento* (delighters inesperados). Ajuda a balancear o essencial com o que diferencia.  
 * **Value vs Effort (Valor × Esforço):** matriz 2×2; priorize alto valor / baixo esforço ("quick wins") e planeje os grandes investimentos.  
 * **Weighted Scoring / 4D Roadmapping:** pontuação ponderada por múltiplos critérios estratégicos.
 
 | Técnica | Melhor para | Força | Limitação |  
-| \--- | \--- | \--- | \--- |  
+| --- | --- | --- | --- |  
 | RICE | Comparar muitas iniciativas | Objetividade, foco em alcance/impacto | Estimativas podem ser chutes |  
 | MoSCoW | Escopo de release, alinhamento | Simplicidade, comunicação | Pouca granularidade |  
 | Kano | Balancear básico × encantamento | Traz a voz do cliente | Exige pesquisa com usuários |  
@@ -1351,7 +1373,7 @@ Estratégias estruturadas para determinar a ordem de trabalho. As mais usadas:
 
 **Trade-off:** métodos quantitativos (RICE, weighted scoring) parecem objetivos, mas dependem de estimativas frágeis e podem dar falsa precisão; métodos qualitativos (MoSCoW) são rápidos, mas suscetíveis a viés. O melhor PM usa o framework como apoio à decisão, não como substituto do julgamento.
 
-\---
+---
 
 #### 6.3. Requisitos de Produto (Product Requirements)
 
@@ -1368,7 +1390,7 @@ O *Product Requirements Document* (PRD) é o documento que consolida o que será
 * **Boas práticas:** comece pelo *porquê* e pelo problema, não pela solução; defina claramente o que está **fora** de escopo; torne o sucesso mensurável; mantenha o documento enxuto e vivo. Templates de Notion, Reforge, Aha\! e Product School são pontos de partida úteis (ver fontes).  
 * **Trade-off:** PRDs muito detalhados dão clareza mas engessam e envelhecem rápido; PRDs enxutos são ágeis mas podem deixar lacunas. Ajuste o nível de detalhe à complexidade e ao risco do que está sendo construído.
 
-\---
+---
 
 #### 6.4. Histórias de Usuário (User Stories)
 
@@ -1398,7 +1420,7 @@ Prática (frequentemente ligada à gestão de backlog) de organizar histórias e
 * **Por que importa:** dá uma visão holística da experiência, revela lacunas e dependências, e ajuda a definir o escopo de cada release em torno de uma jornada completa, não de features soltas.  
 * *Cenário:* ao mapear "comprar um produto" (buscar → escolher → pagar → receber), o time percebe que falta a etapa de "acompanhar entrega" antes de lançar.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -1450,7 +1472,7 @@ Prática (frequentemente ligada à gestão de backlog) de organizar histórias e
 
 O Product Manager não desenha telas, mas precisa entender design profundamente: é o design que transforma requisitos e histórias de usuário em uma experiência que as pessoas realmente conseguem — e querem — usar. Um PM que fala a língua do design colabora melhor com designers, defende a experiência do usuário nas decisões de negócio e evita construir features tecnicamente corretas mas inutilizáveis. Este nó cobre quatro blocos: design thinking, princípios de UX/UI, wireframing e prototipagem, e testes de usabilidade.
 
-\---
+---
 
 #### 7.1. Design Thinking
 
@@ -1466,7 +1488,7 @@ Design Thinking é uma abordagem centrada no ser humano para resolver problemas:
 
 **Trade-off:** o processo reduz o risco de construir a coisa errada, mas consome tempo na fase de descoberta. Em contextos de alta urgência, o PM precisa calibrar quanto de discovery é possível antes de agir.
 
-\---
+---
 
 #### 7.2. Princípios de UX / UI Design
 
@@ -1504,7 +1526,7 @@ Processo de planejar e organizar os recursos de um negócio (pessoas, infraestru
 
 **Trade-off:** foco excessivo em UI polida pode mascarar falhas de serviço mais profundas; foco só em processo pode negligenciar a experiência imediata na interface. O PM equilibra as duas visões.
 
-\---
+---
 
 #### 7.3. Wireframing e Prototipagem (Wireframing and Prototyping)
 
@@ -1515,14 +1537,14 @@ Wireframes e protótipos tornam as ideias tangíveis *antes* de escrever código
 * **Protótipo:** versão interativa que simula o comportamento real — permite testar fluxos com usuários. *Rapid prototyping* significa iterar protótipos de forma rápida e barata.
 
 | Artefato | Fidelidade | Serve para | Custo |  
-| \--- | \--- | \--- | \--- |  
+| --- | --- | --- | --- |  
 | Wireframe | Baixa | Estrutura, fluxo, alinhamento rápido | Muito baixo |  
 | Mockup | Média/alta | Validar o visual | Médio |  
 | Protótipo | Interativo | Testar comportamento e usabilidade | Médio/alto |
 
 **Trade-off:** protótipos de alta fidelidade convencem stakeholders e permitem testes realistas, mas custam mais tempo e podem gerar apego prematuro a uma solução; wireframes de baixa fidelidade são rápidos e convidam a crítica honesta, mas exigem imaginação do observador. Comece baixo, suba a fidelidade conforme a ideia se prova.
 
-\---
+---
 
 #### 7.4. Testes de Usabilidade (Usability Testing)
 
@@ -1546,7 +1568,7 @@ Técnica que permite testar com usuários **à distância**, sem estarem no mesm
 
 **Trade-off:** teste presencial dá observação rica e controle do ambiente, mas é caro e limitado geograficamente; teste remoto escala e é barato, mas perde nuance. A escolha depende da profundidade de insight necessária versus recursos disponíveis.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -1589,7 +1611,7 @@ Técnica que permite testar com usuários **à distância**, sem estarem no mesm
 
 É aqui que o plano vira produto no mundo real. O PM não escreve código nem opera o deploy, mas orquestra o processo: garante que o time de desenvolvimento trabalhe de forma ágil e focada, que o backlog reflita as prioridades certas, e que o lançamento chegue ao mercado com uma estratégia de entrada e de release que reduza risco. Este nó cobre cinco blocos: metodologia ágil, gestão de backlog e cerimônias, colaboração com engenharia, planejamento de lançamento e estratégias de release.
 
-\---
+---
 
 #### 8.1. Metodologia Ágil (Agile Methodology)
 
@@ -1618,7 +1640,7 @@ Cerimônia que abre o sprint: o time define **o que** será entregue (meta do sp
 
 * **Boas práticas:** ter itens de backlog já refinados e claros; definir uma meta de sprint coesa; não sobrecarregar a capacidade.
 
-\---
+---
 
 #### 8.2. Gestão de Backlog e Cerimônias
 
@@ -1652,7 +1674,7 @@ Abordagem fundamental em produto: construir → medir → aprender → ajustar, 
 
 * **Por que importa:** reduz risco, incorpora feedback cedo e permite corrigir rota antes de investir demais na direção errada.
 
-\---
+---
 
 #### 8.3. Trabalhando com Times de Engenharia (Working with Engineering Teams)
 
@@ -1665,7 +1687,7 @@ A colaboração eficaz com engenharia é uma das competências que mais diferenc
   * Proteger o time de mudanças de escopo no meio do sprint.  
 * **Trade-off:** pressionar por velocidade pode acumular débito técnico que desacelera o time no futuro; excesso de zelo técnico pode atrasar valor ao usuário. O PM ajuda a equilibrar entrega e sustentabilidade.
 
-\---
+---
 
 #### 8.4. Planejamento de Lançamento (Launch Planning)
 
@@ -1688,7 +1710,7 @@ O trabalho do PM vai além de construir: envolve apoiar o *product marketing* �
 
 * **Foco:** traduzir features em benefícios; alinhar a mensagem à dor real do cliente; munir vendas e suporte com o que precisam.
 
-\---
+---
 
 #### 8.5. Estratégias de Release (Release Strategies)
 
@@ -1721,7 +1743,7 @@ Ferramenta estatística central: comparar duas (ou mais) versões (A e B) mostra
 * **Boas práticas:** testar uma variável por vez; garantir tamanho de amostra suficiente; não parar o teste cedo demais (evitar falso positivo).  
 * **Trade-off:** dá decisões baseadas em evidência, mas exige volume de tráfego e tempo; para produtos com poucos usuários, o teste pode nunca atingir significância — nesses casos, pesquisa qualitativa complementa.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -1925,7 +1947,7 @@ A economia unitária comprova se o modelo de negócio gera valor marginal positi
 
 O PM raramente tem autoridade formal sobre as pessoas de quem depende — engenharia, design, vendas, marketing, jurídico, liderança e clientes. Ainda assim, precisa alinhar todos em torno da mesma direção. Por isso, gerir stakeholders e comunicar bem não são "habilidades interpessoais" acessórias: são o trabalho. Um PM tecnicamente brilhante que não consegue influenciar e alinhar entrega pouco. Este nó cobre quatro blocos: identificar e mapear stakeholders, gerir e engajar, comunicar com eficácia e influenciar sem autoridade.
 
-\---
+---
 
 #### 10.1. Identificação e Mapeamento de Stakeholders
 
@@ -1947,7 +1969,7 @@ Processo de classificar stakeholders para decidir **quanto** e **como** engajar 
 
 * **Erros comuns:** tratar todos igual (desperdiça energia), mapear uma vez e nunca revisar (influência muda com o tempo), e confundir cargo com influência real.
 
-\---
+---
 
 #### 10.2. Gestão e Engajamento (Managing Stakeholders)
 
@@ -1972,7 +1994,7 @@ Não basta informar — o PM precisa conquistar **adesão genuína** às decisõ
 * **Como conquistar (baseado em Teresa Torres e outros):** justificar decisões com evidência (dados + pesquisa); conectar a decisão aos objetivos de cada stakeholder; envolvê-los na construção da solução (pessoas apoiam o que ajudaram a criar); comunicar o "porquê", não só o "o quê".  
 * **Trade-off:** buscar consenso total paralisa; decidir sem nenhum buy-in gera sabotagem passiva. O PM calibra quanto alinhamento cada decisão realmente exige.
 
-\---
+---
 
 #### 10.3. Habilidades de Comunicação (Communication Skills)
 
@@ -2005,7 +2027,7 @@ Em times multifuncionais, conflitos de prioridade e visão são normais e até s
 * **Abordagens:** buscar o interesse comum por trás das posições; usar dados para despersonalizar a discussão; separar o problema das pessoas; quando necessário, escalar de forma transparente.  
 * **EQ (inteligência emocional):** gerir as próprias emoções e ler as dos outros é o que permite conduzir conflito sem escalá-lo.
 
-\---
+---
 
 #### 10.4. Influência e Demonstração de Impacto
 
@@ -2023,7 +2045,7 @@ O PM precisa tornar visível o valor que o produto — e seu trabalho — geram.
 * **Como:** ligar entregas a resultados de negócio (métricas de valor, sucesso e scorecards); comunicar wins de forma proativa; usar o impacto medido para justificar as próximas apostas.  
 * **Trade-off:** focar só em impacto de curto prazo fácil de mostrar pode desviar de apostas grandes e demoradas. Equilibre "vitórias visíveis" com investimentos de longo prazo, comunicando o racional destes.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -2078,7 +2100,7 @@ O PM precisa tornar visível o valor que o produto — e seu trabalho — geram.
 
 Nenhuma ferramenta faz o trabalho do PM, mas as certas amplificam quem já sabe o que quer. Elas dão ao PM visibilidade sobre o comportamento do usuário, um lugar para comunicar direção, um sistema para coordenar a execução e canais para manter todos alinhados. O erro comum é adotar ferramentas demais e virar refém do processo; o objetivo é montar um "stack" enxuto que sirva ao fluxo do time. Este nó cobre quatro categorias: analytics, roadmap, gestão de projetos e comunicação — com as ferramentas mais usadas em cada uma.
 
-\---
+---
 
 #### 11.1. Ferramentas de Analytics (Analytics Tools)
 
@@ -2100,7 +2122,7 @@ Plataforma de **business intelligence** (BI) do Google Cloud, voltada a explorar
 
 **Trade-off:** ferramentas comportamentais (Amplitude, Heap) respondem "como os usuários usam o produto"; BI (Looker) responde "como o produto se conecta ao negócio". Times maduros costumam usar as duas camadas.
 
-\---
+---
 
 #### 11.2. Ferramentas de Roadmap (Roadmapping Tools)
 
@@ -2117,7 +2139,7 @@ Ferramenta centrada em **feedback do cliente e priorização**: agrega inputs de
 * **Aha\! vs. Productboard:** Aha\! tende a ser mais forte em planejamento estratégico e visões executivas; Productboard, em consolidar feedback e priorizar com base em necessidade do usuário.  
 * **Roadmap ≠ Gantt:** roadmaps comunicam direção e prioridade (temas/outcomes); gráficos de Gantt detalham tarefas e dependências no tempo. Não confundir os dois.
 
-\---
+---
 
 #### 11.3. Ferramentas de Gestão de Projetos (Project Management Tools)
 
@@ -2137,7 +2159,7 @@ Baseada em **quadros Kanban** simples (cartões em colunas). Leve, visual e fác
 
 **Trade-off:** Jira oferece profundidade e controle ao custo de complexidade; Trello oferece simplicidade ao custo de escala; Linear busca o meio-termo entre velocidade e estrutura. A escolha depende do tamanho e da maturidade do time.
 
-\---
+---
 
 #### 11.4. Ferramentas de Comunicação (Communication Tools)
 
@@ -2157,7 +2179,7 @@ Workspace tudo-em-um: wiki, docs, bancos de dados e projetos. Para o PM, funcion
 
 * **Observação:** Notion cruza categorias — é comunicação/documentação, mas também é usado como ferramenta de roadmap leve para times que não querem software dedicado.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -2218,7 +2240,7 @@ Workspace tudo-em-um: wiki, docs, bancos de dados e projetos. Para o PM, funcion
 
 Todo produto avança em meio à incerteza: features podem falhar, prazos escorregam, concorrentes surpreendem, tecnologia não escala, regulação muda. Gerir riscos não é eliminar a incerteza — é antecipá-la, entender seu impacto e estar preparado. Um PM que gere risco de forma proativa evita crises; um que só reage vive apagando incêndios. Este nó cobre o ciclo completo: identificar, avaliar, mitigar e monitorar riscos.
 
-\---
+---
 
 #### 12.1. Identificação de Riscos (Identifying Risks)
 
@@ -2236,7 +2258,7 @@ Ferramentas para antecipar riscos de forma sistemática, em vez de contar com me
 * **Análise de premissas:** cada premissa forte do plano é um risco potencial se estiver errada.  
 * **SWOT e análise de cenários:** mapear ameaças externas e fraquezas internas.
 
-\---
+---
 
 #### 12.2. Avaliação de Riscos (Risk Assessment)
 
@@ -2259,11 +2281,11 @@ Atribui **valores numéricos** a probabilidade e impacto (ex.: custo esperado, p
 * **Limitação:** exige dados confiáveis e mais esforço; falsa precisão se os dados de entrada forem ruins.
 
 | Abordagem | Base | Quando usar | Risco |  
-| \--- | \--- | \--- | \--- |  
+| --- | --- | --- | --- |  
 | Qualitativa | Julgamento (baixo/médio/alto) | Triagem rápida, dados escassos | Subjetividade |  
 | Quantitativa | Números (custo, %, simulação) | Decisões críticas com dados | Falsa precisão |
 
-\---
+---
 
 #### 12.3. Mitigação de Riscos (Risk Mitigation)
 
@@ -2286,7 +2308,7 @@ Enquanto a mitigação reduz o risco *antes*, a contingência prepara **o que fa
 * *Ex.:* plano de rollback pronto caso a nova versão gere erros críticos em produção.  
 * **Trade-off:** planejar contingência para tudo consome tempo; foque nos riscos de maior impacto. Nem todo risco precisa de plano B — só os que doeriam de verdade.
 
-\---
+---
 
 #### 12.4. Monitoramento e Controle (Monitoring and Controlling Risks)
 
@@ -2312,7 +2334,7 @@ Softwares que ajudam a identificar, rastrear e visualizar riscos, com alertas e 
 
 **Trade-off:** processos pesados de risco podem burocratizar e desacelerar o time; processos leves demais deixam passar ameaças reais. O nível de formalidade deve ser proporcional à complexidade e ao que está em jogo — uma startup enxuta e uma empresa regulada precisam de rigores muito diferentes.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -2364,7 +2386,7 @@ Softwares que ajudam a identificar, rastrear e visualizar riscos, com alertas e 
 
 Depois de dominar o essencial, o PM se depara com desafios de outra ordem: acelerar o crescimento de forma deliberada, escalar produto e organização sem quebrar, expandir para novos mercados, pensar em plataformas e portfólios em vez de features isoladas, e incorporar IA, machine learning e analytics avançada. Estes temas separam o PM competente do PM sênior/estratégico. Este nó cobre quatro blocos: crescimento, escala e expansão, estratégia avançada, e IA/ML/analytics avançada.
 
-\---
+---
 
 #### 13.1. Crescimento (Growth)
 
@@ -2382,7 +2404,7 @@ Abordagem experimental e criativa para crescimento rápido, combinando produto, 
 * **Método:** ciclo rápido de hipótese → experimento → medição → aprendizado, priorizando ideias por impacto potencial × facilidade.  
 * **Trade-off:** growth hacking pode gerar picos de curto prazo que não retêm (ex.: táticas virais sem valor real). Crescimento saudável exige que a retenção sustente a aquisição — do contrário, é balde furado.
 
-\---
+---
 
 #### 13.2. Escala e Expansão
 
@@ -2412,7 +2434,7 @@ Gerir um **conjunto** de produtos/linhas em vez de um só, equilibrando investim
 * **Ferramentas:** matrizes tipo BCG (estrelas, vacas leiteiras, pontos de interrogação, abacaxis) para decidir onde investir, manter ou desinvestir.  
 * **Foco:** maximizar o valor do portfólio como um todo, não otimizar cada produto isoladamente.
 
-\---
+---
 
 #### 13.3. Estratégia Avançada
 
@@ -2424,7 +2446,7 @@ Metodologia (de W. Chan Kim e Renée Mauborgne) que propõe criar mercados **nov
 * *Ex.:* o Cirque du Soleil não competiu com circos tradicionais; criou uma nova categoria entre circo e teatro, tornando a concorrência irrelevante.  
 * **Trade-off:** oceanos azuis oferecem alta margem e pouca concorrência, mas envolvem mais incerteza (mercado não provado) que competir em um oceano vermelho conhecido.
 
-\---
+---
 
 #### 13.4. IA, ML e Analytics Avançada
 
@@ -2433,6 +2455,15 @@ Metodologia (de W. Chan Kim e Renée Mauborgne) que propõe criar mercados **nov
 A IA impacta o PM em duas frentes: **construir produtos com IA** (features inteligentes) e **usar IA no próprio trabalho** (acelerar pesquisa, análise e priorização).
 
 * **Ao construir com IA:** o PM precisa entender capacidades e limites (dados de treino, viés, incerteza probabilística), definir métricas de qualidade do modelo, e desenhar a experiência para lidar com erros do modelo.
+* **Evals de produto (o PM é dono do critério de qualidade):**
+  1. **Análise de erros primeiro:** revise uma amostra de traces reais a cada mudança relevante (prompt, modelo, ferramenta) e categorize as falhas antes de escrever qualquer métrica.
+  2. **Falhas recorrentes viram avaliadores:** checagens por código para falhas determinísticas (formato, campos obrigatórios, citações) e *LLM-as-judge* para critérios subjetivos, sempre validado contra rótulos humanos antes de ser usado.
+  3. **Gate de release:** limiares de eval sobre um conjunto de referência entram como critério de aceite e rodam no CI.
+  4. **Guardrails e *human-in-the-loop*:** defina o que é bloqueado na entrada/saída e quando a decisão volta para uma pessoa; acompanhe a taxa de intervenção humana.
+  5. **Custo e latência por tarefa:** monitore junto com a qualidade, pois troca de modelo ou de prompt muda os três ao mesmo tempo.
+  6. **Árbitro de qualidade:** um especialista de domínio que conhece os usuários decide o que é "bom", e não o time de infraestrutura.
+
+  Fontes: https://hamel.dev/blog/posts/evals-faq/ · https://www.producttalk.org/ai-evals/ · https://www.lennysnewsletter.com/p/building-eval-systems-that-improve (acesso em 2026-12-07).
 
 ##### 13.4.2. ML in Product Management (Machine Learning)
 
@@ -2451,7 +2482,7 @@ Métodos sofisticados — modelagem preditiva, análise estatística, algoritmos
 * **Aplicações:** segmentação avançada, previsão de tendências, otimização de experiência e estratégias data-driven.  
 * **Trade-off:** análise avançada dá poder preditivo, mas exige dados de qualidade e cuidado interpretativo — modelos complexos podem ser "caixas-pretas" difíceis de explicar a stakeholders, e correlações espúrias enganam. O PM precisa saber quando a sofisticação agrega e quando uma análise simples basta.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -2500,7 +2531,7 @@ Métodos sofisticados — modelagem preditiva, análise estatística, algoritmos
 
 Gestão de produto é uma disciplina que nunca "termina": mercados mudam, tecnologias surgem, usuários evoluem e as melhores práticas de hoje viram o básico de amanhã. O PM que para de aprender fica obsoleto rápido. Este nó final não é sobre um novo conjunto de técnicas, e sim sobre o hábito de continuar evoluindo — acompanhando tendências de mercado, usando dados para antecipar o futuro e aprendendo com casos reais de outros produtos.
 
-\---
+---
 
 #### 14.1. Emerging Market Trends (Tendências Emergentes de Mercado)
 
@@ -2510,7 +2541,7 @@ Entender tendências emergentes é parte crítica do papel. O mercado está em f
 * **Análise de tendências:** distinguir *modismos* passageiros de *mudanças estruturais* é a habilidade-chave — apostar no modismo errado custa caro; ignorar a mudança estrutural, mais ainda.  
 * *Cenário:* perceber cedo a adoção de IA generativa pelos usuários e incorporar capacidades relevantes antes que o concorrente o faça.
 
-\---
+---
 
 #### 14.2. Predictive Analytics como aprendizado contínuo
 
@@ -2519,7 +2550,7 @@ Entre as estratégias analíticas, a analytics preditiva é uma das que mais evo
 * **Aplicação a tendências:** ML e analytics preditiva ajudam a identificar padrões emergentes e a priorizar features com base no que provavelmente vai importar, não só no que já importou.  
 * **Por que entra em "continue aprendendo":** as ferramentas e técnicas nessa área mudam rápido; manter-se atualizado é o que mantém a vantagem analítica do PM afiada. (Fundamentos cobertos no Nó 9 e no Nó 13.)
 
-\---
+---
 
 #### 14.3. Case Studies (Estudos de Caso)
 
@@ -2529,7 +2560,7 @@ Aprender com casos reais — sucessos e fracassos de outros produtos e times —
 * **Como usar:** estudar cases de empresas admiradas e da própria indústria; praticar com "product teardowns" (analisar um produto real e propor melhorias); e transformar os próprios projetos em cases documentados para reflexão.  
 * **Benefício:** desenvolve o julgamento de produto — a capacidade de reconhecer padrões e tomar boas decisões sob incerteza, que é o que mais distingue PMs experientes.
 
-\---
+---
 
 #### 14.4. Como manter a evolução constante
 
@@ -2538,7 +2569,7 @@ Aprender com casos reais — sucessos e fracassos de outros produtos e times —
 * **Aprender fazendo:** cada lançamento, cada métrica que sobe ou desce, cada conversa difícil é material de aprendizado — o roadmap.sh é um mapa, mas a experiência real é o território.  
 * **Curiosidade sobre o cliente:** a fonte inesgotável de aprendizado é o próprio usuário; manter contato direto com ele nunca sai de moda.
 
-\---
+---
 
 ##### Fontes desta seção
 
@@ -2577,6 +2608,8 @@ Utilize este checklist executivo antes de liberar qualquer nova funcionalidade o
 | **Estratégia de Release** | Feature Flags & Rollout | Lançamento faseado configurado (Ex.: 5% internal ➔ 25% beta ➔ 100% público geral). | [ ] |
 | **Observabilidade** | Monitoramento de Erros | Dashboards de logs, taxa de erro HTTP 5xx e latência p99 configurados com alertas. | [ ] |
 | **Plano de Rollback** | Reversibilidade Garantida | Procedimento documentado e testado para desativar a feature flag em < 2 minutos em caso de anomalia. | [ ] |
+| **IA / LLM** | Evals & Red Team | Suíte de evals acima do limiar acordado; testes de prompt injection e vazamento de dados sensíveis aprovados ([OWASP Top 10 for LLM](https://owasp.org/www-project-top-10-for-large-language-model-applications/), acesso em 2026-12-07). | [ ] |
+| **Acessibilidade** | WCAG 2.2 AA | Fluxos críticos auditados (teclado, contraste, leitores de tela) ([WCAG 2.2](https://www.w3.org/TR/WCAG22/), acesso em 2026-12-07). | [ ] |
 
 ---
 

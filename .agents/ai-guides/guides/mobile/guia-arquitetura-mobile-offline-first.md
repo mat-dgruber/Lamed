@@ -105,9 +105,9 @@ fun TaskItem(
 
 Quando o usuário realiza uma operação de escrita (ex.: criar uma anotação, aprovar um documento, enviar uma mensagem):
 1. A ação é salva imediatamente no banco local com status `PENDING_SYNC`.
-2. O registro é espelhado na tabela `sync_outbox` com payload JSON, timestamp e contador de tentativas.
+2. O registro é espelhado na tabela `sync_outbox` com payload JSON, timestamp e contador de tentativas, **na mesma transação local** da escrita do passo 1 (sem isso, um crash entre as duas gravações perde a mutação ou envia um fantasma).
 3. A interface atualiza instantaneamente para o usuário (**latência percebida zero**).
-4. Um worker de sincronização em segundo plano monitora a conectividade e despacha os itens pendentes com retry exponencial.
+4. Um worker de sincronização em segundo plano monitora a conectividade e despacha os itens pendentes com retry exponencial, preservando a ordem por agregado (`ORDER BY aggregate_id, created_at`): um `UPDATE` não pode chegar antes do `CREATE` do mesmo registro.
 5. Ao receber a confirmação do backend (200/201 OK), o status no banco local muda para `SYNCED` e o item é removido da `sync_outbox`.
 
 ### Esquema Relacional do Local Outbox:
@@ -160,6 +160,8 @@ class OutboxSyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // Teto de tentativas: sem ele o retry é infinito.
+        if (runAttemptCount >= MAX_ATTEMPTS) return@withContext Result.failure()
         val database = AppDatabase.getInstance(applicationContext)
         val apiService = RetrofitClient.apiService
         val pendingEvents = database.outboxDao().getPendingEvents()
@@ -170,19 +172,27 @@ class OutboxSyncWorker(
                     idempotencyKey = event.idempotencyKey,
                     payload = event.payload
                 )
-                if (response.isSuccessful) {
-                    database.outboxDao().markAsSynced(event.id)
-                } else if (response.code() in 400..499) {
-                    // Erro de validação irrecuperável: não tentar novamente
-                    database.outboxDao().markAsFailed(event.id, response.message())
-                } else {
-                    return@withContext Result.retry()
+                when {
+                    response.isSuccessful -> database.outboxDao().markAsSynced(event.id)
+                    // 408/425/429 são transitórios: tentar de novo com backoff.
+                    response.code() in RETRYABLE_4XX -> return@withContext Result.retry()
+                    // Demais 4xx (400/403/404/409/422...): irrecuperáveis, não tentar novamente.
+                    response.code() in 400..499 ->
+                        database.outboxDao().markAsFailed(event.id, response.message())
+                    else -> return@withContext Result.retry()
                 }
             }
             Result.success()
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e // preserva a concorrência estruturada (cancelamento do WorkManager)
+        } catch (e: IOException) {
             Result.retry()
         }
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 5
+        val RETRYABLE_4XX = setOf(408, 425, 429)
     }
 }
 
@@ -214,6 +224,7 @@ No ecossistema iOS, o sistema operacional concede fatias curtas de processamento
 
 ```swift
 import BackgroundTasks
+import OSLog
 
 final class BackgroundSyncManager {
     static let shared = BackgroundSyncManager()
@@ -232,7 +243,8 @@ final class BackgroundSyncManager {
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
-            print("Falha ao agendar BGTask: \(error)")
+            Logger(subsystem: "com.cpb.enterprise", category: "sync")
+                .error("Falha ao agendar BGTask: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -255,10 +267,12 @@ final class BackgroundSyncManager {
 
 ---
 
-### 5.3. React Native / Expo: Sincronização via TaskManager e BackgroundFetch
+### 5.3. React Native / Expo: Sincronização via TaskManager e BackgroundTask
+
+> `expo-background-fetch` está deprecado, não recebe mais patches e será removido; o substituto é `expo-background-task`. Fonte: [docs.expo.dev/versions/latest/sdk/background-fetch](https://docs.expo.dev/versions/latest/sdk/background-fetch/) e [docs.expo.dev/versions/latest/sdk/background-task](https://docs.expo.dev/versions/latest/sdk/background-task/) (acesso em 2026-12-07).
 
 ```typescript
-import * as BackgroundFetch from 'expo-background-fetch';
+import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { drainOutboxQueue } from '../services/outboxService';
 
@@ -267,12 +281,10 @@ export const BACKGROUND_SYNC_TASK = 'BACKGROUND_OUTBOX_SYNC_TASK';
 // 1. Definição da tarefa em nível global do arquivo
 TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
   try {
-    const hasMoreItems = await drainOutboxQueue();
-    return hasMoreItems
-      ? BackgroundFetch.BackgroundFetchResult.NewData
-      : BackgroundFetch.BackgroundFetchResult.NoData;
+    await drainOutboxQueue();
+    return BackgroundTask.BackgroundTaskResult.Success;
   } catch (error) {
-    return BackgroundFetch.BackgroundFetchResult.Failed;
+    return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });
 
@@ -280,10 +292,8 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
 export async function registerBackgroundSyncAsync(): Promise<void> {
   const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_SYNC_TASK);
   if (!isRegistered) {
-    await BackgroundFetch.registerTaskAsync(BACKGROUND_SYNC_TASK, {
-      minimumInterval: 15 * 60, // 15 minutos
-      stopOnTerminate: false,
-      startOnBoot: true,
+    await BackgroundTask.registerTaskAsync(BACKGROUND_SYNC_TASK, {
+      minimumInterval: 15, // em minutos (inexato; o SO decide a janela)
     });
   }
 }
@@ -298,4 +308,4 @@ export async function registerBackgroundSyncAsync(): Promise<void> {
 - [ ] **[OFF-03] Chaves de Idempotência:** As requisições de rede de mutação transmitem o cabeçalho `Idempotency-Key` para impedir duplicação acidental em cenários de retry com timeout?
 - [ ] **[OFF-04] Isolamento de Threads:** Todas as consultas ao banco local e deserializações JSON pesadas rodam em despachantes assíncronos (`Dispatchers.IO`, `Task`, *Isolates*), nunca na thread principal?
 - [ ] **[OFF-05] Resolução de Conflitos Determinística:** A política de resolução de conflitos (Server-Wins, Client-Wins ou Field-Merge) está definida formalmente no domínio e não depende de lógica ad-hoc em telas?
-- [ ] **[OFF-06] Background Sync Nativo:** A sincronização em segundo plano utiliza `WorkManager` (Android), `BGTaskScheduler` (iOS) ou `expo-background-fetch` (RN) respeitando restrições de conectividade e bateria?
+- [ ] **[OFF-06] Background Sync Nativo:** A sincronização em segundo plano utiliza `WorkManager` (Android), `BGTaskScheduler` (iOS) ou `expo-background-task` (RN) respeitando restrições de conectividade e bateria?

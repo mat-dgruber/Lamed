@@ -18,15 +18,15 @@
 
 ```text
 guides/product-management/
-└── guia-product-management-ciclo-completo.md ──> Visão Estratégica, Dual-Track Agile, Métricas AARRR e os 14 Nós Oficiais
+└── guia-product-management-ciclo-completo.md ──> Visão Estratégica, Dual-Track Agile, Métricas AARRR, os 14 Nós Oficiais, Checklist GTM e Referências (16 seções)
 ```
 
 ---
 
 ## 📋 Detalhamento dos Guias
 
-> ⚙️ O guia tem **Heurísticas Executáveis** aplicadas pelo `/setup`: `product-management-ciclo` (PM-01..03 — checklist GTM em `.agents/rules/`, `docs/product/PRD-TEMPLATE.md` com BDD e referência no `CLAUDE.md`).
+> ⚙️ O guia tem **Heurísticas Executáveis** aplicadas pelo `/setup`: `product-management-ciclo` (PM-01..03 — checklist GTM em `.agents/rules/`, `docs/product/PRD-TEMPLATE.md` com BDD e referência no `AGENTS.md`).
 
 | Guia Técnico | Descrição & Propósito |
 | :--- | :--- |
-| [`guia-product-management-ciclo-completo.md`](guia-product-management-ciclo-completo.md) ⚙️ `product-management-ciclo` | Manual executivo e framework operacional de Gestão de Produto cobrindo o ciclo completo: **Fundamentos & Liderança por Influência**, **Ciclo de Vida do Produto (PLC)**, **Ideação & Inovação (TRIZ, Blue Ocean)**, **Pesquisa de Mercado & TAM/SAM/SOM**, **Estratégia & Posicionamento**, **Roadmaps Now/Next/Later & PRDs com BDD**, **Design Thinking para PMs**, **Dual-Track Agile & Go-To-Market**, **Métricas de Produto (North Star, Funil Pirata AARRR, Retenção & Unit Economics)**, **Gestão de Stakeholders (Matriz de Mendelow)**, **Ferramental**, **Mitigação dos 4 Grandes Riscos de Marty Cagan**, **Tópicos Avançados (PLG, Plataformas, IA/ML)** e **Matriz de Carreira & Evolução Contínua**. |
+| [`guia-product-management-ciclo-completo.md`](guia-product-management-ciclo-completo.md) ⚙️ `product-management-ciclo` | Manual executivo e framework operacional de Gestão de Produto cobrindo o ciclo completo: **Fundamentos & Liderança por Influência**, **Ciclo de Vida do Produto (PLC)**, **Ideação & Inovação (TRIZ, Blue Ocean)**, **Pesquisa de Mercado & TAM/SAM/SOM**, **Estratégia & Posicionamento**, **Roadmaps Now/Next/Later & PRDs com BDD**, **Design Thinking para PMs**, **Dual-Track Agile & Go-To-Market**, **Métricas de Produto (North Star, Funil Pirata AARRR, Retenção & Unit Economics)**, **Gestão de Stakeholders (Matriz de Mendelow)**, **Ferramental**, **Mitigação dos 4 Grandes Riscos de Marty Cagan**, **Tópicos Avançados (PLG, Plataformas, IA/ML)**, **Matriz de Carreira & Evolução Contínua**, **Checklist Canônico de Lançamento (GTM & Release)** e **Referências Canônicas**. |

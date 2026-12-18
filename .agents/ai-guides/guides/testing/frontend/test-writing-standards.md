@@ -1,4 +1,16 @@
-# Padrões de Escrita de Testes Frontend (Modern Angular Standalone & Jasmine/Jest)
+# Padrões de Escrita de Testes Frontend (Angular 21+ Standalone com Vitest; Jasmine legado)
+
+> O Angular CLI usa Vitest como runner padrão em projetos novos (https://angular.dev/guide/testing/migrating-to-vitest, acesso em 2026-12-07). Os exemplos usam a API do Vitest. Projetos Karma/Jasmine legados: `ng generate @schematics/angular:refactor-jasmine-vitest` (experimental; revise o diff).
+>
+> | Jasmine (legado) | Vitest |
+> | :--- | :--- |
+> | `jasmine.createSpyObj('S', ['m'])` | `{ m: vi.fn() }` (tipo `Mock` de `vitest`) |
+> | `spy.and.returnValue(x)` | `spy.mockReturnValue(x)` |
+> | `spyOn(obj, 'm')` | `vi.spyOn(obj, 'm')` |
+> | `toBeTrue()` | `toBe(true)` |
+> | `fail('msg')` | `expect.fail('msg')` |
+>
+> Fonte: https://vitest.dev/api/vi.html e https://vitest.dev/api/expect.html (acesso em 2026-12-07).
 
 ## Estrutura Obrigatória (Padrão AAA)
 
@@ -35,16 +47,17 @@ describe('UserService', () => {
       { id: 1, name: 'Alice Silva', email: 'alice@example.com', active: true }
     ];
 
-    // Act
-    service.getUsers().subscribe((users) => {
-      // Assert
-      expect(users.length).toBe(1);
-      expect(users[0].name).toBe('Alice Silva');
-    });
+    // Act — captura o valor fora do subscribe: se nada for emitido, o teste falha
+    let users: typeof mockUsers | undefined;
+    service.getUsers().subscribe((u) => (users = u));
 
     const req = httpMock.expectOne('/api/v1/users');
     expect(req.request.method).toBe('GET');
     req.flush(mockUsers);
+
+    // Assert
+    expect(users).toHaveLength(1);
+    expect(users?.[0].name).toBe('Alice Silva');
   });
 });
 ```
@@ -121,7 +134,7 @@ it('deve propagar erro amigavel quando API retornar status 500', () => {
   let errorMessage = '';
 
   service.getProductById(99).subscribe({
-    next: () => fail('Deveria ter falhado com erro 500'),
+    next: () => expect.fail('Deveria ter falhado com erro 500'),
     error: (err) => {
       errorMessage = err.message;
     }
@@ -138,7 +151,7 @@ it('deve propagar erro amigavel quando API retornar status 500', () => {
 
 ## Testando Signals e Estado Reativo
 
-Signals síncronos (`signal()`, `computed()`) podem ser testados diretamente, enquanto `effect()` requer a invocação de `TestBed.flushEffects()`.
+Signals síncronos (`signal()`, `computed()`) podem ser testados diretamente, enquanto `effect()` é processado com `TestBed.tick()` (`TestBed.flushEffects()` está deprecado — https://angular.dev/api/core/testing/TestBed, acesso em 2026-12-07).
 
 ### Testando `signal` e `computed`
 
@@ -156,7 +169,7 @@ describe('CartStore', () => {
 });
 ```
 
-### Testando `effect` com `flushEffects`
+### Testando `effect` com `TestBed.tick()`
 
 ```typescript
 describe('ThemeService', () => {
@@ -167,9 +180,9 @@ describe('ThemeService', () => {
 
     const service = TestBed.inject(ThemeService);
     service.setDarkMode(true);
-    TestBed.flushEffects();
+    TestBed.tick();
 
-    expect(document.documentElement.classList.contains('dark-theme')).toBeTrue();
+    expect(document.documentElement.classList.contains('dark-theme')).toBe(true);
   });
 });
 ```
@@ -241,7 +254,7 @@ describe('ButtonComponent', () => {
     const buttonEl = fixture.nativeElement.querySelector('button');
     buttonEl.click();
 
-    expect(emitted).toBeTrue();
+    expect(emitted).toBe(true);
   });
 
   it('deve respeitar signal input de disabled no DOM', () => {
@@ -249,7 +262,7 @@ describe('ButtonComponent', () => {
     fixture.detectChanges();
 
     const buttonEl = fixture.nativeElement.querySelector('button');
-    expect(buttonEl.disabled).toBeTrue();
+    expect(buttonEl.disabled).toBe(true);
   });
 });
 ```
@@ -262,12 +275,12 @@ Guards funcionais utilizam `TestBed.runInInjectionContext` para resolver depend�
 
 ```typescript
 describe('authGuard', () => {
-  let authServiceSpy: jasmine.SpyObj<AuthService>;
-  let routerSpy: jasmine.SpyObj<Router>;
+  let authServiceSpy: { isAuthenticated: Mock };
+  let routerSpy: { createUrlTree: Mock };
 
   beforeEach(() => {
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated']);
-    routerSpy = jasmine.createSpyObj('Router', ['createUrlTree']);
+    authServiceSpy = { isAuthenticated: vi.fn() };
+    routerSpy = { createUrlTree: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
@@ -278,19 +291,19 @@ describe('authGuard', () => {
   });
 
   it('deve permitir acesso quando usuario estiver autenticado', () => {
-    authServiceSpy.isAuthenticated.and.returnValue(true);
+    authServiceSpy.isAuthenticated.mockReturnValue(true);
 
     const result = TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
     );
 
-    expect(result).toBeTrue();
+    expect(result).toBe(true);
   });
 
   it('deve redirecionar para /login quando usuario nao estiver autenticado', () => {
     const loginUrlTree = {} as UrlTree;
-    authServiceSpy.isAuthenticated.and.returnValue(false);
-    routerSpy.createUrlTree.and.returnValue(loginUrlTree);
+    authServiceSpy.isAuthenticated.mockReturnValue(false);
+    routerSpy.createUrlTree.mockReturnValue(loginUrlTree);
 
     const result = TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
@@ -312,10 +325,10 @@ Interceptors funcionais são testados configurando `provideHttpClient(withInterc
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
   let httpMock: HttpTestingController;
-  let tokenStorage: jasmine.SpyObj<TokenStorageService>;
+  let tokenStorage: { getToken: Mock };
 
   beforeEach(() => {
-    tokenStorage = jasmine.createSpyObj('TokenStorageService', ['getToken']);
+    tokenStorage = { getToken: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
@@ -334,7 +347,7 @@ describe('authInterceptor', () => {
   });
 
   it('deve adicionar cabecalho Authorization Bearer quando houver token valido', () => {
-    tokenStorage.getToken.and.returnValue('mock-jwt-token');
+    tokenStorage.getToken.mockReturnValue('mock-jwt-token');
 
     httpClient.get('/api/v1/profile').subscribe();
 
@@ -344,14 +357,106 @@ describe('authInterceptor', () => {
   });
 
   it('nao deve adicionar cabecalho Authorization quando nao houver token', () => {
-    tokenStorage.getToken.and.returnValue(null);
+    tokenStorage.getToken.mockReturnValue(null);
 
     httpClient.get('/api/v1/public').subscribe();
 
     const req = httpMock.expectOne('/api/v1/public');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
+    expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({});
   });
 });
 ```
 
+---
+
+## Testes E2E com Playwright: Autenticação Otimizada via `storageState`
+
+Em suítes End-to-End (E2E) com Playwright, repetir formulários de login a cada teste individual é um anti-padrão que multiplica o tempo de execução e introduz flakiness.
+
+Adote o padrão **`storageState` com Setup Global de Autenticação**:
+
+1. **Setup de Autenticação (`e2e/auth.setup.ts`):** Executa o fluxo de login uma única vez e persiste cookies, tokens e localStorage:
+   ```typescript
+   import { test as setup, expect } from '@playwright/test';
+
+   const authFile = 'playwright/.auth/user.json';
+
+   setup('autenticar usuario corporativo', async ({ page }) => {
+     await page.goto('/login');
+     // Credenciais de conta de teste injetadas pelo ambiente (ex.: `op run -- npx playwright test`); nunca literais no código
+     await page.getByLabel('E-mail').fill(process.env.E2E_USER_EMAIL!);
+     await page.getByLabel('Senha').fill(process.env.E2E_USER_PASSWORD!);
+     await page.getByRole('button', { name: 'Entrar' }).click();
+     await page.waitForURL('/dashboard');
+
+     await page.context().storageState({ path: authFile });
+   });
+   ```
+   O arquivo de estado contém cookies e tokens de sessão reutilizáveis: adicione `playwright/.auth` ao `.gitignore` e nunca o versione ([playwright.dev/docs/auth](https://playwright.dev/docs/auth), acesso em 2026-12-06).
+
+2. **Reutilização Instantânea nos Testes (`playwright.config.ts`):** O projeto dependente reutiliza a sessão salva sem abrir a tela de login:
+   ```typescript
+   export default defineConfig({
+     projects: [
+       { name: 'setup', testMatch: /.*\.setup\.ts/ },
+       {
+         name: 'chromium',
+         use: {
+           ...devices['Desktop Chrome'],
+           storageState: 'playwright/.auth/user.json',
+         },
+         dependencies: ['setup'],
+       },
+     ],
+   });
+   ```
+   Acelera a esteira E2E ao reaproveitar a sessão autenticada em vez de repetir o login a cada teste, eliminando gargalos de rede e falhas transitórias de autenticação.
+
+---
+
+## Testes Automatizados de Acessibilidade com `axe-core`
+
+Toda tela crítica deve ter uma auditoria WCAG 2.2 AA automatizada na suíte E2E, usando `@axe-core/playwright` (`npm i -D @axe-core/playwright`), conforme [playwright.dev/docs/accessibility-testing](https://playwright.dev/docs/accessibility-testing) (acesso em 2026-12-06). O template canônico é `templates/design/a11y.spec.ts` (instalado pela heurística `UI-05` de `guides/design-ui-ux/guia-universal-design-ui-ux-acessibilidade.md`):
+
+```typescript
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const ROUTES = ['/'];
+
+for (const route of ROUTES) {
+  test(`a11y: ${route} sem violações WCAG 2.2 AA`, async ({ page }) => {
+    await page.goto(route);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+}
+```
+
+A varredura automática cobre apenas parte dos critérios WCAG: complemente com navegação por teclado (`page.keyboard.press('Tab')` + `toBeFocused()`) e revisão manual.
+
+---
+
+## Componentes em Browser Real e Regressão Visual (Vitest Browser Mode)
+
+Para testes que dependem de renderização real, instale um provider (`npm i -D @vitest/browser-playwright playwright`) e rode `ng test --browsers=chromiumHeadless` (https://angular.dev/guide/testing, acesso em 2026-12-07). Regressão visual usa `toMatchScreenshot`; gere e compare baselines **só em container/CI padronizado**, pois a renderização varia entre SOs (https://vitest.dev/guide/browser/visual-regression-testing, acesso em 2026-12-07):
+
+```typescript
+import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+
+test('botão primário mantém o visual aprovado', async () => {
+  // Arrange: renderize o componente (TestBed) antes da captura
+  // Act + Assert
+  await expect(page.getByRole('button')).toMatchScreenshot();
+});
+```
+
+---
+
+## Testes Gerados por IA (Playwright Test Agents)
+
+Os agentes `planner`/`generator`/`healer` (`npx playwright init-agents --loop=claude`; regenere as definições a cada upgrade do Playwright — https://playwright.dev/docs/test-agents, acesso em 2026-12-07) produzem código que **passa por revisão humana em PR** como qualquer outro. O `healer` nunca pode afrouxar asserções, trocar locators semânticos (`getByRole`) por CSS/XPath, adicionar `waitForTimeout` nem marcar testes como `skip`/`fixme` para ficar verde.

@@ -19,7 +19,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: testing-backend
-version: 4
+version: 6
 requires: []
 heuristics:
   - id: TESTB-01
@@ -29,7 +29,11 @@ heuristics:
     do: |
       agent: Se pyproject.toml existir, adicione (ou complete, sem duplicar tabelas) a seção [tool.pytest.ini_options] com
       testpaths = ["tests"], addopts = "-v --strict-markers" e markers = ["unit: testes unitários", "integration: testes de
-      integração", "e2e: testes ponta a ponta"]. Sem pyproject.toml, crie pytest.ini com [pytest] e as mesmas chaves.
+      integração", "e2e: testes ponta a ponta"]. Com pytest >= 9 fixado, prefira a tabela nativa [tool.pytest] (tipos TOML:
+      addopts = ["-v"], strict_markers = true; strict = true só com versão travada, pois ativa novas verificações a cada
+      release — https://docs.pytest.org/en/stable/reference/customize.html e
+      https://docs.pytest.org/en/stable/reference/reference.html, acesso em 2026-12-07). Se o projeto já tiver uma das
+      tabelas, complete-a em vez de criar a outra. Sem pyproject.toml, crie pytest.ini com [pytest] e as mesmas chaves.
     verify: |
       sh "$AI_GUIDES_RUNTIME/templates/in_each.sh" --all python "{ grep -qs 'tool.pytest' pyproject.toml && python3 \"$AI_GUIDES_RUNTIME/templates/testing/check_toml.py\" pyproject.toml; } || grep -qs '^\\[pytest\\]' pytest.ini"
 
@@ -113,6 +117,21 @@ heuristics:
       "- **Suíte de Testes:** Siga `.agents/ai-guides/guides/testing/backend/README.md` (pirâmide Unit/Integration/E2E,
       padrão AAA, cobertura ≥ 80%)." Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'testing/backend' AGENTS.md"
+
+  - id: TESTB-09
+    title: Checklist canônico de testes automatizados backend em .agents/rules/testing-backend.md
+    when: "! test -f .agents/rules/testing-backend.md"
+    do: |
+      mkdir -p .agents/rules
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" > .agents/rules/testing-backend.md
+    update: |
+      if test -f .agents/rules/testing-backend.md && grep -q '<!-- Fonte canônica:' .agents/rules/testing-backend.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/testing-backend.md || ! grep -q '^paths:' .agents/rules/testing-backend.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" > .agents/rules/testing-backend.md
+      fi
+      if test -f .claude/rules/testing-backend.md && grep -q '<!-- Fonte canônica:' .claude/rules/testing-backend.md && ! grep -q '^paths:' .claude/rules/testing-backend.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/testing-backend.md" .claude/rules/testing-backend.md
+      fi
+    verify: "grep -q 'Padrão AAA' .agents/rules/testing-backend.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/testing-backend.md"
 ```
 
 ---
@@ -131,7 +150,7 @@ guides/testing/backend/
 
 ## 📋 Detalhamento dos Guias
 
-> ⚙️ Este README carrega as heurísticas `TESTB-01..08` (slug `testing-backend`), aplicadas pelo `/setup` via `setup-testing-backend`. Os guias abaixo são o conteúdo normativo referenciado por elas.
+> ⚙️ Este README carrega as heurísticas `TESTB-01..09` (slug `testing-backend`), aplicadas pelo `/setup` via `setup-testing-backend`. Os guias abaixo são o conteúdo normativo referenciado por elas.
 
 
 | Guia Técnico | Descrição & Propósito |

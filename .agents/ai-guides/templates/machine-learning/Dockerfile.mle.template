@@ -1,0 +1,38 @@
+# Template Canônico de Dockerfile Multi-Stage para Machine Learning (CPU/GPU)
+# Estágio 1: Builder com compiladores e gerenciador uv
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml README.md ./
+RUN uv venv /opt/venv && \
+    . /opt/venv/bin/activate && \
+    uv pip install --no-cache -r pyproject.toml
+
+COPY src/ ./src/
+RUN . /opt/venv/bin/activate && uv pip install --no-deps -e .
+
+# Estágio 2: Runtime Final Hardened (Zero compiladores, Non-Root)
+FROM python:3.11-slim AS runtime
+
+RUN groupadd -r mle && useradd -r -g mle -u 10001 -s /sbin/nologin mle
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY src/ /app/src/
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+USER mle
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" || exit 1
+
+ENTRYPOINT ["uvicorn", "meu_modelo.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

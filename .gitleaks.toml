@@ -1,0 +1,20 @@
+title = "Lamed Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Firebase Client Web API Key pública (client-side por design, incluindo histórico v1)"
+regexTarget = "line"
+regexes = [
+  '''AIzaSyA-O5OuinkLc_''',
+]
+
+[[allowlists]]
+description = "Falso positivo de generic-api-key em teste unitário de lesson_key"
+paths = [
+  '''^frontend/src/app/admin/bundles/admin-bundles\.component\.spec\.ts$''',
+]
+regexes = [
+  '''2026-Q9-INVALID''',
+]

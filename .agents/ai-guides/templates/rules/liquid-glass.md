@@ -1,8 +1,15 @@
+---
+description: "Efeitos ópticos de Liquid Glass, refração SVG e fallback prefers-reduced-transparency."
+trigger: model_decision
+paths: ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/styles/**"]
+globs: ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/styles/**"]
+---
+
 # Checklist de Liquid Glass (`.agents/rules/liquid-glass.md`)
 
 <!-- Fonte canônica: templates/rules/liquid-glass.md (guides/design-ui-ux/guia-liquid-glass-refracao-optica-web.md) — instalado por GLASS-01 -->
 
-Regra always-on: aplique este checklist em homologação de superfícies com Liquid Glass. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-liquid-glass-refracao-optica-web.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em homologação de superfícies com Liquid Glass. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-liquid-glass-refracao-optica-web.md`.
 
 ## 📋 8. Matriz de Auditoria & Checklist de Qualidade
 

@@ -1,30 +1,33 @@
-# Use uma imagem Python oficial segura e leve
-FROM python:3.12-slim
+# syntax=docker/dockerfile:1
+FROM python:3.12-slim AS builder
 
-# Define o diretório de trabalho
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+COPY --from=ghcr.io/astral-sh/uv:0.6.14 /uv /usr/local/bin/uv
+
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --no-dev --frozen --no-install-project
+
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/app/.venv/bin:$PATH"
+
+RUN useradd --create-home --shell /bin/sh appuser
 WORKDIR /app
 
-# Instala o 'uv' para gerenciamento rápido de dependências
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
+COPY --chown=appuser:appuser app ./app
 
-# Copia os arquivos de definição de projeto
-COPY pyproject.toml uv.lock ./
-
-# Instala as dependências do projeto no ambiente do sistema
-# --system: não cria venv, instala direto no python do container
-# --deploy: garante que o lockfile está sincronizado
-RUN uv sync --frozen --no-cache
-
-# Copia o código fonte da aplicação
-COPY . .
-
-# Expõe a porta que o Cloud Run espera (padrão 8080 ou via variável PORT)
-ENV PORT=8080
+USER appuser
 EXPOSE 8080
 
-# Healthcheck process-only liveness probe (no Firebase dependency)
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/livez', timeout=2)" || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/livez', timeout=2)" || exit 1
 
-# Comando de execução usando o Uvicorn direto (já instalado pelo uv)
-# Bind na porta definida pela variável de ambiente $PORT
-CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

@@ -1,3 +1,11 @@
+---
+title: Padrão Corporativo de Documentação de Domínio e Modelagem DDD (Domain Documentation Standards)
+description: Padrão normativo e esqueletos canônicos para documentar domínios de negócio, Bounded Contexts e serviços em docs/domains/{dominio}/ (overview, business-rules e tech-design).
+version: 1.0.0
+date: 2026-12-07
+author: Comitê Corporativo de Arquitetura & Engenharia de Software
+---
+
 # Padrão Corporativo de Documentação de Domínio e Modelagem DDD (Domain Documentation Standards)
 
 Esta especificação define o padrão normativo e os modelos estruturados para documentação de domínios de negócio, Bounded Contexts e serviços em projetos corporativos. Todos os times de engenharia, arquitetos e assistentes de desenvolvimento devem seguir as diretrizes e esqueletos canônicos deste guia.
@@ -10,7 +18,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: domain-documentation-standards
-version: 2
+version: 5
 requires: []
 heuristics:
   - id: DOM-01
@@ -28,16 +36,27 @@ heuristics:
       mkdir -p .agents/scripts/domains
       cp "$AI_GUIDES_RUNTIME/templates/architecture/validate_domains.py" .agents/scripts/domains/validate_domains.py
       chmod +x .agents/scripts/domains/validate_domains.py
+    update: |
+      mkdir -p .agents/scripts/domains
+      cp "$AI_GUIDES_RUNTIME/templates/architecture/validate_domains.py" .agents/scripts/domains/validate_domains.py
+      chmod +x .agents/scripts/domains/validate_domains.py
     verify: "python3 .agents/scripts/domains/validate_domains.py"
     depends_on: [DOM-01]
 
   - id: DOM-03
-    title: Regra always-on de documentação de domínio (§3) em .agents/rules/domain-documentation-standards.md
+    title: Regra sob demanda de documentação de domínio (§3) em .agents/rules/domain-documentation-standards.md
     when: "! test -f .agents/rules/domain-documentation-standards.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" .agents/rules/domain-documentation-standards.md
-    verify: "grep -q 'docs/domains/<nome_em_snake_case>/' .agents/rules/domain-documentation-standards.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" > .agents/rules/domain-documentation-standards.md
+    update: |
+      if test -f .agents/rules/domain-documentation-standards.md && grep -q '<!-- Fonte canônica:' .agents/rules/domain-documentation-standards.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/domain-documentation-standards.md || ! grep -q '^paths:' .agents/rules/domain-documentation-standards.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" > .agents/rules/domain-documentation-standards.md
+      fi
+      if test -f .claude/rules/domain-documentation-standards.md && grep -q '<!-- Fonte canônica:' .claude/rules/domain-documentation-standards.md && ! grep -q '^paths:' .claude/rules/domain-documentation-standards.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/domain-documentation-standards.md" .claude/rules/domain-documentation-standards.md
+      fi
+    verify: "grep -q 'docs/domains/<nome_em_snake_case>/' .agents/rules/domain-documentation-standards.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/domain-documentation-standards.md"
 
   - id: DOM-04
     title: AGENTS.md referencia o guia
@@ -47,6 +66,16 @@ heuristics:
       "- **Documentação de Domínio (DDD):** `docs/domains/<dominio>/{overview,business-rules,tech-design}.md` a partir de `docs/domains/_template/`, validados por `python3 .agents/scripts/domains/validate_domains.py` — ver `.agents/ai-guides/guides/architecture/domain-documentation-standards.md`." Se a linha da categoria já existir, complete-a com este guia em vez de duplicá-la.
       Se AGENTS.md não existir, aplique antes o guia harness-commit-memoria.
     verify: "grep -q 'domain-documentation-standards' AGENTS.md"
+
+  - id: DOM-05
+    title: Glossário vivo de linguagem ubíqua em docs/domains/glossary.md (§2.4)
+    optional: true
+    when: "! test -f docs/domains/glossary.md"
+    do: |
+      mkdir -p docs/domains
+      cp "$AI_GUIDES_RUNTIME/templates/architecture/domains/glossary.md" docs/domains/glossary.md
+    verify: "test -f docs/domains/glossary.md && grep -q '^| Termo |' docs/domains/glossary.md"
+    depends_on: [DOM-01]
 ```
 
 ---
@@ -210,6 +239,7 @@ stateDiagram-v2
     *   HTTP 403 (`Forbidden`): Usuário autenticado sem permissão para o recurso
     *   HTTP 404 (`Not Found`): Registro ou entidade não encontrada
     *   HTTP 409 (`Conflict`): Violação de unicidade ou concorrência
+    *   HTTP 413 (`Payload Too Large`): Payload excede o limite de tamanho aceito pelo endpoint
     *   HTTP 422 (`Unprocessable Entity`): Falha de validação semântica de regras de negócio
     *   HTTP 500 (`Internal Server Error`): Erro inesperado interno
 
@@ -217,7 +247,24 @@ stateDiagram-v2
 
 ## 5. Resiliência, Filas e Eventos Assíncronos
 [Descreva se o domínio publica/consome eventos assíncronos (Message Brokers / Queues), políticas de retry com backoff exponencial, chave de idempotência e timeouts.]
+
+---
+
+## 6. Contratos de Dados (Datasets & Consumo Analítico/IA)
+[Documente datasets, tabelas ou tópicos expostos por este domínio para consumo por outros serviços, Lakehouse ou agentes de IA.]
+
+| Dataset / Tabela / Tópico | Owner | Schema Versionado & Semântica de Colunas | Classificação PII / LGPD | SLAs (Frescor, Completude, Disponibilidade) | Política de Evolução Compatível |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `app.<entidade>` *(exemplo)* | Time do Domínio | `v1` — descrever campos-chave e significados | Dados pessoais mascarados; retenção 5 anos | Frescor ≤ 15min, Completude ≥ 99,9% | Apenas adições opcionais; breaking changes exigem nova versão + janela de depreciação |
 ```
+
+### 2.4. Modelo: `docs/domains/glossary.md` (Glossário Vivo — Linguagem Ubíqua DDD)
+
+Mantido na raiz de `docs/domains/` como vocabulário compartilhado entre negócio, engenharia e agentes de IA (evitando traduções divergentes entre código, banco e documentação). Validado com `--strict` pelo `validate_domains.py`.
+
+| Termo | Definição Canônica | NÃO confundir com | Entidade / Tabela | Bounded Context |
+| :--- | :--- | :--- | :--- | :--- |
+| **Organização** *(exemplo)* | Locatário raiz (tenant) que detém faturamento, isolamento de dados e políticas globais. | Estabelecimento, Conta de Usuário | `app.organizations` | `tenancy` |
 
 ---
 

@@ -17,9 +17,10 @@
 
 ```text
 guides/essentials/
+├── guia-backlog-executivo.md              ──> Backlog versionado (BACKLOG.md) e validador backlog_tool.py
 ├── guia-completo-harness-commit-memoria.md──> Micro-commits em 6 fases, ADRs e memória persistente
 ├── guia-graph-engineering.md              ──> Navegação por Knowledge Graph via AST (-70% tokens)
-├── guia-padrao-criacao-adrs.md            ──> Padrão canônico de ADRs com 6 gatilhos determinísticos
+├── guia-padrao-criacao-adrs.md            ──> Padrão canônico de ADRs com 7 gatilhos determinísticos
 └── semver-versioning-guide.md             ──> Versionamento SemVer 2.0.0, tags e changelog
 ```
 
@@ -33,6 +34,7 @@ guides/essentials/
 | Guia Técnico | Descrição & Propósito |
 | :--- | :--- |
 | [`guia-completo-harness-commit-memoria.md`](guia-completo-harness-commit-memoria.md) ⚙️ `harness-commit-memoria` | Governança operacional de Harness, micro-commits determinísticos, persistência de memória em dois escopos (privado vs equipe), single source of truth para skills e orquestração do ciclo de desenvolvimento em 6 fases. **v1.5.2:** abre com a seção `## ⚙️ Heurísticas Executáveis` (16 heurísticas `HARNESS-01..16`, slug `harness-commit-memoria`), aplicada pelo `/setup` via `setup-harness-commit-memoria` e provada por `verify_setup.py`; é o guia piloto do formato. **v1.6.0:** HARNESS-05/06/08 tornam o `AGENTS.md` a instrução única (o `CLAUDE.md` vira o stub `@AGENTS.md` e o Gemini lê o `AGENTS.md` via `context.fileName`). HARNESS-05 exige o `AGENTS.md` no padrão completo do template, incluindo a convenção `docs/ai/{specs,plans,reports,sessions,chats}` para artefatos de IA, sempre mesclando via `templates/harness/merge_agent_md.py`: o conteúdo customizado do projeto é preservado e o `verify` falha se alguma linha versionada sumir. HARNESS-04 migra skills locais (arquivo plano ou pasta) para `.agents/skills/<nome>/SKILL.md` via `templates/harness/migrate_skills.sh`, sem apagar nada. |
-| [`guia-graph-engineering.md`](guia-graph-engineering.md) ⚙️ `graph-engineering` | Manual canônico de Graph Engineering com Graphify: navegação relacional por AST, exclusão estrita de `docs/`, recálculo forçado do zero em mudanças estruturais e hook-guards determinísticos. |
-| [`guia-padrao-criacao-adrs.md`](guia-padrao-criacao-adrs.md) ⚙️ `padrao-criacao-adrs` | Padrão canônico para criação de Architecture Decision Records (ADRs), definindo os 6 gatilhos objetivos de decisão arquitetural e o template formal em 8 seções em `docs/adrs/`. **v2.1.1:** templates legados (`template-adr.md`) nunca são reprovados, renomeados ou apagados pelo `/setup`. **v2.1.2:** o `/setup` só cria `docs/adrs/TEMPLATE.md` quando o projeto não tem template próprio. |
+| [`guia-graph-engineering.md`](guia-graph-engineering.md) ⚙️ `graph-engineering` | Manual canônico de Graph Engineering com Graphify: navegação relacional por AST, exclusão estrita de `docs/`, recálculo forçado do zero em mudanças estruturais e hook-guards determinísticos, com sincronização assíncrona via `graphify_sync.py` (sem `update` manual dentro da sessão). |
+| [`guia-padrao-criacao-adrs.md`](guia-padrao-criacao-adrs.md) ⚙️ `padrao-criacao-adrs` | Padrão canônico para criação de Architecture Decision Records (ADRs), definindo os 7 gatilhos objetivos de decisão arquitetural e o template formal em 8 seções em `docs/adrs/`. **v2.1.1:** templates legados (`template-adr.md`) nunca são reprovados, renomeados ou apagados pelo `/setup`. **v2.1.2:** o `/setup` só cria `docs/adrs/TEMPLATE.md` quando o projeto não tem template próprio. **v2.3.0:** diretório canônico `docs/adrs/` (legado `docs/adr/` mantido ou migrado via ADR-08), 7 gatilhos (inclui IA/Agentes) e ADRs legadas congeladas em `adrs-legadas.txt`. |
 | [`semver-versioning-guide.md`](semver-versioning-guide.md) ⚙️ `semver-versioning` | Especificação técnica de versionamento semântico (SemVer 2.0.0), fluxo de tags Git, mapeamento com Conventional Commits e padronização do arquivo `CHANGELOG.md` (*Keep a Changelog*). |
+| [`guia-backlog-executivo.md`](guia-backlog-executivo.md) ⚙️ `backlog-executivo` | Convenção canônica de `BACKLOG.md` na raiz do projeto (5 seções fixas, prioridades `P0–P3`, severidades `SEV1–4`) e distribuição do utilitário stdlib `backlog_tool.py` (`check`, `next-id`) via heurísticas `BACKLOG-01` (create-only) e `BACKLOG-02` (atualização gerenciada). |

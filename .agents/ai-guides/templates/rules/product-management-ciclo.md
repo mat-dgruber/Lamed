@@ -1,8 +1,15 @@
+---
+description: "Ciclo de Product Management, PRDs, BDD Given/When/Then, telemetria de funil e Go-To-Market."
+trigger: model_decision
+paths: ["docs/product/**", "docs/prd/**", "docs/specs/**", "docs/ai/specs/**"]
+globs: ["docs/product/**", "docs/prd/**", "docs/specs/**", "docs/ai/specs/**"]
+---
+
 # Checklist de Lançamento e Homologação de Produto (GTM & Release) (`.agents/rules/product-management-ciclo.md`)
 
 <!-- Fonte canônica: templates/rules/product-management-ciclo.md (guides/product-management/guia-product-management-ciclo-completo.md) — instalado por PM-01 -->
 
-Regra always-on: aplique este checklist em liberação de qualquer funcionalidade ou produto. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/product-management/guia-product-management-ciclo-completo.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em liberação de qualquer funcionalidade ou produto. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/product-management/guia-product-management-ciclo-completo.md`.
 
 ## 15. Checklist Canônico de Lançamento e Homologação de Produto (GTM & Release)
 
@@ -20,5 +27,7 @@ Utilize este checklist executivo antes de liberar qualquer nova funcionalidade o
 | **Estratégia de Release** | Feature Flags & Rollout | Lançamento faseado configurado (Ex.: 5% internal ➔ 25% beta ➔ 100% público geral). | [ ] |
 | **Observabilidade** | Monitoramento de Erros | Dashboards de logs, taxa de erro HTTP 5xx e latência p99 configurados com alertas. | [ ] |
 | **Plano de Rollback** | Reversibilidade Garantida | Procedimento documentado e testado para desativar a feature flag em < 2 minutos em caso de anomalia. | [ ] |
+| **IA / LLM** | Evals & Red Team | Suíte de evals acima do limiar acordado; testes de prompt injection e vazamento de dados sensíveis aprovados ([OWASP Top 10 for LLM](https://owasp.org/www-project-top-10-for-large-language-model-applications/), acesso em 2026-12-07). | [ ] |
+| **Acessibilidade** | WCAG 2.2 AA | Fluxos críticos auditados (teclado, contraste, leitores de tela) ([WCAG 2.2](https://www.w3.org/TR/WCAG22/), acesso em 2026-12-07). | [ ] |
 
 ---

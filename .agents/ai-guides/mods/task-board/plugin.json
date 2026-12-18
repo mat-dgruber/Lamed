@@ -1,0 +1,11 @@
+{
+  "name": "task-board",
+  "version": "1.0.0",
+  "description": "Painel interativo de tarefas in-session com navegação por teclado para rastrear e marcar passos de implementação.",
+  "author": {
+    "name": "AI Guides & Antigravity Engineering"
+  },
+  "commands": [
+    "./commands/task-board.md"
+  ]
+}

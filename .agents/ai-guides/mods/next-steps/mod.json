@@ -1,0 +1,43 @@
+{
+  "name": "next-steps",
+  "version": "1.0.0",
+  "description": "Sugere até três próximos prompts contextuais imediatamente acima da caixa de entrada após cada turno.",
+  "author": "Thariq Shihipar & Antigravity Engineering",
+  "type": "mod",
+  "commands": [
+    {
+      "name": "next-steps",
+      "description": "Exibe as sugestões de próximos passos preditas para a sessão ativa",
+      "source": "./commands/next-steps.md"
+    }
+  ],
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] || ROOT=\"$(cd \"$(git rev-parse --git-common-dir 2>/dev/null)/..\" 2>/dev/null && pwd)\"; [ -f \"$ROOT/mods/next-steps/bin/next-steps.js\" ] && exec node \"$ROOT/mods/next-steps/bin/next-steps.js\"; exit 0"
+          }
+        ]
+      }
+    ]
+  },
+  "ui": {
+    "band": {
+      "enabled": true,
+      "handler": "renderNextStepsBand",
+      "component": "AbovePrompt"
+    }
+  },
+  "userConfig": {
+    "minAnswerChars": {
+      "type": "number",
+      "default": 80
+    },
+    "suggestSkills": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

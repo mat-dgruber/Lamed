@@ -10,15 +10,16 @@ Data       | Autor          | Descrição da Alteração
            |                | pelo /setup; prosa movida para Fundamentos; .env.example com
            |                | fonte canônica em templates/harness/env.example.
 2026-10-14 | Eduardo Batista| AGENTS.md como instrução única: referência OP-05 passa a ser verificada no AGENTS.md. Bloco na versão 2.
+2026-12-07 | Revisão Onda 3 | winget como instalação oficial no Windows; Node 26 LTS no exemplo Docker; versão 1.1.0.
 =================================================================================
 -->
 
-# 🔑 Guia Geral e Curinga: Gestão Segura de Segredos com 1Password CLI
+# 🔑 Guia Canônico: Gestão Segura de Segredos com 1Password CLI
 
 | Metadado | Detalhe |
 | :--- | :--- |
-| **Versão** | 1.0.0 (SemVer) |
-| **Data** | 2026-08-31 |
+| **Versão** | 1.1.0 (SemVer) |
+| **Data** | 2026-12-07 |
 | **Status** | **Ativo / Normativo** |
 | **Escopo** | Gestão Segura de Segredos e Credenciais em Memória RAM (1Password CLI `op`) |
 | **Autor** | Matheus Diniz |
@@ -91,8 +92,6 @@ heuristics:
 
 ---
 
----
-
 ## 📚 Fundamentos
 
 ### 1. Etapas Universais (Qualquer Projeto & Linguagem)
@@ -107,16 +106,21 @@ Instale o utilitário oficial de linha de comando do 1Password em sua máquina l
   ```bash
   brew install 1password-cli
   ```
-* **Windows (via Chocolatey ou Scoop):**
+* **Windows (via winget, caminho oficial; fonte: https://developer.1password.com/docs/cli/get-started/, acesso em 2026-12-07):**
   ```powershell
+  winget install 1password-cli
+  # alternativa comunitária (não citada pela documentação oficial)
   choco install 1password-cli
-  # ou
-  scoop install 1password
   ```
 * **Linux (Debian/Ubuntu):**
   ```bash
   curl -sS https://downloads.1password.com/linux/keys/1password.asc | sudo gpg --dearmor --output /usr/share/keyrings/1password-archive-keyring.gpg
-  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/1password-archive-keyring.gpg] https://downloads.1password.com/linux/debian/$(dpkg --print-architecture) stable main" | sudo tee /etc/apt/sources.list.y/1password.list
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/1password-archive-keyring.gpg] https://downloads.1password.com/linux/debian/$(dpkg --print-architecture) stable main" | sudo tee /etc/apt/sources.list.d/1password.list
+  # Política debsig para verificar a assinatura do pacote (fonte: https://developer.1password.com/docs/cli/get-started/, acesso 2026-12-06)
+  sudo mkdir -p /etc/debsig/policies/AC2D62742012EA22/
+  curl -sS https://downloads.1password.com/linux/debian/debsig/1password.pol | sudo tee /etc/debsig/policies/AC2D62742012EA22/1password.pol
+  sudo mkdir -p /usr/share/debsig/keyrings/AC2D62742012EA22
+  curl -sS https://downloads.1password.com/linux/keys/1password.asc | sudo gpg --dearmor --output /usr/share/debsig/keyrings/AC2D62742012EA22/debsig.gpg
   sudo apt update && sudo apt install 1password-cli
   ```
 
@@ -193,9 +197,15 @@ Para iniciar o seu servidor local ou scripts injetando as variáveis em tempo de
 Para garantir a blindagem do repositório, siga as diretrizes abaixo:
 
 * **Auditoria de Commits:** Utilize scanners estáticos de segredos como o `gitleaks` ou `trufflehog` localmente e em pipelines de CI para identificar se alguma senha antiga em texto puro ficou perdida no histórico do Git.
-* **Políticas do `.env.example`:** Nunca, sob nenhuma circunstância, coloque referências reais do 1Password ou senhas físicas dentro do arquivo `.env.example`. Ele deve conter apenas chaves vazias ou valores fictícios públicos.
+* **Políticas do `.env.example`:** O `.env.example` contém referências `op://<Cofre>/<Item>/<campo>` com nomes de cofre genéricos (nunca valores) para os segredos, e valores públicos ou fictícios para o resto (ver OP-04). É proibido colocar segredos em texto puro nele.
 * **Menor Privilégio:** Conceda acesso aos cofres apenas aos desenvolvedores e deploys que de fato precisam interagir com aquelas credenciais.
 * **Princípio de Não-Cópia:** Jamais copie segredos em texto puro para canais de chat, documentações internas (Wikis, Notion) ou comentários de código.
+
+#### Passo 7: CI, Ambientes Headless e Agentes de IA
+
+* **CI/headless:** use uma *service account* com acesso só aos cofres/Environments necessários, exportando `OP_SERVICE_ACCOUNT_TOKEN` a partir do secret store do CI (nunca versionado); exige `op` 2.18.0+ e suporta `op run`, `op read` e `op inject` (fonte: https://www.1password.dev/service-accounts/use-with-1password-cli, acesso em 2026-12-07).
+* **Templates:** `op inject -i config.tpl -o config.out` resolve referências `op://` num arquivo; a saída sai com modo `0600` por padrão e não deve ser commitada (fonte: https://www.1password.dev/cli/reference/commands/inject, acesso em 2026-12-07).
+* **Agentes de IA:** não rode o agente com sessão `op` ativa nem lhe entregue `op run` com acesso ao cofre inteiro; injete segredos só no processo da aplicação (ou use 1Password Environments / service account de escopo mínimo). Para Git via SSH dentro do sandbox, prefira o SSH agent do 1Password ao arquivo de chave (ver `guia-ai-jail-sandbox.md` §4.3) (fonte: https://www.1password.dev/security-for-ai, acesso em 2026-12-07).
 
 ---
 
@@ -210,7 +220,7 @@ No arquivo `docker-compose.yml`, configure a seção de variáveis de ambiente d
 ```yaml
 services:
   web-app:
-    image: node:18-alpine
+    image: node:26-alpine  # LTS ativa; Node 18 em EOL desde 2025-04-30 (fonte: https://github.com/nodejs/Release, acesso em 2026-12-07)
     # ... outras configurações
     environment:
       - DB_HOST=${DB_HOST}

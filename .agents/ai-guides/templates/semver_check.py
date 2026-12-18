@@ -3,10 +3,22 @@
 
 Exit: 0 = válida · 1 = inválida/ausente · 2 = nenhum manifesto reconhecido (não aplicável).
 """
+from __future__ import annotations
+
+import io
 import json
 import re
 import sys
 from pathlib import Path
+
+
+def _configure_stdio_utf8() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, io.UnsupportedOperation, ValueError, OSError):
+                pass
 
 try:
     import tomllib
@@ -43,8 +55,7 @@ def declared_version() -> str | None:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")  # Windows: pipe em cp1252 não tem ✅/⚠️/→ e o print quebraria
-    sys.stderr.reconfigure(encoding="utf-8")
+    _configure_stdio_utf8()  # Windows: pipe em cp1252 não tem ✅/⚠️/→ e o print quebraria
     v = declared_version()
     ok = bool(v and SEMVER.match(v))
     print(f"versão declarada: {v!r} → {'válida' if ok else 'inválida'} (SemVer 2.0.0)")

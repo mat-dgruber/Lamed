@@ -1,16 +1,40 @@
-# ai-jail sandbox configuration — fonte canônica: templates/ai-jail.toml (guia-ai-jail-sandbox.md §3), instalado como .ai-jail por JAIL-02
+# ai-jail sandbox configuration — fonte canônica: templates/ai-jail.toml (guia-ai-jail-sandbox.md §3), instalado em $XDG_CONFIG_HOME/ai-jail/config.toml por JAIL-02
 command = ["openclaude"]
 
-# Mapeamentos de Leitura e Escrita (Read-Write): memória, caches e ferramentas dos agentes
+# Mapeamentos de Leitura e Escrita (Read-Write): somente subpastas de estado dos agentes.
+# Diretórios inteiros (~/.claude, ~/.openclaude, ~/.gemini) e ~/.local não são graváveis:
+# settings.json e hooks/ ficam fora, para que um binário plantado não consiga alterar hooks ou permissões.
+# ro aninhado dentro de rw não foi verificado no ai-jail 2.6.3; por isso a lista é por subpasta.
+# ~/.claude.json e ~/.openclaude.json ficam fora de propósito: guardam config de MCP/trust, e gravá-los
+# permitiria registrar um MCP que roda fora do sandbox. O estado dessas sessões é efêmero dentro do jail.
 rw_maps = [
-  "~/.gemini",
+  "~/.claude/projects",
+  "~/.claude/todos",
+  "~/.claude/shell-snapshots",
+  "~/.claude/statsig",
+  "~/.claude/session-env",
+  "~/.claude/file-history",
+  "~/.claude/plans",
+  "~/.claude/tasks",
+  "~/.claude/history.jsonl",
+  "~/.openclaude/projects",
+  "~/.openclaude/todos",
+  "~/.openclaude/shell-snapshots",
+  "~/.openclaude/statsig",
+  "~/.openclaude/session-env",
+  "~/.openclaude/file-history",
+  "~/.openclaude/plans",
+  "~/.openclaude/tasks",
+  "~/.openclaude/history.jsonl",
+  "~/.gemini/tmp",
+  "~/.gemini/history",
+  "~/.gemini/projects",
+  "~/.gemini/tasks",
   "~/.cache",
-  "~/.local"
+  "~/.local/state/ai-guides"
 ]
 
 # Mapeamentos de Somente Leitura (Read-Only)
 ro_maps = [
-  "~/.openclaude",
-  "~/.claude",
   "~/.gitconfig"
 ]

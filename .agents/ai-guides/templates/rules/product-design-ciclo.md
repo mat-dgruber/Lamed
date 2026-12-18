@@ -1,8 +1,15 @@
+---
+description: "Ciclo de Product Design, Discovery, Árvore de Oportunidades, RICE/Kano, estados de UI e handoff."
+trigger: model_decision
+paths: ["docs/product/**", "docs/design/**", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/components/**"]
+globs: ["docs/product/**", "docs/design/**", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/components/**"]
+---
+
 # Checklist de Product Design (`.agents/rules/product-design-ciclo.md`)
 
 <!-- Fonte canônica: templates/rules/product-design-ciclo.md (guides/design-ui-ux/guia-product-design-ciclo-completo.md) — instalado por PD-01 -->
 
-Regra always-on: aplique este checklist em aprovação de designs para desenvolvimento ou produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-product-design-ciclo-completo.md`.
+Regra sob demanda (`model_decision`): aplique este checklist em aprovação de designs para desenvolvimento ou produção. Itens abertos bloqueiam a promoção. Guia completo em `.agents/ai-guides/guides/design-ui-ux/guia-product-design-ciclo-completo.md`.
 
 ## 14. Checklist de Governança e Homologação de Product Design
 

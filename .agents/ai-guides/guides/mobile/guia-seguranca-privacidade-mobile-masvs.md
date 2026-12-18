@@ -26,7 +26,7 @@ LOG DE MANUTENÇÃO E ALTERAÇÕES DO DOCUMENTO
 
 ## 1. O Framework OWASP MASVS v2 (Mobile Application Security)
 
-O **OWASP MASVS** (*Mobile Application Security Verification Standard*) padroniza os controles de segurança em 7 categorias fundamentais:
+O **OWASP MASVS** (*Mobile Application Security Verification Standard*) padroniza os controles de segurança em 8 categorias fundamentais (MASVS-PRIVACY incluído desde a v2.1.0 — fonte: https://mas.owasp.org/MASVS/12-MASVS-PRIVACY/, acesso em 2026-12-06):
 
 ```text
 MASVS v2
@@ -36,7 +36,8 @@ MASVS v2
 ├── MASVS-NETWORK    ──> Proteção de dados em trânsito e validação de certificados
 ├── MASVS-PLATFORM   ──> Interação segura com IPC, deep links, WebViews e permissões
 ├── MASVS-CODE       ──> Integridade de código, minificação e ofuscação
-└── MASVS-RESILIENCE ──> Defesa ativa contra adulteração (tampering) e debugging
+├── MASVS-RESILIENCE ──> Defesa ativa contra adulteração (tampering) e debugging
+└── MASVS-PRIVACY    ──> Minimização, não identificação, transparência e controle do usuário
 ```
 
 ---
@@ -51,7 +52,7 @@ Armazenar tokens JWT, credenciais de usuário ou chaves privadas em `AsyncStorag
 | Plataforma | API Segura Canônica | Mecanismo de Hardware Subjacente |
 | :--- | :--- | :--- |
 | **Apple (iOS / iPadOS)** | **Keychain Services** com acessibilidade `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | Apple Secure Enclave |
-| **Android (Kotlin)** | **Android Keystore** com `EncryptedSharedPreferences` / `MasterKey` (AES-256-GCM) | Trusted Execution Environment (TEE) / StrongBox |
+| **Android (Kotlin)** | **Android Keystore** (`KeyGenParameterSpec` AES-256-GCM, `setIsStrongBoxBacked(true)` quando disponível) + `javax.crypto.Cipher`; `EncryptedSharedPreferences`/`MasterKey` estão deprecados desde security-crypto 1.1.0 ([fonte](https://developer.android.com/reference/androidx/security/crypto/EncryptedSharedPreferences), acesso em 2026-12-07) | Trusted Execution Environment (TEE) / StrongBox |
 | **Flutter** | `flutter_secure_storage` com criptografia Keychain / Keystore ativa | Secure Enclave / Android Keystore |
 | **React Native / Expo** | `expo-secure-store` | Secure Enclave / Android Keystore |
 
@@ -60,15 +61,18 @@ Armazenar tokens JWT, credenciais de usuário ou chaves privadas em `AsyncStorag
 func saveSecureToken(token: String, account: String) -> Bool {
     guard let data = token.data(using: .utf8) else { return false }
     
-    let query: [String: Any] = [
+    // Identidade do item (sem kSecValueData): usada para remover a versão anterior
+    let identity: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrAccount as String: account,
-        kSecValueData as String: data,
-        kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        kSecAttrService as String: "com.cpb.enterprise.auth",
+        kSecAttrAccount as String: account
     ]
-    
-    SecItemDelete(query as CFDictionary)
-    return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+    SecItemDelete(identity as CFDictionary)
+
+    var attributes = identity
+    attributes[kSecValueData as String] = data
+    attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
 }
 ```
 
@@ -100,6 +104,8 @@ A biometria móvel (Face ID, Touch ID, BiometricPrompt) deve atuar como uma chav
 
 - **Padrão Errado (Inseguro):** A tela pergunta à API do sistema se o Face ID foi reconhecido; se retornar `true`, a UI navega para a tela interna sem validar tokens. *(Facilmente burlado por hooking de funções via Frida).*
 - **Padrão Correto (Criptográfico):** O token secreto é armazenado no Keychain/Keystore protegido pela flag `UserPresence` / `BiometryCurrentSet`. O hardware só libera a chave privada ou descriptografa o token se a autenticação biométrica for bem-sucedida no sensor físico. Se a biometria for alterada no sistema (novo dedo ou face cadastrada), a chave é invalidada automaticamente.
+- **Login sem senha (passkeys):** prefira passkeys via Credential Manager no Android (https://developer.android.com/identity/sign-in/credential-manager) e AuthenticationServices no iOS (https://developer.apple.com/documentation/authenticationservices/supporting-passkeys), ambos com acesso em 2026-12-07.
+- **OAuth/OIDC nativo:** use Authorization Code + PKCE em navegador do sistema (`ASWebAuthenticationSession`, Custom Tabs/AppAuth), nunca em WebView embutida. A RFC 8252 exige PKCE em clientes nativos públicos e proíbe *embedded user-agents* (https://www.rfc-editor.org/rfc/rfc8252, seções 6 e 8.12, acesso em 2026-12-07).
 
 ---
 
@@ -142,9 +148,10 @@ O código cliente compilado não deve fornecer informações arquiteturais que f
 2. **Remoção de Símbolos Nativos (Symbol Stripping):**
    - Em bibliotecas compiladas C/C++ (`.so` / `.dylib`), aplique stripping de símbolos para remover tabelas de exportação de funções de negócio.
 3. **Limpeza Radical de Logs em Release:**
-   - O compilador deve descartar chamadas de log em tempo de compilação. No ProGuard/R8, aplique `-assumenosideeffects class android.util.Log { *; }`. No iOS, certifique-se de que `NSLog` e `print` não emitam dados sensíveis em esquemas de Release.
+   - O compilador deve descartar chamadas de log em tempo de compilação. No ProGuard/R8, aplique `-assumenosideeffects class android.util.Log { public static boolean isLoggable(java.lang.String, int); public static int v(...); public static int d(...); public static int i(...); }` listando os métodos explicitamente (o curinga `{ *; }` também casa métodos que você não pretende remover). Fonte: [ProGuard manual — Removing logging code](https://github.com/Guardsquare/proguard/blob/master/docs/md/manual/configuration/examples.md) (acesso em 2026-12-07). No iOS, certifique-se de que `NSLog` e `print` não emitam dados sensíveis em esquemas de Release.
 4. **Atestação de Integridade do Aplicativo:**
    - Implemente **Google Play Integrity API** no Android e **App Attest / DeviceCheck** no iOS para verificar se o aplicativo em execução é o binário autêntico distribuído pela loja oficial, e não um binário modificado ou recompilado com bibliotecas injetadas.
+   - O veredito só vale no **backend**: o token do Play Integrity é decodificado nos servidores do Google pelo seu servidor (`decodeIntegrityToken`), com `requestHash`/nonce amarrado à operação; no App Attest, o servidor valida a attestation, guarda a chave pública e verifica cada assertion. O cliente nunca decide sozinho. Fontes: https://developer.android.com/google/play/integrity/standard e https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server (acesso em 2026-12-07).
 
 ---
 
@@ -152,7 +159,7 @@ O código cliente compilado não deve fornecer informações arquiteturais que f
 
 Para aplicações corporativas que processam pagamentos, identidades ou dados médicos regulados, o app deve incorporar mecanismos defensivos ativos em tempo de execução:
 
-1. **Detecção Multicamadas de Root / Jailbreak:**
+1. **Detecção Multicamadas de Root / Jailbreak** (sinal de risco contornável por hooking/patching: use como defesa em profundidade, combinada ao veredito de dispositivo do Play Integrity/App Attest e com a decisão de liberar transações tomada no servidor — https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0030/, acesso em 2026-12-07):
    - **Android:** Verifique a presença de binários `su` em diretórios de sistema (`/system/bin/su`, `/system/xbin/su`), chaves de compilação de teste do kernel (`test-keys`), presença de instaladores de modificação (Magisk, KernelSU, APatch) e permissões de escrita na partição `/system`.
    - **iOS:** Inspecione caminhos comuns de pacotes de jailbreak (`/Applications/Cydia.app`, `/Library/MobileSubstrate/`), tente gravar em `/private` fora do sandbox do app e verifique a resolução de URL schemes conhecidos (`cydia://`, `sileo://`).
 2. **Detecção de Depuradores e Ptrace:**
@@ -166,12 +173,24 @@ Para aplicações corporativas que processam pagamentos, identidades ou dados m�
 
 ---
 
-## 9. Checklist de Segurança Defensiva Mobile
+## 9. MASVS-PRIVACY: Privacidade e Conformidade LGPD
 
-- [ ] **MASVS-STORAGE:** Tokens, chaves e credenciais residem exclusivamente no Keychain (iOS) ou Keystore/MasterKey (Android) com flags de restrição física?
+Controles oficiais do grupo (fonte: https://mas.owasp.org/MASVS/12-MASVS-PRIVACY/, acesso em 2026-12-06):
+
+1. **MASVS-PRIVACY-1 — Minimização:** o app acessa apenas os dados e recursos sensíveis estritamente necessários (permissões mínimas, coleta mínima, sem identificadores persistentes desnecessários).
+2. **MASVS-PRIVACY-2 — Não identificação:** o app impede a identificação do usuário (pseudonimização/anonimização de telemetria, sem fingerprinting, sem PII em logs ou analytics).
+3. **MASVS-PRIVACY-3 — Transparência:** o app é transparente sobre coleta e uso de dados (política de privacidade, App Privacy Details da App Store e seção Data safety do Google Play coerentes com o comportamento real, incluindo SDKs de terceiros). No iOS, declare coleta e *required reasons APIs* no Privacy Manifest `PrivacyInfo.xcprivacy` do app e de cada SDK (https://developer.apple.com/documentation/bundleresources/privacy-manifest-files, acesso em 2026-12-07).
+4. **MASVS-PRIVACY-4 — Controle do usuário:** o app oferece controle sobre os dados (consentimento revogável, exclusão de conta e de dados, exportação), alinhado aos direitos do titular da LGPD.
+
+---
+
+## 10. Checklist de Segurança Defensiva Mobile
+
+- [ ] **MASVS-STORAGE:** Tokens, chaves e credenciais residem exclusivamente no Keychain (iOS) ou Android Keystore (Android) com flags de restrição física?
 - [ ] **MASVS-CRYPTO:** Todos os algoritmos criptográficos em repouso utilizam AES-256-GCM com vetores de inicialização aleatórios e chaves derivadas via KDF robusto?
 - [ ] **MASVS-AUTH:** A biometria opera como gate criptográfico do hardware, invalidando chaves caso novas biometrias sejam cadastradas no SO?
 - [ ] **MASVS-NETWORK:** Tráfego em texto puro (HTTP) está bloqueado nas políticas de rede do app, com SSL Pinning e backup pins em fluxos críticos?
 - [ ] **MASVS-PLATFORM:** Universal Links / App Links são validados criptograficamente, e componentes IPC não essenciais estão com `exported="false"`?
 - [ ] **MASVS-CODE:** R8/ProGuard está ativado em release com stripping de símbolos nativos, e todos os logs foram podados em compilação?
 - [ ] **MASVS-RESILIENCE:** O aplicativo possui defesas ativas contra Root, Jailbreak, depuradores em execução e injeção dinâmica via Frida?
+- [ ] **MASVS-PRIVACY:** O app coleta só o mínimo necessário, não identifica o usuário em telemetria/logs, declara a coleta de forma coerente nas lojas e permite revogar consentimento e excluir os dados?

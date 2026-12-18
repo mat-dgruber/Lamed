@@ -11,6 +11,7 @@ Data       | Autor          | Descrição da Alteração
            |                | consumida pelo /setup; prosa movida para Fundamentos;
            |                | CHANGELOG e hook commit-msg com fonte em templates/.
 2026-10-14 | Eduardo Batista| AGENTS.md como instrução única: referência SEMVER-04 passa a ser verificada no AGENTS.md. Bloco na versão 2.
+2026-12-07 | Matheus Diniz  | v1.1.0 — metadado alinhado ao bloco v2 (SEMVER-03/04); acento no exemplo de commit.
 =================================================================================
 -->
 
@@ -18,8 +19,8 @@ Data       | Autor          | Descrição da Alteração
 
 | Metadado | Detalhe |
 | :--- | :--- |
-| **Versão** | 1.0.0 (SemVer) |
-| **Data** | 2026-08-31 |
+| **Versão** | 1.1.0 (SemVer) |
+| **Data** | 2026-12-07 |
 | **Status** | **Ativo / Normativo** |
 | **Escopo** | Versionamento Semântico (SemVer 2.0.0), Conventional Commits, Tags Git e Releases |
 | **Autor** | Matheus Diniz |
@@ -121,6 +122,8 @@ $$\Large \text{MAJOR}.\text{MINOR}.\text{PATCH}[-\text{PRERELEASE}][+\text{BUILD
 | **`MINOR`** | Adição de novos endpoints, novos componentes UI, novas entidades ou parâmetros opcionais retrocompatíveis. | `1.5.2` ➔ `1.6.0` |
 | **`PATCH`** | Correções de bugs (*bugfixes*), melhorias de performance, ajustes de estilização ou refatoração interna sem alteração da interface pública. | `1.5.2` ➔ `1.5.3` |
 
+> **Desenvolvimento inicial (`0.y.z`):** enquanto o MAJOR for `0`, qualquer coisa pode mudar e a API pública não deve ser considerada estável; o `1.0.0` é o que define a API pública. Fonte: https://semver.org/lang/pt-BR/ (acesso em 2026-12-07).
+
 ---
 
 ### 2. Matriz de Decisão: Quando Incrementar Cada Dígito
@@ -161,6 +164,8 @@ Identificadores de pré-release indicam estágios de maturidade antes do release
 | **`rc.N`** | *Release Candidate*: candidata final à produção; apenas bugs críticos são aceitos. | Pré-Produção / Piloto | `2.0.0-rc.1` |
 | **Sem sufixo** | Versão final estável e promovida para produção geral. | Produção (PROD) | `2.0.0` |
 
+**Precedência:** a pré-release vem antes da versão normal e os identificadores são comparados da esquerda para a direita (numéricos como número): `1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0`. O build metadata (`+20260831`) é ignorado na precedência. Fonte: https://semver.org/lang/pt-BR/ (acesso em 2026-12-07).
+
 ---
 
 ### 4. Integração com Conventional Commits
@@ -174,11 +179,13 @@ Recomenda-se correlacionar mensagens de commit ao SemVer de forma determinístic
 | `perf:` | `PATCH` | Melhoria de desempenho sem mudança de contrato |
 | `refactor:` | `PATCH` (ou sem bump) | Refatoração de código que não altera comportamento |
 | `docs:` / `style:` / `chore:` | Sem bump de release | Alteração de documentação, formatação ou tarefas internas |
-| `BREAKING CHANGE:` ou `feat!:` | `MAJOR` | Qualquer alteração com quebra de contrato retrocompatível |
+| `build:` / `ci:` / `test:` | Sem bump de release | Sistema de build, pipelines e testes (tipos também aceitos por `templates/commit-msg-conventional.sh`) |
+| `revert:` | Herda o bump do commit revertido | Reversão de um commit anterior |
+| `feat!:` / `fix!:` ou rodapé `BREAKING CHANGE:` | `MAJOR` | Alteração **incompatível** com versões anteriores; com `!`, o rodapé `BREAKING CHANGE:` é opcional ([Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), acesso em 2026-12-07) |
 
 **Exemplo de Commit com Breaking Change:**
 ```git
-feat(api)!: alterar formato de retorno do payload de autenticacao
+feat(api)!: alterar formato de retorno do payload de autenticação
 
 BREAKING CHANGE: O campo `token` foi renomeado para `access_token` e 
 passa a exigir o formato JWT Bearer no header Authorization.
@@ -188,18 +195,24 @@ passa a exigir o formato JWT Bearer no header Authorization.
 
 ### 5. Padrão Canônico de CHANGELOG.md
 
-Mantenha um arquivo `CHANGELOG.md` na raiz do projeto baseado no padrão *Keep a Changelog*:
+> [!NOTE]
+> O `CHANGELOG.md` vale para os **projetos-alvo**. O próprio `ai-guides` publica as notas na seção "Novidades" do `README.md`, exceção registrada no `AGENTS.md`.
+
+Mantenha um arquivo `CHANGELOG.md` na raiz do projeto baseado no padrão *Keep a Changelog* 1.1.0 (tipos: Adicionado, Modificado, Obsoleto, Removido, Corrigido, Segurança; fonte: https://keepachangelog.com/pt-BR/1.1.0/, acesso em 2026-12-07):
 
 ```markdown
 # Changelog
 
 Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
-O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
+O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 ### Adicionado
 - Endpoint para exportação de dados em CSV.
+
+### Removido
+- Endpoint `/api/v1/relatorios/legado` (quebra de contrato: entra na 2.0.0).
 
 ## [1.2.0] - 2026-08-31
 ### Adicionado
@@ -209,8 +222,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Modificado
 - Otimização do pool de conexões do banco de dados (tempo médio reduzido em 40%).
 
+### Obsoleto
+- Endpoint `/api/v1/relatorios/legado`, que será removido na 2.0.0.
+
 ### Corrigido
 - Falha de concorrência ao atualizar status em lote.
+
+### Segurança
+- Atualização de dependência com vulnerabilidade conhecida.
 
 ## [1.1.0] - 2026-08-15
 ### Adicionado
@@ -225,19 +244,34 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### 6. Fluxo de Release e Tags Git
 
-Toda release em produção deve estar atrelada a uma tag anotada no Git:
+Toda release em produção deve estar atrelada a uma tag anotada e **assinada** no Git:
 
 ```bash
 # 1. Certifique-se de que a branch principal está atualizada
-git checkout main
-git pull origin main
+git switch main
+git pull --ff-only origin main
 
-# 2. Crie a tag anotada com a versão SemVer
-git tag -a v1.2.0 -m "Release v1.2.0: Módulo de relatórios e otimização de queries"
+# 2. Crie a tag assinada (anotada) com a versão SemVer e verifique a assinatura
+git tag -s v1.2.0 -m "Release v1.2.0: Módulo de relatórios e otimização de queries"
+git tag -v v1.2.0
 
 # 3. Envie a tag para o repositório remoto
 git push origin v1.2.0
 ```
+
+A assinatura usa a chave configurada em `gpg.format`/`user.signingkey` (SSH, GPG ou gitsign keyless); veja a Fase 3 do `guia-completo-harness-commit-memoria.md`. Fontes: https://docs.github.com/en/authentication/managing-commit-signature-verification/telling-git-about-your-signing-key e https://github.com/sigstore/gitsign (acesso em 2026-12-07).
+
+#### 6.1 Automação de Release
+
+Prefira gerar versão, tag e changelog a partir dos Conventional Commits em vez de taguear à mão:
+
+| Ferramenta | Modelo | Quando usar |
+| :--- | :--- | :--- |
+| **release-please** (`googleapis/release-please-action@v5`) | Mantém um *Release PR* revisável; ao fazer merge, cria tag e release. Monorepo via `release-please-config.json` + `.release-please-manifest.json`. | Padrão recomendado: release com revisão humana. |
+| **semantic-release** | Versionamento e publicação totalmente automáticos a partir das mensagens de commit, sem PR intermediário. | Pacotes publicados a cada merge na branch de release. |
+| **changesets** | Intenção de versão declarada em arquivos no próprio PR, com foco em monorepos. | Monorepos JS/TS com pacotes interdependentes. |
+
+Fontes (acesso em 2026-12-07): https://github.com/googleapis/release-please-action/releases/tag/v5.0.0 · https://github.com/googleapis/release-please · https://github.com/semantic-release/semantic-release · https://github.com/changesets/changesets
 
 > [!TIP]
 > Em pipelines de CI/CD (GitHub Actions, Cloud Build, GitLab CI), o disparo da tag `v*.*.*` deve acionar automaticamente a compilação do build de produção, execução dos testes automatizados e deploy no ambiente de destino.
@@ -253,3 +287,5 @@ git push origin v1.2.0
    - `backend-v1.4.0`
    - `frontend-v2.0.1`
    - `shared-lib-v1.0.5`
+
+   Deixe a ferramenta gerar essas tags: o release-please usa `<componente>-v<versão>` em modo manifest (`include-component-in-tag`), e o changesets controla as versões por pacote. Não crie tags de pacote à mão. Fonte: https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md (acesso em 2026-12-07).

@@ -48,7 +48,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: liquid-glass
-version: 2
+version: 4
 requires: []
 heuristics:
   - id: GLASS-01
@@ -56,8 +56,15 @@ heuristics:
     when: "! test -f .agents/rules/liquid-glass.md"
     do: |
       mkdir -p .agents/rules
-      cp "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" .agents/rules/liquid-glass.md
-    verify: "grep -q 'Refração vs. Névoa' .agents/rules/liquid-glass.md"
+      awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" > .agents/rules/liquid-glass.md
+    update: |
+      if test -f .agents/rules/liquid-glass.md && grep -q '<!-- Fonte canônica:' .agents/rules/liquid-glass.md && { grep -q '^\(paths\|globs\): \[' .agents/rules/liquid-glass.md || ! grep -q '^paths:' .agents/rules/liquid-glass.md; }; then
+        awk 'NR==1&&/^---$/{fm=1;print;next} fm&&/^---$/{fm=0} fm&&/^(paths|globs): \[/{next} {print}' "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" > .agents/rules/liquid-glass.md
+      fi
+      if test -f .claude/rules/liquid-glass.md && grep -q '<!-- Fonte canônica:' .claude/rules/liquid-glass.md && ! grep -q '^paths:' .claude/rules/liquid-glass.md; then
+        cp "$AI_GUIDES_RUNTIME/templates/rules/liquid-glass.md" .claude/rules/liquid-glass.md
+      fi
+    verify: "grep -q 'Refração vs. Névoa' .agents/rules/liquid-glass.md && ! grep -q '^\\(paths\\|globs\\): \\[' .agents/rules/liquid-glass.md"
 
   - id: GLASS-02
     title: Fallback sólido com prefers-reduced-transparency onde há backdrop-filter (§5 safety check)
@@ -156,11 +163,12 @@ Combinamos a distorção vetorial ao filtro de fundo do CSS:
 2. `blur(3px)`: Um desfoque extremamente leve (3px), suficiente apenas para eliminar arestas pontiagudas do ruído sem transformar o fundo em uma pasta opaca.
 3. `saturate(180%)`: A difração de luz em meios densos naturalmente intensifica os comprimentos de onda cromáticos. Aumentar a saturação em 80% compensa a perda de energia luminosa e devolve riqueza de cores à cena subjacente.
 
-#### Pilar 3: A Iluminação Especular (Borda Interna de Incidência Superior)
+#### Pilar 3: A Iluminação Especular (Borda Interna Zenital & Dithering Anti-Banding)
 
-Nenhum material físico existe sem iluminação ambiente. Uma lâmina de vidro suspensa no espaço reflete a fonte de luz zenital (luz vinda de cima).
+Nenhum material físico existe sem iluminação ambiente. Uma lâmina de vidro suspensa no espaço reflete a fonte de luz zenital (luz vinda de cima):
 
-- `box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4)`: Uma linha de espessura de 1 pixel no topo do cartão simula a luz capturada pelo bisel lapidado da borda superior.
+- **Luz Especular Zenital:** `box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45)`: Uma linha de espessura de 1 pixel no topo do cartão simula a luz capturada pelo bisel lapidado da borda superior.
+- **Dithering Estocástico Anti-Banding:** Em telas de alto alcance dinâmico (OLED / P3), gradientes translúcidos com blur e transparência sofrem comumente de *color banding* (degraus artificiais de cor). A injeção de uma camada microscópica de ruído de granulação estocástica (ruído Perlin monocromático com opacidade de $1.2\%$ a $1.8\%$) dissipa os degraus de quantização de 8-bit, produzindo uma difusão sedosa e realista mesmo em temas escuros profundos.
 
 ---
 
@@ -283,6 +291,9 @@ O Liquid Glass é visualmente espetacular, mas **não pode degradar a legibilida
 > [!CAUTION]
 > **A regra suprema do texto sobre vidro:** Nunca aplique texto de baixo contraste ou corpo tipográfico fino (`font-weight: 300` ou cinza claro) sobre Liquid Glass. O fundo distorcido requer tipografia de peso firme (`font-weight: 500` a `700`) e cores de altíssimo contraste contra o fundo base.
 
+> [!IMPORTANT]
+> **O estado padrão DEVE passar contraste no pior fundo possível.** `prefers-reduced-transparency` é Baseline Limited (🔴 C, https://webstatus.dev/features/prefers-reduced-transparency, acesso em 2026-12-07): navegadores sem suporte ignoram o bloco 1 e o usuário com "Reduzir transparência" ligado não recebe o fallback. Os safety checks abaixo são reforços, nunca a única garantia. Na homologação, meça o contraste do texto sobre o vidro com fundo branco puro e com fundo preto puro.
+
 #### Os Três Safety Checks de Acessibilidade:
 
 ```css
@@ -361,6 +372,8 @@ Filtros SVG aplicados diretamente a `backdrop-filter` forçam a GPU a renderizar
   }
 }
 ```
+
+> `@supports` só confirma que o navegador **aceita** a declaração sem erro de parse (https://www.w3.org/TR/css-conditional-3/, acesso em 2026-12-07), não que ele renderize a referência SVG dentro de `backdrop-filter`. Trate a refração como melhoria progressiva sobre o blur simples e valide visualmente em Safari, Firefox e Chromium antes de homologar.
 
 ---
 
@@ -482,4 +495,4 @@ Antes de homologar qualquer componente ou superfície construída com Liquid Gla
 | **3** | **Compensação de Saturação** | O filtro inclui `saturate(160% – 200%)` para compensar a perda luminosa da difração.                                          |  [ ]   |
 | **4** | **Luz Especular Superior**   | O elemento conta com borda/sombra interna (`inset 0 1px 0 rgba(255,255,255,...)`) simulando reflexo zenital lapidado.         |  [ ]   |
 | **5** | **Safety Check Sensorial**   | O componente possui `@media (prefers-reduced-transparency: reduce)` que substitui a refração por fundo 100% sólido.           |  [ ]   |
-| **6** | **Legibilidade Tipográfica** | Os textos dentro da superfície possuem peso firme (`font-medium` ou superior) e taxa de contraste WCAG 2.2 AA (≥ 4.5:1).      |  [ ]   |
+| **6** | **Legibilidade Tipográfica** | Os textos dentro da superfície possuem peso firme (`font-medium` ou superior) e contraste WCAG 2.2 AA (≥ 4.5:1) medido contra o trecho de menor contraste do fundo visto através do vidro. |  [ ]   |

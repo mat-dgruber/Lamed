@@ -6,4 +6,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Unreleased]
 ### Adicionado
-- 
+- Integração completa do GA4 (`G-6XRD5FCRNY` / `Property ID 495439954`) com `Ga4AnalyticsProvider` no backend, `AnalyticsService` no frontend e eventos de engajamento (`video_play`, `bundle_zip_download`, `hug_request_submit`).
+- Configuração de `firebase.json` para deploy de `storage.rules`, tokens de download em `FirebaseStorageClient` e referência a `/llms.txt` no `robots.txt`.
+
+### Corrigido
+- Normalização de contratos admin (`getAnalyticsOverview`, `importDriveFolder`, `importTeenBasesBatch`), prevenção de `NaN` na Visão Geral e prioridade de capa do YouTube em Materiais da Semana.
+- Paginação e contagem por UF (`uf_base_counts`) em Abraços & Bases Teen, além de contraste em `KpiCardComponent` e correção do caminho do webmanifest.

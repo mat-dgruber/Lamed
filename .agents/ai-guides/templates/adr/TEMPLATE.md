@@ -12,8 +12,10 @@ YYYY-MM-DD | Nome do Autor  | Criação da ADR XXXX detalhando [assunto principa
 
 | Metadado | Detalhe |
 | :--- | :--- |
-| **Status** | **[Proposta | Aprovada | Implementada | Substituída por ADR-XXXX | Rejeitada]** (YYYY-MM-DD) |
+| **Status** | **[Proposta / Aceita / Implementada / Depreciada / Substituída por ADR-XXXX / Rejeitada]** (YYYY-MM-DD) |
 | **Decisores** | [Nome do Autor, Tech Lead, SecOps, Arquitetura] |
+| **Consultados** | [Especialistas ouvidos em via de mão dupla / N/A] |
+| **Informados** | [Times mantidos a par em via de mão única / N/A] |
 | **Tags** | `[ex: security]`, `[database]`, `[api-gateway]`, `[ai-agents]` |
 | **Impacto Sistêmico** | [Alto / Médio / Baixo] ([Módulos/Serviços Impactados]) |
 | **ADRs Relacionadas** | [Ex: Supersedes ADR-XXXX; Extends ADR-YYYY / N/A] |
@@ -40,6 +42,14 @@ YYYY-MM-DD | Nome do Autor  | Criação da ADR XXXX detalhando [assunto principa
 ## 2. Decisão de Arquitetura
 
 [Explicação detalhada da solução eleita, premissas de engenharia e justificativa comparativa frente a outras alternativas descartadas.]
+
+### Direcionadores da Decisão
+- [Força, restrição ou atributo de qualidade que guiou a escolha]
+
+### Opções Consideradas
+- [Opção A: Solução A]
+- [Opção B: Solução B (Eleita)]
+- [Opção C: Solução C]
 
 ### Matriz de Avaliação de Alternativas (Trade-off Matrix)
 
@@ -120,3 +130,6 @@ ON ExemploTabelaDecisao (codigoEntidade);
 ### Mitigações e Desafios Gerenciados
 - **[Desafio / Trade-off 1]**: [Complexidade adicional aceita e como ela é gerenciada].
 - **[Desafio / Trade-off 2]**: [Impacto de performance ou armazenamento mitigado].
+
+### Confirmação
+- [Como a adoção será verificada: code review, teste de arquitetura (ex.: ArchUnit) ou fitness function no CI]

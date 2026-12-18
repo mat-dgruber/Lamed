@@ -1,62 +1,80 @@
 [project]
-name = "backend"
-version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
+name = "lamed-backend"
+version = "2.0.0"
+description = "Backend FastAPI do ecossistema Lamed v2 (DDD pragmático enxuto)"
 requires-python = ">=3.12"
 dependencies = [
-    "beautifulsoup4>=4.14.3",
-    "fastapi>=0.128.0",
-    "firebase-admin>=7.1.0",
-    "google-analytics-data>=0.23.1",
-    "google-api-python-client>=2.189.0",
-    "google-cloud-firestore>=2.23.0",
-    "isodate>=0.7.2",
-    "pydantic>=2.12.5",
-    "python-multipart>=0.0.21",
-    "scalar-fastapi>=1.8.0",
-    "uvicorn>=0.40.0",
+    "fastapi>=0.115.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "uvicorn[standard]>=0.34.0",
+    "httpx>=0.28.0",
+    "nh3>=0.2.21",
+    "firebase-admin>=6.6.0",
+    "scalar-fastapi>=1.14.1",
 ]
-
-[project.optional-dependencies]
-dev = ["ruff>=0.14.0", "import-linter>=2.3"]
-
-[tool.ruff.lint]
-extend-select = ["S", "E722", "BLE001", "S110", "C901"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-v --strict-markers"
-markers = [
-    "unit: testes unitários",
-    "integration: testes de integração",
-    "e2e: testes ponta a ponta",
-]
-
-[tool.coverage.report]
-fail_under = 67
-show_missing = true
-
-[tool.coverage.run]
-source = ["."]
-omit = ["debug_endpoint.py", "get_index_link.py", "test_startup.py", "verify_all_articles.py"]
-
-[tool.importlinter]
-root_packages = ["routes", "services", "api"]
-include_external_packages = true
-
-[[tool.importlinter.contracts]]
-name = "Application modules avoid web and infrastructure frameworks"
-type = "forbidden"
-source_modules = ["services"]
-forbidden_modules = ["fastapi", "django", "flask", "sqlalchemy", "requests", "httpx"]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.2.0",
-    "pytest-cov>=7.1.0",
-    "pytest-xdist>=3.8.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.9.0",
+    "mypy>=1.14.0",
+    "import-linter>=2.17",
+    "pytest-xdist>=3.9.0",
 ]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=80"
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S101"]
+
+[tool.importlinter]
+root_packages = ["app"]
+
+[[tool.importlinter.contracts]]
+name = "Camadas por módulo (ddd-pragmatico)"
+type = "layers"
+containers = [
+    "app.modules.admin",
+    "app.modules.articles",
+    "app.modules.bible",
+    "app.modules.bundles",
+    "app.modules.health",
+    "app.modules.home",
+    "app.modules.seo",
+    "app.modules.teen_bases",
+    "app.modules.videos",
+]
+layers = [
+    "router",
+    "(use_cases)",
+    "(repository) | (repositories)",
+    "(domain)",
+    "(schemas)",
+]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true

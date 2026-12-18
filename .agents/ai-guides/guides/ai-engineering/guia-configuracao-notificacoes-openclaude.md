@@ -39,8 +39,6 @@ heuristics:
 
 ---
 
----
-
 ## 📚 Fundamentos
 
 ### 1. Por que NÃO utilizar o Editor de Scripts (`osascript`)?
@@ -72,16 +70,16 @@ Configure diretamente no seu arquivo de preferências:
 - **Global:** `~/.claude/settings.json` ou `~/.openclaude/settings.json` (no diretório home do usuário)
 - **Por Projeto:** `.claude/settings.json` (na raiz do repositório — o OpenClaude consome nativamente a pasta `.claude/` do projeto; nunca crie uma pasta `.openclaude/` no repositório)
 
-#### Configuração Canônica Recomendada (Antigravity IDE)
+#### Exemplo de Configuração (Antigravity IDE)
 
-Para o **Antigravity IDE**, use o Bundle ID `com.google.antigravity-ide`:
+O padrão canônico instalado pelo NOTIF-02 (`templates/harness/notification-hook.json`) usa o **VS Code** (`com.microsoft.VSCode`). Para o **Antigravity IDE**, troque o Bundle ID por `com.google.antigravity-ide`:
 
 ```json
 {
   "hooks": {
     "Notification": [
       {
-        "matcher": "*",
+        "matcher": "permission_prompt|idle_prompt|agent_needs_input",
         "hooks": [
           {
             "type": "command",
@@ -93,6 +91,8 @@ Para o **Antigravity IDE**, use o Bundle ID `com.google.antigravity-ide`:
   }
 }
 ```
+
+> O matcher do `Notification` filtra pelo tipo de notificação (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `elicitation_dialog` etc.). Com `"*"` o banner dispara em todos os subtipos; o filtro acima alerta só quando há ação humana. Para "tarefa concluída", use `agent_completed` ou um hook `Stop` (fonte: https://code.claude.com/docs/en/hooks, acesso em 2026-12-07).
 
 > **Comportamento garantido:** O macOS emite o som padrão (`default`), exibe o banner com o título "OpenClaude" e o texto do agente, e ao clicar na notificação, o macOS imediatamente redireciona o foco para a janela do Antigravity IDE.
 

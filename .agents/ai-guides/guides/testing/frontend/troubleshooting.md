@@ -101,14 +101,14 @@ Valores de `signal()` foram atualizados, mas o callback dentro de um `effect()` 
 Diferente de `computed()`, que recalcula valores sincronicamente sob demanda, instâncias de `effect()` agendam sua execução em microtasks assíncronas gerenciadas pelo framework.
 
 #### Solução
-Chame `TestBed.flushEffects()` ou `fixture.detectChanges()` para forçar a execução imediata de todos os efeitos pendentes:
+Chame `TestBed.tick()` (substitui o deprecado `TestBed.flushEffects()` — https://angular.dev/api/core/testing/TestBed, acesso em 2026-12-07) ou `fixture.detectChanges()` para forçar a execução imediata de todos os efeitos pendentes:
 
 ```typescript
 it('deve executar efeito colateral apos atualizacao de signal', () => {
   store.setFilter('categoria-a');
 
   // Força o processamento de effects enfileirados
-  TestBed.flushEffects();
+  TestBed.tick();
 
   expect(serviceSpy.onFilterChanged).toHaveBeenCalledWith('categoria-a');
 });
@@ -162,7 +162,7 @@ Testes que envolvem debounce de inputs, timers (`setTimeout`) ou transições as
 A alteração de estado está agendada na fila de macro/microtasks assíncronas e o DOM não foi re-renderizado.
 
 #### Solução
-Utilize a zona de teste `fakeAsync` combinada com `tick()` para avançar o tempo virtual e force a detecção de mudanças com `fixture.detectChanges()`:
+Legado Zone.js (Karma/Jasmine) — utilize a zona de teste `fakeAsync` combinada com `tick()` para avançar o tempo virtual e force a detecção de mudanças com `fixture.detectChanges()`:
 
 ```typescript
 it('deve filtrar resultados com debounce de 300ms', fakeAsync(() => {
@@ -182,7 +182,26 @@ it('deve filtrar resultados com debounce de 300ms', fakeAsync(() => {
 }));
 ```
 
-Para promessas assíncronas nativas sem `fakeAsync`, utilize `waitForAsync` com `fixture.whenStable()`:
+#### Zoneless / Vitest (padrão no Angular 21+)
+
+`fakeAsync`, `tick` e `waitForAsync` dependem de Zone.js e não funcionam no runner Vitest sem o patch `zone.js/plugins/vitest-patch`; o Angular recomenda migrar para async nativo e fake timers do Vitest (https://angular.dev/guide/testing/migrating-to-vitest e https://vitest.dev/api/vi.html, acesso em 2026-12-07):
+
+```typescript
+it('deve filtrar resultados com debounce de 300ms', async () => {
+  vi.useFakeTimers();
+  const inputEl = fixture.nativeElement.querySelector('input');
+  inputEl.value = 'termo de busca';
+  inputEl.dispatchEvent(new Event('input'));
+
+  await vi.advanceTimersByTimeAsync(300);
+  await fixture.whenStable();
+
+  expect(component.searchQuery()).toBe('termo de busca');
+  vi.useRealTimers();
+});
+```
+
+Legado Zone.js — para promessas assíncronas nativas sem `fakeAsync`, utilize `waitForAsync` com `fixture.whenStable()`:
 
 ```typescript
 it('deve carregar dados assincronos com fixture.whenStable', waitForAsync(async () => {
@@ -210,11 +229,9 @@ O Playwright e o Puppeteer tentam gerenciar suas próprias compilações de nave
 
 #### Solução
 1. **Bloquear o download na instalação:**
-Adicione as variáveis de ambiente ao arquivo `.npmrc` na raiz do projeto:
-```ini
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-CYPRESS_INSTALL_BINARY=0
+Exporte as variáveis no ambiente do shell ou do job de CI (o `.npmrc` não as repassa aos scripts de instalação — [docs.npmjs.com/cli/v11/configuring-npm/npmrc](https://docs.npmjs.com/cli/v11/configuring-npm/npmrc), acesso em 2026-12-06). O `@playwright/test` só baixa navegadores via `npx playwright install` ([playwright.dev/docs/browsers](https://playwright.dev/docs/browsers)):
+```bash
+PUPPETEER_SKIP_DOWNLOAD=true CYPRESS_INSTALL_BINARY=0 npm ci
 ```
 
 2. **Usar o navegador do sistema no Playwright:**

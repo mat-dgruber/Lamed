@@ -1,0 +1,29 @@
+# Validação de BACKLOG.md e BACKLOG-DONE.md em pull requests.
+# Instalado por BACKLOG-03 em .github/workflows/backlog-check.yml.
+# Não marcar como status check obrigatório sem decisão do time (ver guia-backlog-executivo).
+name: backlog-check
+
+on:
+  pull_request:
+    paths:
+      - "BACKLOG.md"
+      - "BACKLOG-DONE.md"
+      - ".agents/scripts/backlog/**"
+      - ".github/workflows/backlog-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validar backlog contra a branch base
+        env:
+          BASE_REF: "${{ github.base_ref }}"
+        run: python3 .agents/scripts/backlog/backlog_tool.py check --base "origin/$BASE_REF" --format github

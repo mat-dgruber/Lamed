@@ -1,8 +1,8 @@
 ---
 title: Guia Completo do Fluxo de Desenvolvimento, Commit, Documentação e Sincronização de Memórias
 description: Manual autossuficiente do ciclo determinístico de desenvolvimento, micro-commits, governança de ADRs, navegação por Graphify e sincronização de memória persistente entre Claude Code e Gemini CLI para projetos modernos.
-version: 1.6.2
-date: 2026-10-14
+version: 1.8.1
+date: 2026-12-10
 ---
 
 <!--
@@ -68,6 +68,20 @@ Data       | Autor          | Descrição da Alteração
 2026-10-14 | Eduardo Batista| v1.6.2 — HARNESS-08 silencia o stderr do `when` (settings ausente
            |                | é o estado "a instalar"); --migrate exige o GEMINI.md inteiro quando
            |                | ele não está versionado e idêntico a HEAD. Bloco na versão 7.
+2026-10-21 | Eduardo Batista| v1.6.3 — HARNESS-06 reprova o CLAUDE.md stub com seção que só
+           |                | repete o AGENTS.md, e o --migrate a remove (seções com linha
+           |                | exclusiva do Claude ficam inteiras). Bloco segue na versão 7.
+2026-10-27 | Matheus Diniz  | v1.7.0 — Incorpora git_branch_ci_radar.py e convergência reversa-sync.
+2026-12-07 | Matheus Diniz  | v1.8.0 — HARNESS-12 instala o uv por winget (ramo Windows, em PowerShell)
+           |                | ou por install_dep.sh (brew) e, só se falhar, baixa o instalador versionado
+           |                | (0.13.13) para arquivo antes de executar, sem curl | sh nem install.ps1 sem
+           |                | versão. pipx saiu da ordem principal. Seção 0.1 e nota da seção 3 seguem a
+           |                | mesma ordem. Bloco na versão 8.
+2026-12-10 | Eduardo Batista| v1.8.1 — sync-claude-memory.sh pull não falha mais com rc 1 quando
+           |                | .claude/memory/ cai num .gitignore (add -f se rastreada; aviso e rc 0 se
+           |                | ignorada e não rastreada). HARNESS-09 dispara também com a cópia diferente
+           |                | do template e HARNESS-10 com o sync sem || true, ambos só com confirmação e
+           |                | com backup (.bak). Seção 4.3 documenta o caso. Bloco na versão 9.
 ================================================================================
 -->
 
@@ -81,7 +95,7 @@ Bloco lido pelo `/setup` e por `skills/setup/scripts/verify_setup.py`. `when`/`v
 
 ```yaml heuristics
 guide: harness-commit-memoria
-version: 7
+version: 9
 requires: []
 heuristics:
   - id: HARNESS-01
@@ -174,23 +188,40 @@ heuristics:
 
   - id: HARNESS-09
     title: Scripts de sincronização de memória executáveis
-    when: "! test -x .claude/sync-claude-memory.sh || ! test -x .gemini/sync-memory.sh"
+    when: '! test -x .claude/sync-claude-memory.sh || ! test -x .gemini/sync-memory.sh || ! cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh'
     do: |
+      if test -f .claude/sync-claude-memory.sh && ! cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh; then
+        if test "$AI_GUIDES_CONFIRMA" != 1; then
+          echo "HARNESS-09: .claude/sync-claude-memory.sh difere do template. Nenhum arquivo foi alterado. Pergunte ao usuário (AskUserQuestion); com o sim rode de novo com AI_GUIDES_CONFIRMA=1 (o antigo fica em .claude/sync-claude-memory.sh.bak); sem o sim use --skip HARNESS-09." >&2
+          exit 1
+        fi
+        cp .claude/sync-claude-memory.sh .claude/sync-claude-memory.sh.bak
+      fi
       cp "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh
       cp "$AI_GUIDES_RUNTIME/templates/sync-memory.sh" .gemini/sync-memory.sh
       chmod +x .claude/sync-claude-memory.sh .gemini/sync-memory.sh
-    verify: "test -x .claude/sync-claude-memory.sh && test -x .gemini/sync-memory.sh && grep -q GLOBAL_MEM_PATH .claude/sync-claude-memory.sh"
+    verify: 'test -x .claude/sync-claude-memory.sh && test -x .gemini/sync-memory.sh && grep -q GLOBAL_MEM_PATH .claude/sync-claude-memory.sh && cmp -s "$AI_GUIDES_RUNTIME/templates/sync-claude-memory.sh" .claude/sync-claude-memory.sh'
     depends_on: [HARNESS-02]
 
   - id: HARNESS-10
-    title: Pre-commit hook faz auto-staging das memórias
-    when: 'git rev-parse --git-path hooks >/dev/null 2>&1 && ! grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" 2>/dev/null'
+    title: Pre-commit hook faz auto-staging das memórias (e chama o sync com || true)
+    when: |-
+      git rev-parse --git-path hooks >/dev/null 2>&1 && { ! grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" 2>/dev/null || grep -F sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" | grep -v '^[[:space:]]*#' | grep pull | grep -qvF '|| true'; }
     do: |
       H="$(git rev-parse --git-path hooks)"; mkdir -p "$H"
-      if test -f "$H/pre-commit"; then tail -n +2 "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" >> "$H/pre-commit"
+      if test -f "$H/pre-commit" && grep -q sync-claude-memory "$H/pre-commit"; then
+        if test "$AI_GUIDES_CONFIRMA" != 1; then
+          echo "HARNESS-10: o pre-commit chama o sync sem || true. Nenhum arquivo foi alterado. Pergunte ao usuário (AskUserQuestion); com o sim rode de novo com AI_GUIDES_CONFIRMA=1 (troca só a linha do sync; o hook antigo fica em pre-commit.bak); sem o sim use --skip HARNESS-10." >&2
+          exit 1
+        fi
+        cp "$H/pre-commit" "$H/pre-commit.bak"
+        awk '/sync-claude-memory/ && /pull/ && !/^[ \t]*#/ && !/\|\| true/ { print "if [ -f \"./.claude/sync-claude-memory.sh\" ]; then ./.claude/sync-claude-memory.sh pull >/dev/null 2>&1 || true; fi"; next } { print }' "$H/pre-commit.bak" > "$H/pre-commit.new"
+        cat "$H/pre-commit.new" > "$H/pre-commit"; rm -f "$H/pre-commit.new"
+      elif test -f "$H/pre-commit"; then tail -n +2 "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" >> "$H/pre-commit"
       else cp "$AI_GUIDES_RUNTIME/templates/pre-commit-memory.sh" "$H/pre-commit"; fi
       chmod +x "$H/pre-commit"
-    verify: 'test -x "$(git rev-parse --git-path hooks)/pre-commit" && grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit"'
+    verify: |-
+      test -x "$(git rev-parse --git-path hooks)/pre-commit" && grep -q sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" && ! grep -F sync-claude-memory "$(git rev-parse --git-path hooks)/pre-commit" | grep -v '^[[:space:]]*#' | grep pull | grep -qvF '|| true'
     depends_on: [HARNESS-09]
 
   - id: HARNESS-11
@@ -204,9 +235,9 @@ heuristics:
     when: '! command -v uv >/dev/null 2>&1 && ! test -x "$HOME/.local/bin/uv"'
     do: |
       if [ "${OS:-}" = "Windows_NT" ]; then
-        powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+        powershell -NoProfile -ExecutionPolicy Bypass -c "winget install --id astral-sh.uv -e; if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { \$t = Join-Path \$env:TEMP 'uv-install.ps1'; Invoke-WebRequest -Uri https://astral.sh/uv/0.13.13/install.ps1 -OutFile \$t; & \$t }"
       else
-        curl -LsSf https://astral.sh/uv/install.sh | sh || sh "$AI_GUIDES_RUNTIME/templates/install_dep.sh" uv
+        sh "$AI_GUIDES_RUNTIME/templates/install_dep.sh" uv winget:astral-sh.uv || { t=$(mktemp) && curl -LsSf https://astral.sh/uv/0.13.13/install.sh -o "$t" && sh "$t"; rm -f "$t"; }
       fi
     verify: 'command -v uv >/dev/null 2>&1 || test -x "$HOME/.local/bin/uv"'
 
@@ -291,7 +322,7 @@ projeto-raiz/                            # Repositório Raiz (Governança, Códi
 │       ├── pages/                       # Telas e fluxos de navegação
 │       └── services/                    # Serviços HTTP e estado reativo
 ├── docs/                                # Documentação viva do ecossistema
-│   ├── adr/                             # Architecture Decision Records (0001-slug.md)
+│   ├── adrs/                            # Architecture Decision Records (0001-slug.md; docs/adr/ legado é mantido)
 │   ├── ai/                              # Artefatos gerados por IA (padrão único: docs/ai/)
 │   │   ├── chats/                       # Registros e transcrições de sessões
 │   │   ├── plans/                       # Planos de implementação cirúrgicos
@@ -300,19 +331,23 @@ projeto-raiz/                            # Repositório Raiz (Governança, Códi
 │   │   ├── specs/                       # Especificações técnicas e critérios de aceite
 │   │   └── setup-manifest.yaml          # Manifesto gravado pelo /setup (verify --manifest)
 │   ├── commits/                         # Relatórios consolidados por sessão de trabalho
-│   └── guides/                          # Guias de engenharia e padrões
+│   ├── guides/                          # Guias de engenharia e padrões
+│   └── metrics/                         # Snapshots versionados de custo/entrega (ex.: cost-delivery/, sob demanda)
 ├── graphify-out/                        # Grafo de Conhecimento AST (graph.json, graph.html)
 └── sync-repos.sh                        # Script de sincronização multi-repo via git subtree (opcional)
 ```
 
 > 📂 **Regra de Ouro para Artefatos de IA (`docs/ai/`)**:  
-> Todo artefato gerado por agente vai em `docs/ai/`, com nome `YYYY-MM-DD-<topico>.md`: specs de design em `docs/ai/specs/` (`-design.md`), planos em `docs/ai/plans/`, relatórios (auditorias, reviews, análises, investigações) em `docs/ai/reports/`, checkpoints de sessão em `docs/ai/sessions/` e transcrições em `docs/ai/chats/`. **Nunca** crie `docs/superpowers/`, `docs/plans/`, `plans/`, `reports/` ou arquivos soltos na raiz — quando uma skill sugerir outro caminho (ex.: `brainstorming`, `writing-plans`), sobrescreva-o. Ficam fora de `docs/ai/` apenas os ADRs (`docs/adrs/`) e os relatórios do `/commit-e-documentar` (`docs/commits/`). A regra é instalada na seção ``## 📂 Artefatos de IA em `docs/ai/` `` do `AGENTS.md` (HARNESS-05) e as pastas por HARNESS-11.
+> Todo artefato gerado por agente vai em `docs/ai/`, com nome `YYYY-MM-DD-<topico>.md`: specs de design em `docs/ai/specs/` (`-design.md`), planos em `docs/ai/plans/`, relatórios (auditorias, reviews, análises, investigações) em `docs/ai/reports/`, checkpoints de sessão em `docs/ai/sessions/` e transcrições em `docs/ai/chats/`. **Nunca** crie `docs/superpowers/`, `docs/plans/`, `plans/`, `reports/` ou arquivos soltos na raiz — quando uma skill sugerir outro caminho (ex.: `brainstorming`, `writing-plans`), sobrescreva-o. Ficam fora de `docs/ai/` apenas os ADRs (`docs/adrs/`), os relatórios do `/commit-e-documentar` (`docs/commits/`) e os snapshots versionados de métricas (`docs/metrics/`, fora de `docs/ai/reports/` para não colidir com `.gitignore` de `reports/`). A regra é instalada na seção ``## 📂 Artefatos de IA em `docs/ai/` `` do `AGENTS.md` (HARNESS-05) e as pastas por HARNESS-11.
 >
 > ✋ **Regra de Ouro para Specs e Planos (aprovação obrigatória & `/plan-criticize` compulsório)**:
-> Após propor ou escrever uma spec (`docs/ai/specs/`) ou um plano (`docs/ai/plans/`), execute **obrigatoriamente por padrão** o teste de estresse da skill `/plan-criticize` (`plan_critic.py`, meta Risk Score <= 15) para eliminar pontos cegos, modos de falha e lacunas de rollback. Em seguida, o agente **PARA** e pede aprovação explícita do usuário apresentando o caminho do arquivo e o veredito do `/plan-criticize`. Sem um "sim" explícito não há implementação, próximo artefato nem commit; silêncio ou autonomia concedida para outra tarefa não contam. Se o artefato mudar, rode `/plan-criticize` novamente e peça nova aprovação. A regra é instalada na seção `## ✋ Aprovação Obrigatória de Specs e Planos` do `AGENTS.md` (HARNESS-05).
+> Após propor ou escrever uma spec (`docs/ai/specs/`) ou um plano (`docs/ai/plans/`), execute **obrigatoriamente por padrão** o teste de estresse da skill `/plan-criticize` (`plan_critic.py`, meta Risk Score <= 15; 🟢 e EGM `lite` até <= 25) para eliminar pontos cegos, modos de falha e lacunas de rollback. Em seguida, o agente **PARA** e pede aprovação explícita do usuário apresentando o caminho do arquivo e o veredito do `/plan-criticize`. Sem um "sim" explícito não há implementação, próximo artefato nem commit; silêncio ou autonomia concedida para outra tarefa não contam. Se o artefato mudar, rode `/plan-criticize` novamente e peça nova aprovação. A regra é instalada na seção `## ✋ Aprovação Obrigatória de Specs e Planos` do `AGENTS.md` (HARNESS-05).
 >
 > 💡 **Regra de Ouro para Skills (Single Source of Truth)**:  
 > Todas as skills são **compulsoriamente criadas em `.agents/skills/<nome-da-skill>/`** e consumidas pelos harnesses específicos (`.claude/skills/` e `.gemini/skills/`) através de links simbólicos (`ln -s ../../.agents/skills/<nome-da-skill> .claude/skills/<nome-da-skill>`). Nunca duplique arquivos de skills entre pastas.
+>
+> 🧹 **Regra de Ouro para Monorepos, Orçamento de `AGENTS.md` e Retenção de Sessões**:  
+> Em monorepos com `AGENTS.md` canônico na raiz, subprojetos (`apps/*`, `packages/*`, `services/*`) mantêm **apenas deltas locais** específicos do subpacote, sem replicar o template global nem subseções off-stack (valide com `merge_agent_md.py --audit AGENTS.md` e pode excessos com `--prune-off-stack AGENTS.md`; subgrafos aninhados devem ser listados no `.graphifyignore` da raiz). Os snapshots automáticos em `docs/ai/sessions/` retêm automaticamente apenas os `30` arquivos mais recentes via `hooks/session_retention.py`.
 
 ---
 
@@ -357,20 +392,41 @@ graph TD
 
 Antes de gerar o commit, execute o checklist triplo:
 
-##### 1. Documentação Reversa Inline & Externa Estrita CPB (`reversa-sync`)
+##### Passo 1. Documentação Reversa Inline & Externa Estrita CPB (`reversa-sync`)
 
 - **Inline**: Funções, componentes, modelos de dados e serviços novos ou alterados devem possuir comentários explicativos em **pt-BR** (Docstrings/JSDoc/divisores `MARK:`) detalhando parâmetros, retornos, invariantes de negócio (`RN-XXX`/`RF-XXX`) e escala de confiança (`🟢 CONFIRMADO`, `🟡 INFERIDO`, `🔴 LACUNA`).
 - **Externa Estrita nos Diretórios CPB (`docs/domains/`, `docs/database/`, `docs/ai/specs/`, `docs/adrs/`)**: Recursos estruturais e alterações de regras ou schema devem atualizar os artefatos correspondentes (`docs/domains/<dominio>/{overview,business-rules,tech-design}.md` via `/code-documentar`, `docs/database/database-schema.md` via `/db-documentar`, `docs/ai/specs/` para especificações de IA).
 
-##### 1.1 Radar de Topologia de Branches, Provisionamento e Watchdog de CI/CD (`git_branch_ci_radar.py`)
+##### Passo 1.1 Radar de Topologia de Branches, Provisionamento e Watchdog de CI/CD (`git_branch_ci_radar.py`)
 
 - Utilize `python3 skills/software-engineering/commit-e-documentar/scripts/git_branch_ci_radar.py --markdown` para inspecionar divergências (`ahead`/`behind`) de todas as branches locais/worktrees em relação ao upstream e à branch base (`origin/main`).
 - Se o projeto não possuir esteira de CI/CD (`has_ci: false`), ofereça ou execute `--scaffold-ci` para provisionar `.github/workflows/ci.yml` adaptado às stacks detectadas.
 - Após confirmação do push remoto, monitore ativamente a execução da esteira (`gh run watch --exit-status` / `gh pr checks --watch`) e reporte o status consolidado ao usuário.
 
-##### 2. Avaliação Compulsória dos 6 Gatilhos de ADR (Architecture Decision Records)
+##### Passo 1.2 Isolamento de Tarefas e Engenharia de Branches com Git Worktrees (`worktree_manager.py`)
 
-Avalie se o grupo de alterações ativa qualquer um dos **6 Gatilhos Arquiteturais Canônicos**:
+A engenharia de ponta repudia trocas cegas de branch (`git checkout` / `git switch`) no meio de tarefas concorrentes, o que interrompe compilações, invalida caches de IDE e pode corromper dados temporários. O repositório impõe um protocolo profissional de **Worktrees & Trunk-Based Development**:
+
+1. **Pesquisa e Fundamentação Prévia de Melhores Práticas:**
+   - Agentes autônomos e desenvolvedores DEVEM pesquisar e aplicar as melhores práticas contemporâneas de branching (Trunk-Based Development com branches de vida curta $\le 2$ dias, branches protegidas contra force-push e commits determinísticos).
+2. **Zero Poluição da Branch Ativa:**
+   - Para refatorações estruturais, migrações de esquemas de banco de dados, auditorias destrutivas ou execução de suítes de testes pesadas por subagentes especializados, **NUNCA** execute mutações diretamente na working tree principal do desenvolvedor.
+3. **Criação de Worktree Isolada:**
+   - Utilize o utilitário determinístico do repositório:
+     ```bash
+     python3 scripts/worktree_manager.py create <nome-da-tarefa>
+     ```
+   - O script provisiona uma árvore de trabalho independente em `.worktrees/<nome-da-tarefa>` compartilhando o mesmo repositório `.git` local, permitindo compilações, execuções de testes e edições simultâneas sem qualquer risco de conflito com o branch em desenvolvimento.
+4. **Descarte e Limpeza Atômica:**
+   - Concluída a validação ou rejeitada a abordagem, remova a worktree e seus arquivos transitórios:
+     ```bash
+     python3 scripts/worktree_manager.py remove <nome-da-tarefa>
+     ```
+   - Isso mantém o repositório 100% limpo, sem resíduos de branches órfãs ou arquivos travados.
+
+##### Passo 2. Avaliação Compulsória dos 7 Gatilhos de ADR (Architecture Decision Records)
+
+Avalie se o grupo de alterações ativa qualquer um dos **7 Gatilhos Arquiteturais Canônicos** (seção 2 do [guia de ADRs](guia-padrao-criacao-adrs.md)):
 
 |   #   | Gatilho Arquitetural                       | Critérios Práticos de Disparo                                                                                                                   |
 | :---: | :----------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -380,17 +436,18 @@ Avalie se o grupo de alterações ativa qualquer um dos **6 Gatilhos Arquitetura
 | **4** | **Conformidade Regulatória & Privacidade** | Tratamento de dados sensíveis (LGPD/GDPR), conformidade fiscal, prazos de retenção/guarda de logs ou assinaturas eletrônicas.                   |
 | **5** | **Resiliência & Engenharia Distribuída**   | Implementação de Circuit Breakers, chaves de Idempotência, retentativas com Jitter exponencial, Dead Letter Queues (DLQs) ou cache distribuído. |
 | **6** | **Adoção/Descontinuação de Tecnologias**   | Adição ou remoção de frameworks, ORMs, drivers de banco, bibliotecas estruturais de estado ou infraestrutura base.                              |
+| **7** | **IA, LLMs & Agentes**                     | Troca de provedor/modelo, RAG/bancos vetoriais, permissões de tool calling, sandbox de agentes ou scrubbing de PII antes do envio ao modelo.     |
 
 **Se algum gatilho for disparado:**
-Crie imediatamente a ADR em `docs/adrs/[NUMERO_4_DIGITOS]-[slug-kebab-case].md` (ex: `docs/adrs/0005-autenticacao-jwt-httponly.md`; em projeto que já usa `docs/adr/`, grave nele) contendo a estrutura essencial em 8 seções:
+Crie imediatamente a ADR em `docs/adrs/[NUMERO_4_DIGITOS]-[slug-kebab-case].md` (ex: `docs/adrs/0005-autenticacao-jwt-httponly.md`; em projeto que já usa `docs/adr/`, grave nele) seguindo a anatomia canônica do [guia de ADRs](guia-padrao-criacao-adrs.md) (template em `templates/adr/TEMPLATE.md`). Cabeçalho com metadados (Título, Data, Autor, Status `Proposta`/`Aceita`/`Implementada`/`Depreciada`/`Substituída`/`Rejeitada`, Versão) seguido das 8 seções canônicas:
 
-1. **Cabeçalho/Metadados**: Título, Data, Autor, Status (`Aceito`/`Proposto`), Versão.
-2. **Contexto & Problema**: Descreva a motivação técnica e os riscos mapeados.
-3. **Fundamentação & Normas**: Requisitos de negócio ou conformidades aplicáveis.
-4. **Decisão de Arquitetura & Trade-offs**: O que foi decidido, alternativas descartadas e por quê.
-5. **Matriz de Implementação Técnica (IN-CODE)**: Módulos, classes ou tabelas afetadas.
-6. **Matriz de Governança Institucional (OFF-CODE)**: Ações operacionais, acessos ou infra.
-7. **Prazos de Retenção & Políticas**: Tempo de guarda de dados e expiração (se aplicável).
+1. **Contexto & Riscos Mapeados**: Motivação técnica e problemas a resolver.
+2. **Fundamentação & Fontes Normativas**: Requisitos de negócio ou conformidades aplicáveis (se aplicável).
+3. **Decisão de Arquitetura & Trade-offs**: O que foi decidido, alternativas descartadas e por quê.
+4. **Matriz de Implementação Técnica (IN-CODE)**: Módulos, classes ou tabelas afetadas.
+5. **Matriz de Governança Institucional (OFF-CODE)**: Ações operacionais, acessos ou infra (se aplicável).
+6. **Prazos de Retenção & Políticas**: Tempo de guarda de dados e expiração (se aplicável).
+7. **Matriz de Conformidade e Mitigação de Riscos**: Cruzamento dos riscos do Contexto com as contramedidas adotadas.
 8. **Consequências & Resultados**: Benefícios obtidos e compromissos assumidos.
 
 Adicione a nova ADR ao stage:
@@ -399,7 +456,7 @@ Adicione a nova ADR ao stage:
 git add docs/adrs/0005-slug-da-decisao.md
 ```
 
-##### 3. Checagem Estática de Tipos, Lint e Testes
+##### Passo 3. Checagem Estática de Tipos, Lint e Testes
 
 - **Frontend**:
 
@@ -429,7 +486,12 @@ Cada grupo validado deve ser commitado individualmente usando o padrão **Conven
   - `style`: Formatação e ajustes visuais sem alteração lógica.
   - `refactor`: Refatoração interna que não altera comportamento externo.
   - `test`: Criação ou ajuste de testes automatizados.
-  - `chore`: Tarefas de build, dependências ou manutenção de grafo/harness.
+  - `chore`: Tarefas de manutenção de grafo/harness sem efeito em build ou CI.
+  - `perf`: Melhoria de desempenho sem mudança de contrato.
+  - `build`: Sistema de build ou dependências.
+  - `ci`: Pipelines e configuração de CI.
+  - `revert`: Reversão de commit anterior.
+- **Quebra de contrato** (→ `MAJOR`): `feat(api)!: ...` ou rodapé `BREAKING CHANGE: <descrição>`; com `!`, o rodapé é opcional. Os tipos além de `feat`/`fix` seguem a recomendação citada pela especificação (`@commitlint/config-conventional`) e são os aceitos por `templates/commit-msg-conventional.sh`. Fonte: https://www.conventionalcommits.org/en/v1.0.0/ (acesso em 2026-12-07).
 
 - **Comando Seguro com HEREDOC**:
 
@@ -437,11 +499,13 @@ Cada grupo validado deve ser commitado individualmente usando o padrão **Conven
   git commit -m "$(cat <<'EOF'
   feat(auth): implementar rotas de login com tokens jwt em cookies httponly
 
-  Adiciona validacao de credenciais no endpoint /api/v1/auth/login, geracao de access token
-  com expiracao configuravel e gravacao segura via cookie httpOnly com SameSite Strict.
+  Adiciona validação de credenciais no endpoint /api/v1/auth/login, geração de access token
+  com expiração configurável e gravação segura via cookie httpOnly com SameSite Strict.
   EOF
   )"
   ```
+
+- **Assinatura e Proveniência**: assine commits e tags para que o GitHub os marque como verificados. Com chave SSH: `git config gpg.format ssh && git config user.signingkey ~/.ssh/id_ed25519.pub && git config commit.gpgsign true && git config tag.gpgsign true`. Sem chave longa (keyless, Sigstore): `git config gpg.x509.program gitsign && git config gpg.format x509`. Ative o *vigilant mode* na conta e exija commits assinados na proteção da branch. Commits gerados por agente levam o trailer `Co-authored-by: Nome <email>` na última linha. Fontes (acesso em 2026-12-07): https://docs.github.com/en/authentication/managing-commit-signature-verification/telling-git-about-your-signing-key · https://github.com/sigstore/gitsign · https://docs.github.com/en/authentication/managing-commit-signature-verification/displaying-verification-statuses-for-all-of-your-commits · https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors
 
 ---
 
@@ -543,7 +607,7 @@ Exiba o resumo consolidado no terminal para ciência imediata do desenvolvedor:
 
 Para garantir máxima economia de tokens e precisão cirúrgica de contexto, o ecossistema utiliza o **Graphify** em vez de varreduras manuais e lentas por texto (a pasta `graphify-out/` gerada localmente é completamente ignorada no `.gitignore`).
 
-> 💡 **Instalação Canônica**: O Graphify deve ser configurado via `uv tool install graphifyy` (caso o `uv` não esteja instalado na máquina, configure-o primeiro via `curl -LsSf https://astral.sh/uv/install.sh | sh`, a menos que o usuário declare que não deseja utilizar o `uv`). Consulte o [Guia de Graph Engineering](./guia-graph-engineering.md) para detalhes completos.
+> 💡 **Instalação Canônica**: O Graphify deve ser configurado via `uv tool install graphifyy` (caso o `uv` não esteja instalado na máquina, configure-o primeiro pelo gerenciador de pacotes — `brew install uv` no macOS/Linux, `winget install astral-sh.uv` no Windows — e, se nenhum estiver disponível, pelo instalador versionado `https://astral.sh/uv/0.13.13/install.sh` baixado para arquivo antes de executar, a menos que o usuário declare que não deseja utilizar o `uv`). Consulte o [Guia de Graph Engineering](./guia-graph-engineering.md) para detalhes completos.
 
 #### A Diretriz Mandatória: "Graphify Antes de Grep/Glob"
 
@@ -557,10 +621,10 @@ Antes de disparar buscas cegas de texto bruto (`Grep`) ou listas de arquivos (`G
 
 #### Atualização do Grafo
 
-Após criar ou modificar arquivos de código de produção (`.py`, `.ts`, `.js`, etc. — note que documentação `.md` é estritamente excluída pelo `.graphifyignore`), atualize incrementalmente o grafo:
+Após criar ou modificar arquivos de código de produção (`.py`, `.ts`, `.js`, etc. — note que documentação `.md` é estritamente excluída pelo `.graphifyignore`), o hook `graphify_sync.py` marca o arquivo no `PostToolUse` e consolida o grafo em background no `Stop`. Não rode `graphify update .` à mão em repositórios grandes (trava a sessão); para forçar a consolidação:
 
 ```bash
-graphify update .
+python3 hooks/graphify_sync.py flush --background
 ```
 
 ---
@@ -639,7 +703,13 @@ if [ "$1" == "pull" ]; then
   mkdir -p "$LOCAL_MEM_PATH"
   if [ -d "$GLOBAL_MEM_PATH" ]; then
     copia_md "$GLOBAL_MEM_PATH" "$LOCAL_MEM_PATH"
-    git add "$LOCAL_MEM_PATH"
+    if [ -n "$(git ls-files -- "$LOCAL_MEM_PATH")" ]; then
+      git add -f "$LOCAL_MEM_PATH"  # pasta já rastreada num .gitignore: sem -f o git sai com rc 1
+    elif git check-ignore -q "$LOCAL_MEM_PATH"; then
+      echo "sync-claude-memory: $LOCAL_MEM_PATH está ignorada pelo .gitignore e não é rastreada; memória não foi staged." >&2
+    else
+      git add "$LOCAL_MEM_PATH"
+    fi
   fi
 elif [ "$1" == "push" ]; then
   mkdir -p "$GLOBAL_MEM_PATH"
@@ -649,6 +719,14 @@ else
   exit 1
 fi
 ```
+
+**Pasta de memória num `.gitignore` (ex.: `.claude` ignorado).** O `git add` de um caminho ignorado devolve rc 1 ("paths are ignored… Use -f"), mesmo sem mudança, e isso derrubaria todo `pre-commit` escrito à mão sem `|| true`. O `pull` trata três casos e termina com rc 0 em todos:
+
+- pasta já rastreada (`git ls-files -- <pasta>` não vazio): `git add -f`, que também faz o stage dos arquivos novos;
+- pasta ignorada e não rastreada (`git check-ignore -q`): não faz o stage, avisa no stderr que a memória não foi staged por estar ignorada e respeita quem ignora de propósito;
+- demais casos: `git add` normal.
+
+O que o `pull` copia não muda. O `/setup` acusa e conserta o legado sempre com confirmação e backup: `HARNESS-09` dispara também quando `.claude/sync-claude-memory.sh` difere do template (`cmp`) e `HARNESS-10` quando o `pre-commit` instalado chama o sync sem `|| true`. Sem o sim do usuário o `do` sai com erro sem alterar arquivo (use `--skip HARNESS-09`/`HARNESS-10` para recusar); com o sim rode de novo com `AI_GUIDES_CONFIRMA=1`: o script antigo fica em `.claude/sync-claude-memory.sh.bak`, o hook antigo em `pre-commit.bak`, e o `HARNESS-10` troca só a linha do sync, mantendo o resto do hook.
 
 ##### 2. `.gemini/sync-memory.sh` (Gemini CLI / Antigravity)
 
@@ -689,13 +767,13 @@ fi
 
 #### 4.4 Automação via Git Pre-Commit Hook (Auto-Staging de Memórias)
 
-Para que nenhuma memória criada durante a sessão do agente seja esquecida sem versionamento, configure o pre-commit hook em `.git/hooks/pre-commit`:
+Para que nenhuma memória criada durante a sessão do agente seja esquecida sem versionamento, configure o pre-commit hook no diretório de hooks resolvido pelo Git (`git rev-parse --git-path hooks`, que respeita worktrees, onde `.git` é um arquivo, e `core.hooksPath`; fonte: https://git-scm.com/docs/git-rev-parse, acesso em 2026-12-07):
 
 ```bash
 #!/bin/bash
-# .git/hooks/pre-commit
+# $(git rev-parse --git-path hooks)/pre-commit
 # Fonte canônica: templates/pre-commit-memory.sh (instalado por HARNESS-10)
-# 1. Puxa as memórias mais recentes e faz git add automático
+# 1. Sincroniza as memórias (o stage é feito pelo script de sync)
 if [ -f "./.claude/sync-claude-memory.sh" ]; then
   ./.claude/sync-claude-memory.sh pull >/dev/null 2>&1 || true
 fi
@@ -707,10 +785,12 @@ fi
 exit 0
 ```
 
-Torne o script executável:
+Instale e torne o script executável:
 
 ```bash
-chmod +x .git/hooks/pre-commit
+H="$(git rev-parse --git-path hooks)"
+cp templates/pre-commit-memory.sh "$H/pre-commit"
+chmod +x "$H/pre-commit"
 ```
 
 ---
@@ -724,5 +804,5 @@ Antes de concluir a sessão ou abrir um Pull Request, execute a validação fina
 - [ ] Se houve impacto de protocolo, dados, segurança ou tecnologia, a ADR foi criada em `docs/adrs/`.
 - [ ] Checagens estáticas e testes automatizados executados com sucesso.
 - [ ] Relatório consolidado gravado em `docs/commits/YYYY-MM-DD_<escopo>.md`.
-- [ ] Grafo de Conhecimento atualizado via `graphify update .`.
+- [ ] Grafo de Conhecimento sincronizado pelo hook `graphify_sync.py` (sem pendentes em `graphify-out/cache/.sync-pending.json`).
 - [ ] Memórias de equipe sincronizadas e estagiadas no commit.
