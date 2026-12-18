@@ -18,10 +18,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Extrai a spec da branch base
+        id: base_spec
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: git show "origin/${BASE_REF}:docs/api/openapi.json" > openapi.base.json
+        run: |
+          if git cat-file -e "origin/${BASE_REF}:docs/api/openapi.json" 2>/dev/null; then
+            git show "origin/${BASE_REF}:docs/api/openapi.json" > openapi.base.json
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Detecta breaking changes (oasdiff)
+        if: steps.base_spec.outputs.exists == 'true'
         uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
         with:
           base: openapi.base.json
