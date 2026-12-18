@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AnalyticsService } from '../../core/analytics/analytics.service';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import {
   BundleDetail,
@@ -106,6 +107,7 @@ interface ArticleParagraph {
                     [href]="current.zip_url"
                     target="_blank"
                     ariaLabel="Baixar Tudo (.ZIP)"
+                    (clicked)="trackZipDownload(current)"
                   >
                     Baixar Tudo (.ZIP)
                   </lmd-pill-button>
@@ -496,6 +498,15 @@ export class BundleDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly bundleService = inject(BundleService);
   private readonly seoService = inject(SeoService);
+  private readonly analytics = inject(AnalyticsService);
+
+  trackZipDownload(bundle: BundleDetail): void {
+    this.analytics.trackEvent('bundle_zip_download', {
+      bundle_id: bundle.id,
+      bundle_title: bundle.title,
+      lesson_key: bundle.lesson_key ?? '',
+    });
+  }
   private readonly destroyRef = inject(DestroyRef);
   private readonly responseInit = inject(RESPONSE_INIT, { optional: true });
 

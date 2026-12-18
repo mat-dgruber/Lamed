@@ -54,7 +54,7 @@ export type KpiTone = 'default' | 'amber' | 'wine' | 'sculpt';
       <p
         class="lmd-kpi-value tabular-nums mt-2"
         [class.text-[var(--text-primary)]]="tone() !== 'sculpt'"
-        [class.text-[var(--brand-action)]]="tone() === 'sculpt'"
+        [class.text-[var(--text-on-sculpt)]]="tone() === 'sculpt'"
       >
         {{ value() }}
       </p>

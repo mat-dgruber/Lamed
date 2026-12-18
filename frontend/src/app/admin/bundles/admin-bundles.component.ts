@@ -728,7 +728,18 @@ function extractYoutubeVideoId(raw: string): string {
 
               @if (form().thumbnail_url; as thumb) {
                 <section class="space-y-2 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
-                  <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">Capa do Material</h2>
+                  <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">Capa do Material</h2>
+                    @if (form().video_id && thumb !== youtubeThumbnailUrl()) {
+                      <button
+                        type="button"
+                        (click)="useYoutubeThumbnail()"
+                        class="text-[11px] font-bold text-[var(--brand-accent)] hover:underline"
+                      >
+                        Usar capa do YouTube
+                      </button>
+                    }
+                  </div>
                   <img
                     [src]="thumb"
                     [alt]="form().title || 'Capa do material'"
@@ -1130,7 +1141,12 @@ export class AdminBundlesComponent implements OnInit {
       .pipe(finalize(() => this.importingDrive.set(false)))
       .subscribe({
         next: (res) => {
-          const d = res.draft;
+          const d = res?.draft;
+          if (!d) {
+            this.driveZipStatus.set('error');
+            this.toast.danger('Resposta inválida ao importar pasta do Drive.', { durationMs: 0 });
+            return;
+          }
           this.driveZipStatus.set(d.zip_status ?? (d.zip_url ? 'ready' : 'pending'));
           this.driveZipSizeBytes.set(d.zip_size_bytes ?? null);
           this.driveZipUrl.set(d.zip_url ?? null);
@@ -1146,7 +1162,9 @@ export class AdminBundlesComponent implements OnInit {
             week_number: d.week_number ?? prev.week_number,
             author: d.author ?? prev.author,
             video_id: d.video_id ?? prev.video_id,
-            thumbnail_url: d.thumbnail_url ?? prev.thumbnail_url,
+            thumbnail_url: prev.video_id
+              ? prev.thumbnail_url || d.thumbnail_url || ''
+              : d.thumbnail_url ?? prev.thumbnail_url,
             zip_url: d.zip_url ?? prev.zip_url,
             resource_types: [...(d.resource_types ?? [])],
             resources: [...(d.resources ?? [])],
@@ -1209,8 +1227,12 @@ export class AdminBundlesComponent implements OnInit {
         this.toast.success('Material salvo com sucesso.');
         this.backToList();
       },
-      error: () => {
-        this.toast.danger('Erro ao salvar material.', { durationMs: 0 });
+      error: (err) => {
+        const detail = err?.error?.detail;
+        this.toast.danger(
+          typeof detail === 'string' && detail.trim() ? detail : 'Erro ao salvar material.',
+          { durationMs: 0 },
+        );
       },
     });
   }
@@ -1304,8 +1326,37 @@ export class AdminBundlesComponent implements OnInit {
     this.form.update((prev) => ({ ...prev, [key]: value }));
   }
 
+  readonly youtubeThumbnailUrl = computed<string>(() => {
+    const vid = this.form().video_id;
+    return vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : '';
+  });
+
+  useYoutubeThumbnail(): void {
+    const ytThumb = this.youtubeThumbnailUrl();
+    if (ytThumb) {
+      this.patchForm('thumbnail_url', ytThumb);
+    }
+  }
+
+  private resolveThumbnailWithVideo(currentThumb: string, videoId: string): string {
+    if (!videoId) {
+      return currentThumb;
+    }
+    const ytThumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    const isAutoOrEmpty =
+      !currentThumb ||
+      currentThumb.includes('/covers%2Fbundles%2F') ||
+      currentThumb.includes('i.ytimg.com');
+    return isAutoOrEmpty ? ytThumb : currentThumb;
+  }
+
   patchVideoId(value: string): void {
-    this.patchForm('video_id', extractYoutubeVideoId(value));
+    const id = extractYoutubeVideoId(value);
+    this.form.update((prev) => ({
+      ...prev,
+      video_id: id,
+      thumbnail_url: this.resolveThumbnailWithVideo(prev.thumbnail_url, id),
+    }));
   }
 
   onSelectSyncedVideo(videoId: string): void {
@@ -1330,8 +1381,7 @@ export class AdminBundlesComponent implements OnInit {
         quarter: nextQuarter,
         week_number: nextWeek,
         title: prev.title || video?.title || '',
-        thumbnail_url:
-          prev.thumbnail_url || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : ''),
+        thumbnail_url: this.resolveThumbnailWithVideo(prev.thumbnail_url, id),
       };
     });
   }

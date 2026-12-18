@@ -321,8 +321,16 @@ describe('AdminApiService', () => {
     service.updateHugRequestStatus('hr1', 'used').subscribe();
     httpMock.expectOne('/api/admin/hug-requests/hr1').flush({ id: 'hr1', status: 'used' });
 
-    service.importTeenBasesBatch({ format: 'csv', content: 'a,b' }).subscribe();
-    httpMock.expectOne('/api/admin/teen-bases/import').flush({ created: 1, updated: 0 });
+    service.importTeenBasesBatch({ format: 'csv', content: 'name,city\nA,SP' }).subscribe((res) => {
+      expect(res.created).toBe(1);
+      expect(res.updated).toBe(0);
+    });
+    const csvImportReq = httpMock.expectOne('/api/admin/teen-bases/import');
+    expect(csvImportReq.request.body).toEqual({
+      csv_content: 'name,city\nA,SP',
+      dry_run: false,
+    });
+    csvImportReq.flush({ imported_count: 1, created_count: 1, updated_count: 0, batches: 1 });
 
     service.mergeTeenBases('src', 'dst').subscribe();
     httpMock.expectOne('/api/admin/teen-bases/merge').flush({ id: 'dst' });

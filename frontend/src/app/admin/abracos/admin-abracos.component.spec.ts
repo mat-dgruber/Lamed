@@ -175,15 +175,23 @@ describe('AdminAbracosComponent', () => {
 
     const dryRunReq = httpMock.expectOne('/api/admin/teen-bases/import');
     expect(dryRunReq.request.method).toBe('POST');
-    expect(dryRunReq.request.body).toMatchObject({ format: 'csv', dry_run: true });
+    expect(dryRunReq.request.body).toEqual({
+      csv_content:
+        'name,church_or_district,city,state_code,country_code,hugs_count\nBase Nova,IASD Sul,Curitiba,PR,BR,2',
+      dry_run: true,
+    });
     dryRunReq.flush({
-      created: 1,
-      updated: 0,
+      imported_count: 1,
+      created_count: 1,
+      updated_count: 0,
+      batches: 1,
+      dry_run: true,
       conflicts: ['Base Alfa (br|sp|campinas|base alfa) já existe — será atualizada'],
     });
     fixture.detectChanges();
 
     expect(el.textContent).toContain('Base Alfa (br|sp|campinas|base alfa) já existe');
+    expect(el.textContent).toContain('1 lote(s)');
 
     const commitBtn = el.querySelector(
       '[data-testid="commit-import-btn"] button',
@@ -192,8 +200,19 @@ describe('AdminAbracosComponent', () => {
     fixture.detectChanges();
 
     const importReq = httpMock.expectOne('/api/admin/teen-bases/import');
-    expect(importReq.request.body).toMatchObject({ format: 'csv', dry_run: false });
-    importReq.flush({ created: 1, updated: 0, conflicts: [] });
+    expect(importReq.request.body).toEqual({
+      csv_content:
+        'name,church_or_district,city,state_code,country_code,hugs_count\nBase Nova,IASD Sul,Curitiba,PR,BR,2',
+      dry_run: false,
+    });
+    importReq.flush({
+      imported_count: 1,
+      created_count: 1,
+      updated_count: 0,
+      batches: 1,
+      dry_run: false,
+      conflicts: [],
+    });
 
     httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
     fixture.detectChanges();
@@ -420,5 +439,76 @@ describe('AdminAbracosComponent', () => {
 
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-abracos-heading');
     expect(heading?.textContent?.trim()).toBe('Gestão de Abraços & Bases Teen');
+  });
+
+  it('allows admin to manually register a new Teen Base with validated fields', async () => {
+    const { fixture, httpMock, toast } = await setup(ADMIN_USER);
+
+    httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+    httpMock.expectOne((r) => r.url === '/api/admin/hug-requests').flush({ items: MOCK_REQUESTS });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const openBtn = el.querySelector(
+      '[data-testid="open-create-base-modal-btn"] button',
+    ) as HTMLButtonElement;
+    expect(openBtn).not.toBeNull();
+    openBtn.click();
+    fixture.detectChanges();
+
+    const form = document.body.querySelector('[data-testid="create-base-form"]') as HTMLFormElement;
+    expect(form).not.toBeNull();
+
+    // Empty submit -> inline validation error
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(document.body.querySelector('[data-testid="create-base-error"]')?.textContent).toContain(
+      'Informe o nome da Base Teen',
+    );
+
+    // Fill valid BR Teen Base
+    const comp = fixture.componentInstance;
+    comp.createBaseName.set('Base Esquadrão em Ação');
+    comp.createBaseChurch.set('Igreja de Abaeté');
+    comp.createBaseCity.set('Salvador');
+    comp.createBaseCountry.set('BR');
+    comp.createBaseState.set('BA');
+    comp.createBaseHugs.set(5);
+    fixture.detectChanges();
+
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    const importReq = httpMock.expectOne('/api/admin/teen-bases/import');
+    expect(importReq.request.method).toBe('POST');
+    expect(importReq.request.body).toEqual({
+      items: [
+        {
+          name: 'Base Esquadrão em Ação',
+          church_or_district: 'Igreja de Abaeté',
+          city: 'Salvador',
+          state_code: 'BA',
+          country_code: 'BR',
+          hugs_count: 5,
+          is_active: true,
+        },
+      ],
+      dry_run: false,
+    });
+    importReq.flush({
+      imported_count: 1,
+      created_count: 1,
+      updated_count: 0,
+      batches: 1,
+      dry_run: false,
+      conflicts: [],
+    });
+
+    httpMock.expectOne((r) => r.url === '/api/admin/teen-bases').flush({ items: MOCK_BASES });
+    fixture.detectChanges();
+
+    expect(comp.createBaseModalOpen()).toBe(false);
+    expect(toast.toasts().some((t) => t.tone === 'success')).toBe(true);
+    httpMock.verify();
   });
 });

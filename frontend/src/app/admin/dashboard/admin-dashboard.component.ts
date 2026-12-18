@@ -293,7 +293,13 @@ export class AdminDashboardComponent implements OnInit {
 
   readonly formattedVisitors30d = computed(() => {
     const val = this.overview()?.visitors_30d;
-    return val === null || val === undefined ? '—' : this.formatNumber(val);
+    if (val === null || val === undefined || !Number.isFinite(val)) {
+      return '—';
+    }
+    if (this.ga4Degraded() && val === 0) {
+      return '—';
+    }
+    return this.formatNumber(val);
   });
 
   readonly formattedRealtimeUsers = computed(() => {
@@ -306,7 +312,9 @@ export class AdminDashboardComponent implements OnInit {
     if (!data) {
       return '—';
     }
-    return this.formatNumber(data.total_bundles + data.total_articles);
+    const bundles = Number.isFinite(data.total_bundles) ? data.total_bundles : 0;
+    const articles = Number.isFinite(data.total_articles) ? data.total_articles : 0;
+    return this.formatNumber(bundles + articles);
   });
 
   readonly catalogBreakdown = computed(() => {
@@ -314,7 +322,9 @@ export class AdminDashboardComponent implements OnInit {
     if (!data) {
       return 'Aguardando leitura';
     }
-    return `${data.total_bundles} materiais · ${data.total_articles} artigos`;
+    const bundles = Number.isFinite(data.total_bundles) ? data.total_bundles : 0;
+    const articles = Number.isFinite(data.total_articles) ? data.total_articles : 0;
+    return `${bundles} materiais · ${articles} artigos`;
   });
 
   readonly firestoreStatus = computed((): { tone: 'success' | 'warning' | 'neutral'; label: string } => {
@@ -339,7 +349,11 @@ export class AdminDashboardComponent implements OnInit {
 
   readonly formattedBasesReached = computed(() => {
     const data = this.overview();
-    return data ? this.formatNumber(data.bases_reached) : '—';
+    if (!data) {
+      return '—';
+    }
+    const count = Number.isFinite(data.bases_reached) ? data.bases_reached : 0;
+    return this.formatNumber(count);
   });
 
   ngOnInit(): void {
@@ -357,26 +371,52 @@ export class AdminDashboardComponent implements OnInit {
           return of(null);
         }),
       ),
+      realtime:
+        typeof this.adminApi.getAnalyticsRealtime === 'function'
+          ? this.adminApi.getAnalyticsRealtime().pipe(catchError(() => of(null)))
+          : of(null),
+      topContent:
+        typeof this.adminApi.getAnalyticsTopContent === 'function'
+          ? this.adminApi.getAnalyticsTopContent().pipe(catchError(() => of(null)))
+          : of(null),
+      trafficSources:
+        typeof this.adminApi.getAnalyticsTrafficSources === 'function'
+          ? this.adminApi.getAnalyticsTrafficSources().pipe(catchError(() => of(null)))
+          : of(null),
       health: this.adminApi.getSystemHealth().pipe(catchError(() => of(null))),
-    }).subscribe(({ analytics, health }) => {
+    }).subscribe(({ analytics, realtime, topContent, trafficSources, health }) => {
       if (!analytics && !health) {
         this.viewState.set('error');
         return;
       }
 
-      this.overview.set(
-        analytics ?? {
-          visitors_30d: null,
-          realtime_users: null,
-          total_bundles: 0,
-          total_articles: 0,
-          bases_reached: 0,
-          top_contents: [],
-          traffic_sources: [],
-          ga4_available: false,
-          ga4_status_message: 'Telemetria GA4 indisponível no momento.',
-        },
-      );
+      const baseOverview: AdminAnalyticsOverview = analytics ?? {
+        visitors_30d: null,
+        realtime_users: null,
+        total_bundles: 0,
+        total_articles: 0,
+        bases_reached: 0,
+        top_contents: [],
+        traffic_sources: [],
+        ga4_available: false,
+        ga4_status_message: 'Telemetria GA4 indisponível no momento.',
+      };
+
+      this.overview.set({
+        ...baseOverview,
+        realtime_users:
+          realtime && !realtime.degraded
+            ? realtime.active_users
+            : baseOverview.realtime_users,
+        top_contents:
+          topContent && !topContent.degraded && topContent.items.length > 0
+            ? topContent.items
+            : baseOverview.top_contents,
+        traffic_sources:
+          trafficSources && !trafficSources.degraded && trafficSources.items.length > 0
+            ? trafficSources.items
+            : baseOverview.traffic_sources,
+      });
       this.health.set(health);
       this.viewState.set('success');
     });

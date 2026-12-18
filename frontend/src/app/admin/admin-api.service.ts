@@ -184,6 +184,20 @@ export interface AdminImportTeenBasesPayload {
 export interface AdminImportTeenBasesResult {
   readonly created: number;
   readonly updated: number;
+  readonly imported_count?: number;
+  readonly batches?: number;
+  readonly dry_run?: boolean;
+  readonly conflicts?: readonly string[];
+}
+
+interface BackendImportTeenBasesResponse {
+  readonly imported_count?: number;
+  readonly created_count?: number;
+  readonly updated_count?: number;
+  readonly created?: number;
+  readonly updated?: number;
+  readonly batches?: number;
+  readonly dry_run?: boolean;
   readonly conflicts?: readonly string[];
 }
 
@@ -308,9 +322,52 @@ export class AdminApiService {
   }
 
   getAnalyticsOverview(): Observable<AdminAnalyticsOverview> {
-    return this.http.get<AdminAnalyticsOverview>(`${this.baseUrl}/admin/analytics/overview`, {
-      withCredentials: true,
-    });
+    return this.http
+      .get<
+        AdminAnalyticsOverview & {
+          readonly total_bases?: number;
+          readonly degraded?: boolean;
+        }
+      >(`${this.baseUrl}/admin/analytics/overview`, {
+        withCredentials: true,
+      })
+      .pipe(
+        map((res) => ({
+          ...res,
+          bases_reached: res.bases_reached ?? res.total_bases ?? 0,
+          ga4_available:
+            res.ga4_available ?? (res.degraded !== undefined ? !res.degraded : true),
+          top_contents: res.top_contents ?? [],
+          traffic_sources: res.traffic_sources ?? [],
+        })),
+      );
+  }
+
+  getAnalyticsRealtime(): Observable<{ readonly active_users: number; readonly degraded: boolean }> {
+    return this.http.get<{ readonly active_users: number; readonly degraded: boolean }>(
+      `${this.baseUrl}/admin/analytics/realtime`,
+      { withCredentials: true },
+    );
+  }
+
+  getAnalyticsTopContent(): Observable<{
+    readonly items: readonly AdminTopContentItem[];
+    readonly degraded: boolean;
+  }> {
+    return this.http.get<{
+      readonly items: readonly AdminTopContentItem[];
+      readonly degraded: boolean;
+    }>(`${this.baseUrl}/admin/analytics/top-content`, { withCredentials: true });
+  }
+
+  getAnalyticsTrafficSources(): Observable<{
+    readonly items: readonly AdminTrafficSource[];
+    readonly degraded: boolean;
+  }> {
+    return this.http.get<{
+      readonly items: readonly AdminTrafficSource[];
+      readonly degraded: boolean;
+    }>(`${this.baseUrl}/admin/analytics/traffic-sources`, { withCredentials: true });
   }
 
   getSystemHealth(): Observable<AdminSystemHealth> {
@@ -365,11 +422,46 @@ export class AdminApiService {
   }
 
   importDriveFolder(payload: ImportDriveFolderPayload): Observable<ImportDriveFolderResponse> {
-    return this.http.post<ImportDriveFolderResponse>(
-      `${this.baseUrl}/admin/bundles/import-drive-folder`,
-      payload,
-      { withCredentials: true },
-    );
+    return this.http
+      .post<
+        ImportDriveFolderResponse & {
+          readonly lesson_key?: string;
+          readonly year?: number | null;
+          readonly quarter?: number | null;
+          readonly week_number?: number | null;
+          readonly zip_url?: string | null;
+          readonly zip_size_bytes?: number | null;
+          readonly resource_types?: readonly string[];
+          readonly resources?: readonly BundleResource[];
+          readonly thumbnail_url?: string | null;
+        }
+      >(`${this.baseUrl}/admin/bundles/import-drive-folder`, payload, { withCredentials: true })
+      .pipe(
+        map((res) => {
+          if (res?.draft) {
+            return res;
+          }
+          const lessonKey = res?.lesson_key ?? payload.lesson_key ?? '';
+          return {
+            draft: {
+              title: lessonKey ? `Lição ${lessonKey}` : 'Material importado do Drive',
+              description: 'Pacote semanal importado do Google Drive.',
+              lesson_key: lessonKey,
+              year: res?.year ?? null,
+              quarter: res?.quarter ?? null,
+              week_number: res?.week_number ?? null,
+              zip_url: res?.zip_url ?? null,
+              zip_status: res?.zip_url ? 'ready' : 'pending',
+              zip_size_bytes: res?.zip_size_bytes ?? null,
+              resource_types: res?.resource_types ?? [],
+              resources: res?.resources ?? [],
+              thumbnail_url: res?.thumbnail_url ?? null,
+              is_active: false,
+            },
+            warnings: res?.warnings ?? [],
+          };
+        }),
+      );
   }
 
   regenerateBundleZip(id: string): Observable<BundleDetail> {
@@ -505,11 +597,42 @@ export class AdminApiService {
   importTeenBasesBatch(
     payload: AdminImportTeenBasesPayload,
   ): Observable<AdminImportTeenBasesResult> {
-    return this.http.post<AdminImportTeenBasesResult>(
-      `${this.baseUrl}/admin/teen-bases/import`,
-      payload,
-      { withCredentials: true },
-    );
+    const dryRun = Boolean(payload.dry_run);
+    let body: { csv_content?: string; items?: readonly unknown[]; dry_run: boolean };
+
+    if (payload.format === 'json') {
+      const parsed: unknown = JSON.parse(payload.content);
+      const items = Array.isArray(parsed)
+        ? parsed
+        : typeof parsed === 'object' &&
+            parsed !== null &&
+            Array.isArray((parsed as { items?: unknown }).items)
+          ? (parsed as { items: unknown[] }).items
+          : null;
+      if (!items) {
+        throw new Error('JSON inválido: informe uma lista de bases ([...]) ou {"items": [...]}.');
+      }
+      body = { items, dry_run: dryRun };
+    } else {
+      body = { csv_content: payload.content, dry_run: dryRun };
+    }
+
+    return this.http
+      .post<BackendImportTeenBasesResponse>(
+        `${this.baseUrl}/admin/teen-bases/import`,
+        body,
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => ({
+          created: res.created_count ?? res.created ?? 0,
+          updated: res.updated_count ?? res.updated ?? 0,
+          imported_count: res.imported_count,
+          batches: res.batches,
+          dry_run: res.dry_run,
+          conflicts: res.conflicts ?? [],
+        })),
+      );
   }
 
   mergeTeenBases(sourceId: string, targetId: string): Observable<TeenBaseItem> {

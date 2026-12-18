@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { AnalyticsService } from '../../../core/analytics/analytics.service';
 
 const YOUTUBE_ID_PATTERN = /^[a-zA-Z0-9_-]{6,20}$/;
 
@@ -81,6 +82,7 @@ export class VideoFacadeComponent {
   private readonly useFallbackThumb = signal(false);
 
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly analytics = inject(AnalyticsService);
 
   readonly safeVideoId = computed(() => {
     const raw = this.videoId().trim();
@@ -119,5 +121,10 @@ export class VideoFacadeComponent {
     }
     this.activated.set(true);
     this.played.emit(id);
+    this.analytics.trackEvent('video_play', {
+      video_id: id,
+      video_title: this.title(),
+      is_short: this.isShort(),
+    });
   }
 }

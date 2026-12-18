@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
+import { AnalyticsService } from '../analytics/analytics.service';
 
 export type JsonLdPayload = Record<string, unknown>;
 
@@ -36,6 +37,7 @@ export class SeoService {
   private readonly document = inject(DOCUMENT);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
+  private readonly analytics = inject(AnalyticsService);
 
   readonly currentConfig = signal<SeoMetaConfig | null>(null);
 
@@ -83,6 +85,10 @@ export class SeoService {
       this.clearJsonLd();
     } else if (config.jsonLd !== undefined) {
       this.setJsonLd(config.jsonLd);
+    }
+
+    if (!config.noindex && !this.isAdminPath(targetPath)) {
+      this.analytics.trackPageView(canonical, config.title);
     }
   }
 

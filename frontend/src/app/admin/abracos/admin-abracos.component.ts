@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { TeenBaseItem } from '../../core/services/teen-bases.service';
+import { BRAZIL_STATES } from '../../features/abracos/abracos.constants';
 import {
   DataColumn,
   LmdCellDirective,
@@ -63,7 +64,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
         aria-labelledby="quick-inc-heading"
         class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="quick-inc-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
               Incremento Rápido (+1)
@@ -72,9 +73,21 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
               Busque por nome da base, igreja/distrito ou cidade e dispare +1 abraço imediatamente.
             </p>
           </div>
-          <span class="tabular-nums rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]">
-            {{ bases().length }} base(s) carregada(s)
-          </span>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="tabular-nums rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]">
+              {{ bases().length }} base(s) carregada(s)
+            </span>
+            @if (isAdmin()) {
+              <lmd-pill-button
+                data-testid="open-create-base-modal-btn"
+                variant="amber"
+                size="sm"
+                (clicked)="openCreateBaseModal()"
+              >
+                Nova Base Teen
+              </lmd-pill-button>
+            }
+          </div>
         </div>
 
         <div>
@@ -266,70 +279,237 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
             aria-labelledby="import-abracos-heading"
             class="space-y-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
           >
-            <div>
-              <h2 id="import-abracos-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
-                Importador CSV / JSON em Lote
-              </h2>
-              <p class="text-xs text-[var(--text-muted)]">
-                Atualiza bases existentes sem duplicar registros. Simule antes para revisar conflitos.
-              </p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="import-abracos-heading" class="text-lg font-extrabold text-[var(--text-primary)]">
+                  Importador CSV / JSON em Lote
+                </h2>
+                <p class="text-xs text-[var(--text-muted)]">
+                  Atualiza bases existentes sem duplicar registros. Simule antes para revisar conflitos.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="download-csv-template-btn"
+                (click)="downloadCsvTemplate()"
+                class="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--pill-radius)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+              >
+                <lmd-icon name="download" [size]="14" />
+                Modelo CSV
+              </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-              <label for="import-format-select" class="text-xs font-bold text-[var(--text-muted)]">
-                Formato
-              </label>
-              <lmd-select
-                controlId="import-format-select"
-                label="Formato"
-                [options]="importFormatSelectOptions"
-                [value]="importFormat()"
-                (valueChange)="onImportFormatChange($event)"
-              />
-
+            <!-- Dropzone estilizada -->
+            <div
+              data-testid="import-dropzone"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onFileDropped($event)"
+              class="relative rounded-2xl border-2 border-dashed p-5 text-center transition-colors"
+              [class]="
+                importDragging()
+                  ? 'border-[var(--brand-action)] bg-[var(--bg-surface-warm)]'
+                  : 'border-[var(--border-control)] bg-[var(--bg-surface-warm)]/40'
+              "
+            >
               <input
+                #importFileInput
+                id="import-file-input"
                 type="file"
                 accept=".csv,.json,text/csv,application/json"
                 aria-label="Selecionar arquivo CSV ou JSON para importação"
                 (change)="onFileSelected($event)"
-                class="text-xs text-[var(--text-muted)]"
+                class="sr-only"
               />
+
+              @if (importFileName(); as fileName) {
+                <div
+                  data-testid="import-file-summary"
+                  class="flex flex-wrap items-center justify-between gap-3 text-left"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)]/15 text-[var(--brand-action)]"
+                    >
+                      <lmd-icon name="doc" [size]="20" />
+                    </span>
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-extrabold text-[var(--text-primary)]">
+                        {{ fileName }}
+                      </p>
+                      <p class="tabular-nums text-xs text-[var(--text-muted)]">
+                        {{ importFormat().toUpperCase() }}
+                        @if (importFileSizeLabel()) {
+                          · {{ importFileSizeLabel() }}
+                        }
+                        @if (importEstimatedRows() > 0) {
+                          · {{ importEstimatedRows() }} registro(s) detectado(s)
+                        }
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="importFileInput.click()"
+                      class="min-h-[36px] rounded-[var(--pill-radius)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
+                    >
+                      Trocar arquivo
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="clear-import-btn"
+                      (click)="clearImport(importFileInput)"
+                      aria-label="Remover arquivo selecionado"
+                      class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[var(--pill-radius)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--status-danger)] hover:text-[var(--status-danger)]"
+                    >
+                      <lmd-icon name="close" [size]="15" />
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="flex flex-col items-center gap-2">
+                  <span
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--brand-action)]/12 text-[var(--brand-action)]"
+                  >
+                    <lmd-icon name="upload" [size]="20" />
+                  </span>
+                  <p class="text-sm font-bold text-[var(--text-primary)]">
+                    Arraste um arquivo CSV ou JSON aqui
+                  </p>
+                  <p class="text-xs text-[var(--text-muted)]">
+                    Colunas: <code class="font-mono">name, church_or_district, city, state_code, country_code, hugs_count</code>
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="select-import-file-btn"
+                    (click)="importFileInput.click()"
+                    class="mt-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--pill-radius)] border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 text-xs font-extrabold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-warm)]"
+                  >
+                    <lmd-icon name="upload" [size]="14" />
+                    Selecionar arquivo
+                  </button>
+                </div>
+              }
             </div>
 
-            <div>
-              <label for="import-content-input" class="sr-only">Conteúdo CSV ou JSON</label>
-              <textarea
-                id="import-content-input"
-                data-testid="import-content-input"
-                rows="5"
-                [value]="importContent()"
-                (input)="onImportContentInput($event)"
-                placeholder="name,church_or_district,city,state_code,country_code,hugs_count"
-                class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--text-primary)]"
-              ></textarea>
+            <!-- Barra de formato + alternância do editor bruto -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <label for="import-format-select" class="text-xs font-bold text-[var(--text-muted)]">
+                  Formato
+                </label>
+                <lmd-select
+                  controlId="import-format-select"
+                  label="Formato"
+                  [options]="importFormatSelectOptions"
+                  [value]="importFormat()"
+                  (valueChange)="onImportFormatChange($event)"
+                />
+              </div>
+
+              @if (importFileName()) {
+                <button
+                  type="button"
+                  data-testid="toggle-raw-editor-btn"
+                  (click)="importShowRawEditor.set(!importShowRawEditor())"
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <lmd-icon [name]="importShowRawEditor() ? 'eye-off' : 'eye'" [size]="14" />
+                  {{ importShowRawEditor() ? 'Ocultar conteúdo bruto' : 'Ver / editar conteúdo bruto' }}
+                </button>
+              } @else if (importEstimatedRows() > 0) {
+                <span class="tabular-nums text-xs font-semibold text-[var(--text-muted)]">
+                  {{ importEstimatedRows() }} registro(s) no texto
+                </span>
+              }
             </div>
+
+            @if (!importFileName() || importShowRawEditor()) {
+              <div>
+                <label for="import-content-input" class="sr-only">Conteúdo CSV ou JSON</label>
+                <textarea
+                  id="import-content-input"
+                  data-testid="import-content-input"
+                  rows="5"
+                  [value]="importContent()"
+                  (input)="onImportContentInput($event)"
+                  placeholder="Ou cole diretamente aqui:&#10;name,church_or_district,city,state_code,country_code,hugs_count&#10;Base Alfa,Igreja Central,Campinas,SP,BR,3"
+                  class="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-3 font-mono text-xs text-[var(--text-primary)]"
+                ></textarea>
+              </div>
+            }
+
+            @if (importError(); as errMsg) {
+              <div
+                role="alert"
+                data-testid="import-error-alert"
+                class="flex items-start gap-2.5 rounded-xl border border-[var(--status-danger)] bg-[var(--status-danger)]/8 p-3 text-xs text-[var(--status-danger)]"
+              >
+                <lmd-icon name="alert" [size]="16" class="mt-0.5 shrink-0" />
+                <p class="font-semibold leading-relaxed">{{ errMsg }}</p>
+              </div>
+            }
 
             @if (importPreview(); as preview) {
-              <div class="space-y-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-3 text-xs">
-                <p class="tabular-nums font-bold text-[var(--text-primary)]">
-                  Preview: {{ preview.created }} criação(ões) · {{ preview.updated }} atualização(ões)
-                </p>
+              <div
+                data-testid="import-preview-card"
+                class="space-y-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] p-4 text-xs"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="font-extrabold text-[var(--text-primary)]">
+                    {{ preview.dry_run === false ? 'Importação aplicada' : 'Resultado da simulação (preview)' }}
+                  </p>
+                  @if (preview.batches) {
+                    <span class="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--text-muted)]">
+                      {{ preview.batches }} lote(s)
+                    </span>
+                  }
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                    <span class="block text-[11px] text-[var(--text-muted)]">Novas bases</span>
+                    <strong class="tabular-nums text-base font-extrabold text-[var(--text-primary)]">
+                      {{ preview.created }}
+                    </strong>
+                  </div>
+                  <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                    <span class="block text-[11px] text-[var(--text-muted)]">Atualizações</span>
+                    <strong class="tabular-nums text-base font-extrabold text-[var(--text-primary)]">
+                      {{ preview.updated }}
+                    </strong>
+                  </div>
+                  <div class="col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 sm:col-span-1">
+                    <span class="block text-[11px] text-[var(--text-muted)]">Total processado</span>
+                    <strong class="tabular-nums text-base font-extrabold text-[var(--text-primary)]">
+                      {{ preview.imported_count ?? (preview.created + preview.updated) }}
+                    </strong>
+                  </div>
+                </div>
+
                 @if (preview.conflicts && preview.conflicts.length > 0) {
-                  <ul class="list-disc space-y-1 pl-4 text-[var(--status-warning)]">
-                    @for (conflict of preview.conflicts; track conflict) {
-                      <li>{{ conflict }}</li>
-                    }
-                  </ul>
+                  <div class="space-y-1.5">
+                    <p class="tabular-nums font-bold text-[var(--status-warning)]">
+                      Conflitos / atualizações detectadas ({{ preview.conflicts.length }})
+                    </p>
+                    <ul class="max-h-44 list-disc space-y-1 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 pl-6 text-[var(--status-warning)]">
+                      @for (conflict of preview.conflicts; track conflict) {
+                        <li>{{ conflict }}</li>
+                      }
+                    </ul>
+                  </div>
                 }
               </div>
             }
 
-            <div class="flex flex-wrap gap-3">
+            <div class="flex flex-wrap items-center gap-3">
               <lmd-pill-button
                 data-testid="preview-import-btn"
                 variant="ghost"
                 size="sm"
-                [disabled]="!importContent().trim()"
+                [disabled]="!importContent().trim() || importingCommit()"
                 [loading]="importingPreview()"
                 (clicked)="runImport(true)"
               >
@@ -340,7 +520,7 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
                 data-testid="commit-import-btn"
                 variant="amber"
                 size="sm"
-                [disabled]="!importContent().trim()"
+                [disabled]="!importContent().trim() || importingPreview()"
                 [loading]="importingCommit()"
                 (clicked)="runImport(false)"
               >
@@ -486,6 +666,168 @@ type RequestStatusTab = 'pending' | 'used' | 'archived';
           </div>
         </div>
       </lmd-modal>
+
+      <!-- Modal para cadastro manual de Nova Base Teen -->
+      <lmd-modal
+        [open]="createBaseModalOpen()"
+        (openChange)="createBaseModalOpen.set($event)"
+        title="Registrar Nova Base Teen"
+        description="Cadastre uma base individual com os dados institucionais completos (zero PII)."
+        size="md"
+      >
+        <form
+          data-testid="create-base-form"
+          (submit)="submitCreateBase($event)"
+          novalidate
+          class="space-y-4"
+        >
+          @if (createBaseError(); as errMsg) {
+            <div
+              role="alert"
+              data-testid="create-base-error"
+              class="flex items-start gap-2 rounded-xl border border-[var(--status-danger)] bg-[var(--status-danger)]/8 p-3 text-xs font-semibold text-[var(--status-danger)]"
+            >
+              <lmd-icon name="alert" [size]="15" class="mt-0.5 shrink-0" />
+              <span>{{ errMsg }}</span>
+            </div>
+          }
+
+          <div class="space-y-1">
+            <label for="create-base-name" class="text-xs font-bold text-[var(--text-primary)]">
+              Nome da Base Teen <span aria-hidden="true" class="text-[var(--status-danger)]">*</span>
+            </label>
+            <input
+              id="create-base-name"
+              data-testid="create-base-name"
+              type="text"
+              maxlength="120"
+              [value]="createBaseName()"
+              (input)="createBaseName.set($any($event.target).value); createBaseError.set(null)"
+              placeholder="Ex.: Base Esquadrão em Ação"
+              class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label for="create-base-church" class="text-xs font-bold text-[var(--text-primary)]">
+              Igreja ou Distrito (opcional)
+            </label>
+            <input
+              id="create-base-church"
+              data-testid="create-base-church"
+              type="text"
+              maxlength="150"
+              [value]="createBaseChurch()"
+              (input)="createBaseChurch.set($any($event.target).value)"
+              placeholder="Ex.: Igreja de Abaeté"
+              class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1">
+              <label for="create-base-city" class="text-xs font-bold text-[var(--text-primary)]">
+                Cidade <span aria-hidden="true" class="text-[var(--status-danger)]">*</span>
+              </label>
+              <input
+                id="create-base-city"
+                data-testid="create-base-city"
+                type="text"
+                maxlength="100"
+                [value]="createBaseCity()"
+                (input)="createBaseCity.set($any($event.target).value); createBaseError.set(null)"
+                placeholder="Ex.: Salvador"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label for="create-base-country" class="text-xs font-bold text-[var(--text-primary)]">
+                País (ISO) <span aria-hidden="true" class="text-[var(--status-danger)]">*</span>
+              </label>
+              <input
+                id="create-base-country"
+                data-testid="create-base-country"
+                type="text"
+                maxlength="2"
+                [value]="createBaseCountry()"
+                (input)="onCreateCountryInput($event)"
+                placeholder="BR"
+                class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm uppercase text-[var(--text-primary)]"
+              />
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="space-y-1">
+              <label for="create-base-state" class="text-xs font-bold text-[var(--text-primary)]">
+                @if (isCreateBrazil()) {
+                  UF <span aria-hidden="true" class="text-[var(--status-danger)]">*</span>
+                } @else {
+                  Estado / Região (opcional)
+                }
+              </label>
+              @if (isCreateBrazil()) {
+                <lmd-select
+                  controlId="create-base-state"
+                  data-testid="create-base-state"
+                  label="UF"
+                  placeholder="Selecione a UF..."
+                  [options]="ufSelectOptions"
+                  [value]="createBaseState()"
+                  (valueChange)="createBaseState.set($event); createBaseError.set(null)"
+                />
+              } @else {
+                <input
+                  id="create-base-state"
+                  data-testid="create-base-state"
+                  type="text"
+                  maxlength="20"
+                  [value]="createBaseState()"
+                  (input)="createBaseState.set($any($event.target).value)"
+                  placeholder="Ex.: Lisboa, FL"
+                  class="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+                />
+              }
+            </div>
+
+            <div class="space-y-1">
+              <label for="create-base-hugs" class="text-xs font-bold text-[var(--text-primary)]">
+                Abraços iniciais
+              </label>
+              <input
+                id="create-base-hugs"
+                data-testid="create-base-hugs"
+                type="number"
+                min="0"
+                step="1"
+                [value]="createBaseHugs()"
+                (input)="onCreateHugsInput($event)"
+                class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-end gap-3 pt-2">
+            <button
+              type="button"
+              (click)="createBaseModalOpen.set(false)"
+              class="min-h-[44px] rounded-[var(--pill-radius)] border border-[var(--border-control)] px-5 text-sm font-bold text-[var(--text-primary)]"
+            >
+              Cancelar
+            </button>
+            <lmd-pill-button
+              type="submit"
+              data-testid="submit-create-base-btn"
+              variant="amber"
+              size="sm"
+              [loading]="creatingBase()"
+            >
+              Registrar Base
+            </lmd-pill-button>
+          </div>
+        </form>
+      </lmd-modal>
     </section>
   `,
 })
@@ -536,9 +878,61 @@ export class AdminAbracosComponent implements OnInit {
 
   readonly importFormat = signal<'csv' | 'json'>('csv');
   readonly importContent = signal<string>('');
+  readonly importFileName = signal<string | null>(null);
+  readonly importFileSizeBytes = signal<number | null>(null);
+  readonly importDragging = signal<boolean>(false);
+  readonly importShowRawEditor = signal<boolean>(false);
+  readonly importError = signal<string | null>(null);
   readonly importPreview = signal<AdminImportTeenBasesResult | null>(null);
   readonly importingPreview = signal<boolean>(false);
   readonly importingCommit = signal<boolean>(false);
+
+  readonly importFileSizeLabel = computed<string | null>(() => {
+    const bytes = this.importFileSizeBytes();
+    if (bytes === null) return null;
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  });
+
+  readonly importEstimatedRows = computed<number>(() => {
+    const raw = this.importContent().trim();
+    if (!raw) return 0;
+    if (this.importFormat() === 'json') {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.length;
+        if (
+          typeof parsed === 'object' &&
+          parsed !== null &&
+          Array.isArray((parsed as { items?: unknown }).items)
+        ) {
+          return (parsed as { items: unknown[] }).items.length;
+        }
+      } catch {
+        return 0;
+      }
+      return 0;
+    }
+    const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0);
+    return Math.max(0, lines.length - 1);
+  });
+
+  readonly ufSelectOptions: readonly LmdSelectOption[] = [
+    { value: '', label: 'Selecione a UF...' },
+    ...BRAZIL_STATES.map((s) => ({ value: s.code, label: `${s.code} — ${s.name}` })),
+  ];
+  private readonly validBrUfs = new Set<string>(BRAZIL_STATES.map((s) => s.code));
+
+  readonly createBaseModalOpen = signal<boolean>(false);
+  readonly createBaseName = signal<string>('');
+  readonly createBaseChurch = signal<string>('');
+  readonly createBaseCity = signal<string>('');
+  readonly createBaseCountry = signal<string>('BR');
+  readonly createBaseState = signal<string>('');
+  readonly createBaseHugs = signal<number>(1);
+  readonly createBaseError = signal<string | null>(null);
+  readonly creatingBase = signal<boolean>(false);
+  readonly isCreateBrazil = computed(() => this.createBaseCountry().trim().toUpperCase() === 'BR');
 
   readonly mergeSourceId = signal<string>('');
   readonly mergeTargetId = signal<string>('');
@@ -606,7 +1000,7 @@ export class AdminAbracosComponent implements OnInit {
     this.basesLoading.set(true);
     this.basesErrorCode.set(null);
     this.basesSubscription?.unsubscribe();
-    this.basesSubscription = this.adminApi.listTeenBases({ limit: 500 }).subscribe({
+    this.basesSubscription = this.adminApi.listTeenBases({ limit: 2000 }).subscribe({
       next: (res) => {
         this.bases.set(res.items ?? []);
         this.basesLoading.set(false);
@@ -721,61 +1115,134 @@ export class AdminAbracosComponent implements OnInit {
     ) as 'csv' | 'json';
     this.importFormat.set(val);
     this.importPreview.set(null);
+    this.importError.set(null);
   }
 
   onImportContentInput(event: Event): void {
     this.importContent.set((event.target as HTMLTextAreaElement).value);
     this.importPreview.set(null);
+    this.importError.set(null);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.importDragging.set(true);
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.importDragging.set(false);
+  }
+
+  onFileDropped(event: DragEvent): void {
+    event.preventDefault();
+    this.importDragging.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.loadImportFile(file);
+    }
   }
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    if (file.name.endsWith('.json')) {
+    this.loadImportFile(file);
+  }
+
+  private loadImportFile(file: File): void {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.json')) {
       this.importFormat.set('json');
-    } else if (file.name.endsWith('.csv')) {
+    } else if (lower.endsWith('.csv')) {
       this.importFormat.set('csv');
     }
+    this.importFileName.set(file.name);
+    this.importFileSizeBytes.set(file.size);
+    this.importShowRawEditor.set(false);
+    this.importError.set(null);
     void file.text().then((content) => {
-      this.importContent.set(content);
+      this.importContent.set(content.replace(/^\uFEFF/, ''));
       this.importPreview.set(null);
     });
+  }
+
+  clearImport(fileInput?: HTMLInputElement): void {
+    this.importContent.set('');
+    this.importFileName.set(null);
+    this.importFileSizeBytes.set(null);
+    this.importShowRawEditor.set(false);
+    this.importPreview.set(null);
+    this.importError.set(null);
+    if (fileInput) {
+      fileInput.value = '';
+    }
+  }
+
+  downloadCsvTemplate(): void {
+    const sample = [
+      'name,church_or_district,city,state_code,country_code,hugs_count',
+      'Base Alfa,Igreja Central,Campinas,SP,BR,3',
+      'Adolescentes de Tomar,Distrito de Santarém,Tomar,,PT,1',
+    ].join('\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'modelo_abracos_lamed.csv';
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   runImport(dryRun: boolean): void {
     const content = this.importContent().trim();
     if (!content) return;
+    this.importError.set(null);
     if (dryRun) {
       this.importingPreview.set(true);
     } else {
       this.importingCommit.set(true);
     }
 
-    this.adminApi
-      .importTeenBasesBatch({
+    let request$: ReturnType<AdminApiService['importTeenBasesBatch']>;
+    try {
+      request$ = this.adminApi.importTeenBasesBatch({
         format: this.importFormat(),
         content,
         dry_run: dryRun,
-      })
-      .subscribe({
-        next: (result) => {
-          this.importingPreview.set(false);
-          this.importingCommit.set(false);
-          this.importPreview.set(result);
-          if (!dryRun) {
-            this.toast.success(
-              `Importação concluída: ${result.created} criada(s), ${result.updated} atualizada(s).`,
-            );
-            this.loadBases();
-          }
-        },
-        error: () => {
-          this.importingPreview.set(false);
-          this.importingCommit.set(false);
-          this.toast.danger('Erro ao processar importação em lote.', { durationMs: 0 });
-        },
       });
+    } catch (err) {
+      this.importingPreview.set(false);
+      this.importingCommit.set(false);
+      const msg = err instanceof Error ? err.message : 'Conteúdo inválido para importação.';
+      this.importError.set(msg);
+      this.toast.danger(msg, { durationMs: 0 });
+      return;
+    }
+
+    request$.subscribe({
+      next: (result) => {
+        this.importingPreview.set(false);
+        this.importingCommit.set(false);
+        this.importPreview.set(result);
+        if (!dryRun) {
+          this.toast.success(
+            `Importação concluída: ${result.created} criada(s), ${result.updated} atualizada(s).`,
+          );
+          this.loadBases();
+        }
+      },
+      error: (err: unknown) => {
+        this.importingPreview.set(false);
+        this.importingCommit.set(false);
+        const detail =
+          err instanceof HttpErrorResponse && typeof err.error?.detail === 'string'
+            ? err.error.detail
+            : 'Erro ao processar importação em lote.';
+        this.importError.set(detail);
+        this.toast.danger(detail, { durationMs: 0 });
+      },
+    });
   }
 
   onMergeSourceChange(input: string | Event): void {
@@ -811,6 +1278,99 @@ export class AdminAbracosComponent implements OnInit {
         this.toast.danger('Erro ao executar mesclagem das bases.', { durationMs: 0 });
       },
     });
+  }
+
+  openCreateBaseModal(): void {
+    this.createBaseName.set('');
+    this.createBaseChurch.set('');
+    this.createBaseCity.set('');
+    this.createBaseCountry.set('BR');
+    this.createBaseState.set('');
+    this.createBaseHugs.set(1);
+    this.createBaseError.set(null);
+    this.createBaseModalOpen.set(true);
+  }
+
+  onCreateCountryInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value.trim().toUpperCase().slice(0, 2);
+    this.createBaseCountry.set(raw);
+    if (raw === 'BR' && !this.validBrUfs.has(this.createBaseState().trim().toUpperCase())) {
+      this.createBaseState.set('');
+    }
+    this.createBaseError.set(null);
+  }
+
+  onCreateHugsInput(event: Event): void {
+    const parsed = Number.parseInt((event.target as HTMLInputElement).value, 10);
+    this.createBaseHugs.set(Number.isNaN(parsed) || parsed < 0 ? 0 : parsed);
+    this.createBaseError.set(null);
+  }
+
+  submitCreateBase(event: Event): void {
+    event.preventDefault();
+    if (this.creatingBase()) return;
+
+    const name = this.createBaseName().trim();
+    const church = this.createBaseChurch().trim();
+    const city = this.createBaseCity().trim();
+    const country = this.createBaseCountry().trim().toUpperCase();
+    const state = this.createBaseState().trim().toUpperCase();
+    const hugs = Math.max(0, Math.trunc(this.createBaseHugs()));
+
+    if (!name) {
+      this.createBaseError.set('Informe o nome da Base Teen.');
+      return;
+    }
+    if (!city) {
+      this.createBaseError.set('Informe a cidade da base.');
+      return;
+    }
+    if (!/^[A-Z]{2}$/.test(country)) {
+      this.createBaseError.set('Informe um código ISO de país com 2 letras (ex.: BR, PT, US).');
+      return;
+    }
+    if (country === 'BR' && !this.validBrUfs.has(state)) {
+      this.createBaseError.set('Selecione uma das 27 UFs brasileiras.');
+      return;
+    }
+
+    this.createBaseError.set(null);
+    this.creatingBase.set(true);
+
+    const item = {
+      name,
+      ...(church ? { church_or_district: church } : {}),
+      city,
+      ...(state ? { state_code: state } : {}),
+      country_code: country,
+      hugs_count: hugs,
+      is_active: true,
+    };
+
+    this.adminApi
+      .importTeenBasesBatch({
+        format: 'json',
+        content: JSON.stringify([item]),
+        dry_run: false,
+      })
+      .subscribe({
+        next: (res) => {
+          this.creatingBase.set(false);
+          this.createBaseModalOpen.set(false);
+          const action = res.updated > 0 && res.created === 0 ? 'atualizada' : 'registrada';
+          this.toast.success(`Base ${name} ${action} com sucesso!`);
+          this.loadBases();
+        },
+        error: (err: unknown) => {
+          this.creatingBase.set(false);
+          const detail =
+            err instanceof HttpErrorResponse && typeof err.error?.detail === 'string'
+              ? err.error.detail
+              : 'Não foi possível registrar a base teen.';
+          this.createBaseError.set(detail);
+          this.toast.danger(detail, { durationMs: 0 });
+        },
+      });
   }
 
   formatDate(iso?: string | null): string {
