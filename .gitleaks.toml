@@ -5,9 +5,8 @@ useDefault = true
 
 [[allowlists]]
 description = "Firebase Client Web API Key pública (client-side por design, incluindo histórico v1)"
-regexTarget = "line"
 regexes = [
-  '''AIzaSyA-O5OuinkLc_''',
+  '''AIzaSyA-O5OuinkLc_Jjh2H66SAMvASSMLjn-Ew''',
 ]
 
 [[allowlists]]
