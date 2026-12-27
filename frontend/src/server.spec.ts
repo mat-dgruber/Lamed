@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import {
   CONTENT_SECURITY_POLICY,
   getAllowedHosts,
+  getBackendOrigin,
   MAX_PROXY_BODY_BYTES,
   proxyToBackend,
   stripTrackingParams,
@@ -112,14 +113,27 @@ describe('SSR Server Proxy & Security', () => {
     expect(errorSpy).toHaveBeenCalled();
   });
 
-  it('includes localhost and production domains in getAllowedHosts()', () => {
+  it('includes localhost, custom domain, App Hosting and Cloud Run hosts in getAllowedHosts()', () => {
     const hosts = getAllowedHosts();
     expect(hosts).toContain('localhost');
     expect(hosts).toContain('127.0.0.1');
     expect(hosts).toContain('lamed148.com.br');
+    expect(hosts).toContain('www.lamed148.com.br');
+    expect(hosts).toContain('lamed-frontend--lamed-148.us-central1.hosted.app');
+    expect(hosts).toContain('lamed-frontend-957958728332.us-central1.run.app');
+
+    process.env['NG_ALLOWED_HOSTS'] = '   ';
+    expect(getAllowedHosts()).toContain('lamed148.com.br');
 
     process.env['NG_ALLOWED_HOSTS'] = 'preview.lamed148.com.br, localhost';
     expect(getAllowedHosts()).toEqual(['preview.lamed148.com.br', 'localhost']);
+  });
+
+  it('returns default production origin and strips trailing slashes in getBackendOrigin()', () => {
+    expect(getBackendOrigin()).toBe('https://lamed-backend-oodcsi22wa-rj.a.run.app');
+
+    process.env['BACKEND_ORIGIN'] = 'https://api.example.com///';
+    expect(getBackendOrigin()).toBe('https://api.example.com');
   });
 
   it('allows Adobe Typekit (Caecilia) stylesheets and fonts in Content-Security-Policy', () => {
@@ -129,10 +143,20 @@ describe('SSR Server Proxy & Security', () => {
     expect(CONTENT_SECURITY_POLICY).toContain("font-src 'self' https: data:");
   });
 
-  it('allows only the Firebase Identity Toolkit endpoint in connect-src for admin login', () => {
+  it('allows Firebase Auth, Analytics, PostHog and VLibras endpoints in Content-Security-Policy', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
     expect(CONTENT_SECURITY_POLICY).toContain(
       "connect-src 'self' https://identitytoolkit.googleapis.com",
     );
-    expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
+    expect(CONTENT_SECURITY_POLICY).toContain('https://www.google-analytics.com');
+    expect(CONTENT_SECURITY_POLICY).toContain('https://us.i.posthog.com');
+    expect(CONTENT_SECURITY_POLICY).toContain('https://us-assets.i.posthog.com');
+    expect(CONTENT_SECURITY_POLICY).toContain('https://vlibras.gov.br');
+    expect(CONTENT_SECURITY_POLICY).toContain('https://*.vlibras.gov.br');
+    expect(CONTENT_SECURITY_POLICY).toContain(
+      'frame-src https://www.youtube-nocookie.com https://vlibras.gov.br https://*.vlibras.gov.br',
+    );
+    expect(CONTENT_SECURITY_POLICY).toContain("worker-src 'self' blob:");
+    expect(CONTENT_SECURITY_POLICY).toContain("'wasm-unsafe-eval'");
   });
 });

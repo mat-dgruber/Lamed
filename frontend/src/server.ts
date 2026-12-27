@@ -269,8 +269,9 @@ export interface CreateAppOptions {
   };
 }
 
+// TODO(csp): restringir https://cdn.jsdelivr.net ao prefixo exato do redirect 302 do VLibras após validar na aba Network em produção.
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; img-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net; font-src 'self' https: data:; connect-src 'self' https://identitytoolkit.googleapis.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net blob: data:; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+  "default-src 'self'; img-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://us-assets.i.posthog.com https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net; font-src 'self' https: data:; connect-src 'self' https://identitytoolkit.googleapis.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://us.i.posthog.com https://us-assets.i.posthog.com https://vlibras.gov.br https://*.vlibras.gov.br https://cdn.jsdelivr.net blob: data:; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com https://vlibras.gov.br https://*.vlibras.gov.br; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 export function createApp(options: CreateAppOptions = {}): express.Express {
   const serverDistFolder = dirname(fileURLToPath(import.meta.url));
