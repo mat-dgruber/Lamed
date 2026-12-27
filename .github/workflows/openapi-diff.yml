@@ -22,10 +22,14 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if git cat-file -e "origin/${BASE_REF}:docs/api/openapi.json" 2>/dev/null; then
+          if ! git rev-parse --verify "origin/${BASE_REF}" >/dev/null 2>&1; then
+            echo "::warning::Branch base origin/${BASE_REF} não encontrada; openapi-diff ignorado."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "origin/${BASE_REF}:docs/api/openapi.json" 2>/dev/null; then
             git show "origin/${BASE_REF}:docs/api/openapi.json" > openapi.base.json
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
+            echo "::warning::docs/api/openapi.json não existe em origin/${BASE_REF}; openapi-diff ignorado."
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Detecta breaking changes (oasdiff)
