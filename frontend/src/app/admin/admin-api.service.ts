@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, Injectable, inject, signal } from '@angular/core';
 import { catchError, map, Observable, of, tap } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from '../core/services/api.utils';
+import { DEFAULT_VERTICAL, type Vertical } from '../core/models/vertical.model';
 import {
   ArticleDetail,
   ArticleListParams,
@@ -87,11 +88,13 @@ export interface AdminBundleUpsertPayload {
   readonly article_url?: string | null;
   readonly related_video_urls?: readonly string[];
   readonly is_active: boolean;
+  readonly vertical?: Vertical;
 }
 
 export interface ImportDriveFolderPayload {
   readonly folder_id_or_url: string;
   readonly lesson_key?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface ImportDriveFolderDraft {
@@ -109,6 +112,7 @@ export interface ImportDriveFolderDraft {
   readonly zip_size_bytes?: number | null;
   readonly resource_types: readonly string[];
   readonly resources: readonly BundleResource[];
+  readonly vertical?: Vertical;
 }
 
 export interface ImportDriveFolderResponse {
@@ -136,6 +140,7 @@ export interface AdminArticleUpsertPayload {
   readonly tags: readonly string[];
   readonly highlights?: readonly string[];
   readonly is_active: boolean;
+  readonly vertical?: Vertical;
 }
 
 export interface UploadImageResponse {
@@ -434,6 +439,7 @@ export class AdminApiService {
           readonly resource_types?: readonly string[];
           readonly resources?: readonly BundleResource[];
           readonly thumbnail_url?: string | null;
+          readonly vertical?: Vertical;
         }
       >(`${this.baseUrl}/admin/bundles/import-drive-folder`, payload, { withCredentials: true })
       .pipe(
@@ -456,6 +462,7 @@ export class AdminApiService {
               resource_types: res?.resource_types ?? [],
               resources: res?.resources ?? [],
               thumbnail_url: res?.thumbnail_url ?? null,
+              vertical: res?.vertical ?? payload.vertical ?? DEFAULT_VERTICAL,
               is_active: false,
             },
             warnings: res?.warnings ?? [],
@@ -536,7 +543,7 @@ export class AdminApiService {
 
   updateVideo(
     id: string,
-    payload: Partial<Pick<VideoItem, 'lesson_key' | 'is_active' | 'quarter_key'>>,
+    payload: Partial<Pick<VideoItem, 'lesson_key' | 'is_active' | 'quarter_key' | 'vertical'>>,
   ): Observable<VideoItem> {
     return this.http.patch<VideoItem>(
       `${this.baseUrl}/admin/videos/${encodeURIComponent(id)}`,

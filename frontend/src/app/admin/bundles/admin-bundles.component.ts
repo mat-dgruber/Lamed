@@ -41,12 +41,21 @@ import {
   AdminBundleUpsertPayload,
   AdminPublishFilter,
 } from '../admin-api.service';
+import {
+  AdminVerticalFilter,
+  getVerticalLabel,
+  resolveVertical,
+  VERTICAL_FILTER_OPTIONS,
+  VERTICAL_SELECT_OPTIONS,
+} from '../admin-vertical.utils';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 
 interface BundleFormState {
   id: string | null;
   title: string;
   description: string;
   lesson_key: string;
+  vertical: Vertical;
   year: number | null;
   quarter: number | null;
   week_number: number | null;
@@ -66,6 +75,7 @@ function createEmptyBundleForm(): BundleFormState {
     title: '',
     description: '',
     lesson_key: '',
+    vertical: DEFAULT_VERTICAL,
     year: new Date().getFullYear(),
     quarter: null,
     week_number: null,
@@ -157,22 +167,42 @@ function extractYoutubeVideoId(raw: string): string {
             />
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
-            @for (filter of statusFilters(); track filter.id) {
-              <button
-                type="button"
-                [attr.aria-pressed]="statusFilter() === filter.id"
-                (click)="setStatusFilter(filter.id)"
-                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
-                [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
-                [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
-              >
-                {{ filter.label }} {{ filter.count }}
-              </button>
-            }
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar por vertical">
+              @for (vf of verticalFilters; track vf.id) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="verticalFilter() === vf.id"
+                  (click)="setVerticalFilter(vf.id)"
+                  class="min-h-[38px] rounded-full border px-3 text-xs font-extrabold transition-colors"
+                  [class.bg-[var(--brand-action)]]="verticalFilter() === vf.id"
+                  [class.text-[var(--text-on-action)]]="verticalFilter() === vf.id"
+                  [class.border-[var(--brand-action)]]="verticalFilter() === vf.id"
+                  [class.border-[var(--border-control)]]="verticalFilter() !== vf.id"
+                  [class.text-[var(--text-primary)]]="verticalFilter() !== vf.id"
+                >
+                  {{ vf.label }}
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
+              @for (filter of statusFilters(); track filter.id) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="statusFilter() === filter.id"
+                  (click)="setStatusFilter(filter.id)"
+                  class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
+                  [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
+                  [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
+                  [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
+                  [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
+                  [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
+                >
+                  {{ filter.label }} {{ filter.count }}
+                </button>
+              }
+            </div>
           </div>
         </section>
 
@@ -209,6 +239,18 @@ function extractYoutubeVideoId(raw: string): string {
                 <span class="text-[11px] opacity-75">· Sem vídeo</span>
               }
             </div>
+          </ng-template>
+
+          <ng-template lmdCell="vertical" let-bundle>
+            <span
+              class="inline-flex rounded-full border bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-[11px] font-bold"
+              [class.border-[var(--border-strong)]]="bundle.vertical === 'exploradores'"
+              [class.text-[var(--text-primary)]]="bundle.vertical === 'exploradores'"
+              [class.border-[var(--border-subtle)]]="bundle.vertical !== 'exploradores'"
+              [class.text-[var(--text-muted)]]="bundle.vertical !== 'exploradores'"
+            >
+              {{ resolveVerticalLabel(bundle.vertical) }}
+            </span>
           </ng-template>
 
           <ng-template lmdCell="status" let-bundle>
@@ -328,7 +370,7 @@ function extractYoutubeVideoId(raw: string): string {
           </p>
 
           <div class="mt-4 grid gap-3 md:grid-cols-12">
-            <div class="md:col-span-6">
+            <div class="md:col-span-5">
               <label for="drive-folder-url" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                 URL ou ID da pasta do Drive
               </label>
@@ -342,9 +384,9 @@ function extractYoutubeVideoId(raw: string): string {
               />
             </div>
 
-            <div class="md:col-span-3">
+            <div class="md:col-span-2">
               <label for="drive-lesson-key" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
-                Código da lição (opcional)
+                Código da lição
               </label>
               <input
                 id="drive-lesson-key"
@@ -353,6 +395,19 @@ function extractYoutubeVideoId(raw: string): string {
                 (ngModelChange)="driveLessonKeyInput.set($event)"
                 placeholder="2026-Q4-L10"
                 class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="drive-vertical" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                Público / Vertical
+              </label>
+              <lmd-select
+                controlId="drive-vertical"
+                label="Público / Vertical"
+                [options]="verticalSelectOptions"
+                [ngModel]="driveVertical()"
+                (ngModelChange)="driveVertical.set($event)"
               />
             </div>
 
@@ -404,7 +459,7 @@ function extractYoutubeVideoId(raw: string): string {
             <div class="space-y-5">
             <section id="dados" class="scroll-mt-20 space-y-5 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
               <h2 class="text-lg font-extrabold text-[var(--text-primary)]">Dados do Material</h2>
-              <div class="grid gap-4 md:grid-cols-2">
+              <div class="grid gap-4 md:grid-cols-3">
                 <div>
                   <label for="bundle-title" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                     Título do Material *
@@ -432,6 +487,20 @@ function extractYoutubeVideoId(raw: string): string {
                     (ngModelChange)="patchForm('lesson_key', $event)"
                     placeholder="2026-Q4-L10"
                     class="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div>
+                  <label for="bundle-vertical" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Público / Vertical *
+                  </label>
+                  <lmd-select
+                    controlId="bundle-vertical"
+                    name="vertical"
+                    label="Público / Vertical"
+                    [options]="verticalSelectOptions"
+                    [ngModel]="form().vertical"
+                    (ngModelChange)="patchForm('vertical', $event)"
                   />
                 </div>
               </div>
@@ -836,8 +905,11 @@ export class AdminBundlesComponent implements OnInit {
     { id: 'recursos', label: 'Recursos do kit' },
     { id: 'perigo', label: 'Zona de perigo' },
   ];
+  readonly verticalFilters = VERTICAL_FILTER_OPTIONS;
+  readonly verticalSelectOptions = VERTICAL_SELECT_OPTIONS;
   readonly columns: readonly DataColumn<BundleSummary>[] = [
     { id: 'title', header: 'Material / Lição', sortable: true, value: (b) => b.title },
+    { id: 'vertical', header: 'Público', sortable: true, value: (b) => getVerticalLabel(b.vertical) },
     { id: 'status', header: 'Status', sortable: true, value: (b) => (b.is_active ? 'Ativo' : 'Rascunho') },
     { id: 'zip', header: 'Pacote .ZIP', sortable: true, value: (b) => (b.zip_url ? 'ZIP Pronto' : 'Sem ZIP') },
     { id: 'resources', header: 'Recursos', sortable: true, align: 'end', value: (b) => b.resource_types.length },
@@ -848,7 +920,9 @@ export class AdminBundlesComponent implements OnInit {
     bundle.year && bundle.quarter ? `${bundle.year} · T${bundle.quarter}` : 'Sem trimestre';
   readonly selectedIds = signal<readonly string[]>([]);
   readonly sort = signal<SortState | null>(null);
-  readonly resetKey = computed(() => `${this.searchQuery()}|${this.statusFilter()}`);
+  readonly resetKey = computed(
+    () => `${this.searchQuery()}|${this.verticalFilter()}|${this.statusFilter()}`,
+  );
   readonly bulkResult = signal<BulkResult | null>(null);
   private lastBulkActive = true;
   private bulkBusy = false;
@@ -877,6 +951,7 @@ export class AdminBundlesComponent implements OnInit {
   readonly searchQuery = signal('');
   private listSubscription?: Subscription;
   private detailSubscription?: Subscription;
+  readonly verticalFilter = signal<AdminVerticalFilter>('all');
   readonly statusFilter = signal<AdminPublishFilter>('all');
 
   readonly form = signal<BundleFormState>(createEmptyBundleForm());
@@ -885,6 +960,7 @@ export class AdminBundlesComponent implements OnInit {
 
   readonly driveFolderInput = signal('');
   readonly driveLessonKeyInput = signal('');
+  readonly driveVertical = signal<Vertical>(DEFAULT_VERTICAL);
   readonly importingDrive = signal(false);
   readonly driveZipStatus = signal<'ready' | 'pending' | 'error' | null>(null);
   readonly driveZipSizeBytes = signal<number | null>(null);
@@ -940,9 +1016,11 @@ export class AdminBundlesComponent implements OnInit {
   loadBundles(): void {
     this.viewState.set('loading');
     this.listSubscription?.unsubscribe();
+    const vertical = this.verticalFilter();
     this.listSubscription = this.adminApi
       .listBundles({
         q: this.searchQuery().trim() || undefined,
+        vertical: vertical === 'all' ? undefined : vertical,
         status: 'all',
         limit: 200,
       })
@@ -964,6 +1042,15 @@ export class AdminBundlesComponent implements OnInit {
 
   setStatusFilter(filter: AdminPublishFilter): void {
     this.statusFilter.set(filter);
+  }
+
+  setVerticalFilter(filter: AdminVerticalFilter): void {
+    this.verticalFilter.set(filter);
+    this.loadBundles();
+  }
+
+  resolveVerticalLabel(vertical?: Vertical | null): string {
+    return getVerticalLabel(vertical);
   }
 
   formatUpdated(value?: string | null): string {
@@ -1032,6 +1119,7 @@ export class AdminBundlesComponent implements OnInit {
     this.detailSubscription?.unsubscribe();
     this.loadingBundle.set(false);
     this.form.set(createEmptyBundleForm());
+    this.driveVertical.set(DEFAULT_VERTICAL);
     this.driveZipStatus.set(null);
     this.driveZipSizeBytes.set(null);
     this.driveZipUrl.set(null);
@@ -1045,6 +1133,7 @@ export class AdminBundlesComponent implements OnInit {
   openEditForm(id: string): void {
     this.detailSubscription?.unsubscribe();
     this.form.set(createEmptyBundleForm());
+    this.driveVertical.set(DEFAULT_VERTICAL);
     this.driveZipStatus.set(null);
     this.driveZipSizeBytes.set(null);
     this.driveZipUrl.set(null);
@@ -1059,11 +1148,14 @@ export class AdminBundlesComponent implements OnInit {
       .pipe(finalize(() => this.loadingBundle.set(false)))
       .subscribe({
         next: (detail) => {
+          const resolvedVertical = resolveVertical(detail.vertical);
+          this.driveVertical.set(resolvedVertical);
           this.form.set({
             id: detail.id,
             title: detail.title,
             description: detail.description,
             lesson_key: detail.lesson_key ?? '',
+            vertical: resolvedVertical,
             year: detail.year ?? null,
             quarter: detail.quarter ?? null,
             week_number: detail.week_number ?? null,
@@ -1127,16 +1219,22 @@ export class AdminBundlesComponent implements OnInit {
       this.toast.warning('Informe a URL ou ID da pasta do Google Drive.');
       return;
     }
-    if (lessonKey && !LESSON_KEY_REGEX.test(lessonKey)) {
+    if (!lessonKey) {
+      this.toast.warning('Informe o código da lição (ex.: 2026-Q4-L10).');
+      return;
+    }
+    if (!LESSON_KEY_REGEX.test(lessonKey)) {
       this.toast.warning('Formato inválido para o código da lição. Use YYYY-Q#-L## (ex.: 2026-Q4-L10).');
       return;
     }
 
+    const selectedVertical = this.driveVertical();
     this.importingDrive.set(true);
     this.adminApi
       .importDriveFolder({
         folder_id_or_url: folderInput,
-        lesson_key: lessonKey || undefined,
+        lesson_key: lessonKey,
+        vertical: selectedVertical,
       })
       .pipe(finalize(() => this.importingDrive.set(false)))
       .subscribe({
@@ -1157,6 +1255,7 @@ export class AdminBundlesComponent implements OnInit {
             title: d.title || prev.title,
             description: d.description || prev.description,
             lesson_key: d.lesson_key || prev.lesson_key,
+            vertical: resolveVertical(d.vertical ?? selectedVertical),
             year: d.year ?? prev.year,
             quarter: d.quarter ?? prev.quarter,
             week_number: d.week_number ?? prev.week_number,
@@ -1202,6 +1301,7 @@ export class AdminBundlesComponent implements OnInit {
       title: current.title.trim(),
       description: current.description.trim(),
       lesson_key: current.lesson_key.trim() || null,
+      vertical: current.vertical,
       year: current.year,
       quarter: current.quarter,
       week_number: current.week_number,
