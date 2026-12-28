@@ -492,9 +492,21 @@ _GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 _GA4_DATA_API = "https://analyticsdata.googleapis.com/v1beta"
 _GA4_PUBLIC_ONLY_FILTER: dict[str, Any] = {
     "notExpression": {
-        "filter": {
-            "fieldName": "pagePath",
-            "stringFilter": {"matchType": "BEGINS_WITH", "value": "/admin"},
+        "orGroup": {
+            "expressions": [
+                {
+                    "filter": {
+                        "fieldName": "pagePath",
+                        "stringFilter": {"matchType": "BEGINS_WITH", "value": "/admin"},
+                    }
+                },
+                {
+                    "filter": {
+                        "fieldName": "pagePath",
+                        "stringFilter": {"matchType": "BEGINS_WITH", "value": "/exploradores"},
+                    }
+                },
+            ]
         }
     }
 }

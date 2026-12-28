@@ -1,10 +1,13 @@
 """Routers FastAPI do módulo Bíblico (``/bible``) e Trilhas de Estudo (``/study-trails``)."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.bible.domain import BibleNotFoundError, BibleValidationError
 from app.modules.bible.repositories import (
     BibleRepository,
@@ -157,12 +160,14 @@ def create_study_trails_router(
         series_id: str | None = Query(default=None),
         pillar: str | None = Query(default=None),
         book: str | None = Query(default=None),
+        vertical: Annotated[Vertical, Query()] = DEFAULT_VERTICAL,
     ) -> StudyTrailsResponse:
         response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
         return await list_trails_uc.execute(
             series_id=_clean_opt_str(series_id),
             pillar=_clean_opt_str(pillar),
             book=_clean_opt_str(book),
+            vertical=vertical,
         )
 
     return trails_router

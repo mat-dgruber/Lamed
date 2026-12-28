@@ -9,9 +9,11 @@ from typing import Any, TypeVar, cast
 
 from app.core.auth import ProblemHTTPException
 from app.core.firestore_client import get_firestore_client
-from app.modules.articles.schemas import ArticleRecord, ArticleSummary
-from app.modules.bundles.schemas import BundleRecord, BundleSummary
-from app.modules.home.schemas import HomeStats, HomeSummaryMeta, HomeVideoSummary
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
+from app.modules.admin.repositories import compute_vertical_home_meta
+from app.modules.articles.schemas import ArticleRecord
+from app.modules.bundles.schemas import BundleRecord
+from app.modules.home.schemas import HomeStats, HomeSummaryMeta
 from app.modules.teen_bases.repository import compute_abracos_kpis
 from app.modules.teen_bases.schemas import AbracosKpis, HugRequestRecord, TeenBasePublic
 from app.modules.videos.schemas import VideoItem
@@ -241,64 +243,33 @@ class FirestoreAdminContentStore:
         videos = self._list_collection_sync("videos", VideoItem)
         bases = self._list_collection_sync("teen_bases", TeenBasePublic)
 
-        active_articles = [a for a in articles if a.is_active]
-        active_bundles = [b for b in bundles if b.is_active]
-        active_videos = [v for v in videos if v.is_active]
-
-        active_articles.sort(key=lambda a: (_dt_key(a.published_at), a.id), reverse=True)
-        active_bundles.sort(
-            key=lambda b: (b.year or 0, b.quarter or 0, b.week_number or 0, b.id),
-            reverse=True,
-        )
-        active_videos.sort(key=lambda v: (_dt_key(v.published_at), v.id), reverse=True)
-
-        latest_bundle = (
-            BundleSummary.model_validate(active_bundles[0].model_dump()) if active_bundles else None
-        )
-        latest_articles = [
-            ArticleSummary.model_validate(a.model_dump()) for a in active_articles[:5]
-        ]
-        home_videos = [v for v in active_videos if not v.is_short][:3] + [
-            v for v in active_videos if v.is_short
-        ][:4]
-        latest_videos = [
-            HomeVideoSummary(
-                id=v.id,
-                title=v.title,
-                video_id=v.id,
-                thumbnail_url=v.thumbnail_url,
-                is_short=v.is_short,
-                quarter_key=v.quarter_key,
-                lesson_key=v.lesson_key,
-                published_at=v.published_at,
-            )
-            for v in home_videos
-        ]
-
-        home_summary = HomeSummaryMeta(
-            latest_bundle=latest_bundle,
-            latest_articles=latest_articles,
-            latest_videos=latest_videos,
-            updated_at=now,
-        )
-        home_stats = HomeStats(
-            total_articles=len(active_articles),
-            total_bundles=len(active_bundles),
-            total_videos=sum(1 for v in active_videos if not v.is_short),
-            total_shorts=sum(1 for v in active_videos if v.is_short),
-            updated_at=now,
-        )
-        abracos_kpis = compute_abracos_kpis(bases, updated_at=now)
-
         db = self._db()
         meta_coll = db.collection("meta")
-        meta_coll.document("home_summary").set(_serialize_doc(home_summary))
-        meta_coll.document("stats").set(_serialize_doc(home_stats))
-        meta_coll.document("abracos_kpis").set(_serialize_doc(abracos_kpis))
-        meta_coll.document("system_status").set(
+        batch = db.batch()
+        summaries_by_vertical: dict[Vertical, HomeSummaryMeta] = {}
+        stats_by_vertical: dict[Vertical, HomeStats] = {}
+        for vertical in VALID_VERTICALS:
+            summary, stats = compute_vertical_home_meta(
+                articles, bundles, videos, vertical=vertical, now=now
+            )
+            summaries_by_vertical[vertical] = summary
+            stats_by_vertical[vertical] = stats
+            batch.set(meta_coll.document(f"home_summary_{vertical}"), _serialize_doc(summary))
+            batch.set(meta_coll.document(f"stats_{vertical}"), _serialize_doc(stats))
+
+        home_summary = summaries_by_vertical[DEFAULT_VERTICAL]
+        home_stats = stats_by_vertical[DEFAULT_VERTICAL]
+        abracos_kpis = compute_abracos_kpis(bases, updated_at=now)
+
+        batch.set(meta_coll.document("home_summary"), _serialize_doc(home_summary))
+        batch.set(meta_coll.document("stats"), _serialize_doc(home_stats))
+        batch.set(meta_coll.document("abracos_kpis"), _serialize_doc(abracos_kpis))
+        batch.set(
+            meta_coll.document("system_status"),
             {"last_cache_rebuild_at": now},
             merge=True,
         )
+        batch.commit()
         return home_summary, home_stats, abracos_kpis
 
     async def recalculate_all_meta(

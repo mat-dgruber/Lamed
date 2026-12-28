@@ -1,8 +1,11 @@
 """Schemas Pydantic v2 do módulo de Vídeos e Shorts."""
 
 from datetime import datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 
 
 class VideoItem(BaseModel):
@@ -19,6 +22,14 @@ class VideoItem(BaseModel):
     playlist_title: str | None = None
     lesson_key: str | None = None
     description: str = ""
+    vertical: Vertical = DEFAULT_VERTICAL
+
+    @field_validator("vertical", mode="before")
+    @classmethod
+    def _default_missing_vertical(cls, v: Any) -> Any:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return DEFAULT_VERTICAL
+        return v
 
     @computed_field  # type: ignore[prop-decorator]
     @property

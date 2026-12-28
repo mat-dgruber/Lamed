@@ -1,9 +1,11 @@
 """Schemas Pydantic v2 do módulo Bíblico e Trilhas de Estudo."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 
 
 class BibleBookInfo(BaseModel):
@@ -75,6 +77,14 @@ class StudySourceArticle(BaseModel):
     reading_time_minutes: int = 5
     published_at: datetime
     is_active: bool = True
+    vertical: Vertical = DEFAULT_VERTICAL
+
+    @field_validator("vertical", mode="before")
+    @classmethod
+    def _default_missing_vertical(cls, v: Any) -> Any:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return DEFAULT_VERTICAL
+        return v
 
 
 class StudyTrailArticleRef(BaseModel):

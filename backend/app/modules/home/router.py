@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.home.repository import (
     FirestoreHomeRepository,
     HomeRepository,
@@ -41,8 +42,9 @@ async def get_home_summary(
     response: Response,
     repository: Annotated[HomeRepository, Depends(get_home_repository)],
     cache: Annotated[SingleFlightCache, Depends(get_home_cache)],
+    vertical: Annotated[Vertical, Query()] = DEFAULT_VERTICAL,
 ) -> HomeSummaryResponse:
     """Retorna o resumo agregado da Home combinando meta/* sem array top_bases."""
-    summary = await GetHomeSummary(repository=repository, cache=cache).execute()
+    summary = await GetHomeSummary(repository=repository, cache=cache).execute(vertical=vertical)
     response.headers["Cache-Control"] = CACHE_CONTROL_PUBLIC
     return summary

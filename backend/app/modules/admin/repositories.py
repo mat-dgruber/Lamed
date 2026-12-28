@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 from app.core.auth import AdminRole
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.admin.schemas import (
     AnalyticsOverviewResponse,
     AnalyticsRealtimeResponse,
@@ -454,6 +455,76 @@ class AdminContentStore(Protocol):
     async def get_system_timestamps(self) -> tuple[datetime | None, datetime | None]: ...
 
 
+def _dt_key(dt: datetime | None) -> float:
+    if dt is None:
+        return 0.0
+    aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+    return aware.timestamp()
+
+
+def compute_vertical_home_meta(
+    articles: Sequence[ArticleRecord],
+    bundles: Sequence[BundleRecord],
+    videos: Sequence[VideoItem],
+    *,
+    vertical: Vertical,
+    now: datetime,
+) -> tuple[HomeSummaryMeta, HomeStats]:
+    """Calcula ``HomeSummaryMeta`` e ``HomeStats`` segregados para uma vertical."""
+    active_articles = [
+        a for a in articles if a.is_active and getattr(a, "vertical", DEFAULT_VERTICAL) == vertical
+    ]
+    active_bundles = [
+        b for b in bundles if b.is_active and getattr(b, "vertical", DEFAULT_VERTICAL) == vertical
+    ]
+    active_videos = [
+        v for v in videos if v.is_active and getattr(v, "vertical", DEFAULT_VERTICAL) == vertical
+    ]
+
+    active_articles.sort(key=lambda a: (_dt_key(a.published_at), a.id), reverse=True)
+    active_bundles.sort(
+        key=lambda b: (b.year or 0, b.quarter or 0, b.week_number or 0, b.id),
+        reverse=True,
+    )
+    active_videos.sort(key=lambda v: (_dt_key(v.published_at), v.id), reverse=True)
+
+    latest_bundle = (
+        BundleSummary.model_validate(active_bundles[0].model_dump()) if active_bundles else None
+    )
+    latest_articles = [ArticleSummary.model_validate(a.model_dump()) for a in active_articles[:5]]
+    home_videos = [v for v in active_videos if not v.is_short][:3] + [
+        v for v in active_videos if v.is_short
+    ][:4]
+    latest_videos = [
+        HomeVideoSummary(
+            id=v.id,
+            title=v.title,
+            video_id=v.id,
+            thumbnail_url=v.thumbnail_url,
+            is_short=v.is_short,
+            quarter_key=v.quarter_key,
+            lesson_key=v.lesson_key,
+            published_at=v.published_at,
+        )
+        for v in home_videos
+    ]
+
+    summary = HomeSummaryMeta(
+        latest_bundle=latest_bundle,
+        latest_articles=latest_articles,
+        latest_videos=latest_videos,
+        updated_at=now,
+    )
+    stats = HomeStats(
+        total_articles=len(active_articles),
+        total_bundles=len(active_bundles),
+        total_videos=sum(1 for v in active_videos if not v.is_short),
+        total_shorts=sum(1 for v in active_videos if v.is_short),
+        updated_at=now,
+    )
+    return summary, stats
+
+
 class InMemoryAdminContentStore:
     """Store in-memory completo para operações administrativas e testes determinísticos."""
 
@@ -480,6 +551,12 @@ class InMemoryAdminContentStore:
         self.abracos_kpis: AbracosKpis = compute_abracos_kpis(list(self.teen_bases.values()))
         self.home_stats: HomeStats = HomeStats()
         self.home_summary_meta: HomeSummaryMeta = HomeSummaryMeta()
+        self.home_stats_by_vertical: dict[Vertical, HomeStats] = {
+            v: HomeStats() for v in VALID_VERTICALS
+        }
+        self.home_summary_meta_by_vertical: dict[Vertical, HomeSummaryMeta] = {
+            v: HomeSummaryMeta() for v in VALID_VERTICALS
+        }
         self.recorded_batch_sizes: list[int] = []
         self.last_youtube_sync_at: datetime | None = None
         self.last_cache_rebuild_at: datetime | None = None
@@ -609,59 +686,19 @@ class InMemoryAdminContentStore:
         self,
         now: datetime,
     ) -> tuple[HomeSummaryMeta, HomeStats, AbracosKpis]:
-        active_articles = [a for a in self.articles.values() if a.is_active]
-        active_bundles = [b for b in self.bundles.values() if b.is_active]
-        active_videos = [v for v in self.videos.values() if v.is_active]
+        articles = list(self.articles.values())
+        bundles = list(self.bundles.values())
+        videos = list(self.videos.values())
 
-        def _dt_key(dt: datetime | None) -> float:
-            if dt is None:
-                return 0.0
-            aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
-            return aware.timestamp()
-
-        active_articles.sort(key=lambda a: (_dt_key(a.published_at), a.id), reverse=True)
-        active_bundles.sort(
-            key=lambda b: (b.year or 0, b.quarter or 0, b.week_number or 0, b.id),
-            reverse=True,
-        )
-        active_videos.sort(key=lambda v: (_dt_key(v.published_at), v.id), reverse=True)
-
-        latest_bundle = (
-            BundleSummary.model_validate(active_bundles[0].model_dump()) if active_bundles else None
-        )
-        latest_articles = [
-            ArticleSummary.model_validate(a.model_dump()) for a in active_articles[:5]
-        ]
-        home_videos = [v for v in active_videos if not v.is_short][:3] + [
-            v for v in active_videos if v.is_short
-        ][:4]
-        latest_videos = [
-            HomeVideoSummary(
-                id=v.id,
-                title=v.title,
-                video_id=v.id,
-                thumbnail_url=v.thumbnail_url,
-                is_short=v.is_short,
-                quarter_key=v.quarter_key,
-                lesson_key=v.lesson_key,
-                published_at=v.published_at,
+        for vertical in VALID_VERTICALS:
+            summary, stats = compute_vertical_home_meta(
+                articles, bundles, videos, vertical=vertical, now=now
             )
-            for v in home_videos
-        ]
+            self.home_summary_meta_by_vertical[vertical] = summary
+            self.home_stats_by_vertical[vertical] = stats
 
-        self.home_summary_meta = HomeSummaryMeta(
-            latest_bundle=latest_bundle,
-            latest_articles=latest_articles,
-            latest_videos=latest_videos,
-            updated_at=now,
-        )
-        self.home_stats = HomeStats(
-            total_articles=len(active_articles),
-            total_bundles=len(active_bundles),
-            total_videos=sum(1 for v in active_videos if not v.is_short),
-            total_shorts=sum(1 for v in active_videos if v.is_short),
-            updated_at=now,
-        )
+        self.home_summary_meta = self.home_summary_meta_by_vertical[DEFAULT_VERTICAL]
+        self.home_stats = self.home_stats_by_vertical[DEFAULT_VERTICAL]
         self.abracos_kpis = await self.recalculate_abracos_kpis(now)
         self.last_cache_rebuild_at = now
         return self.home_summary_meta, self.home_stats, self.abracos_kpis
