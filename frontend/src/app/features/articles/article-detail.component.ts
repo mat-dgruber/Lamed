@@ -14,8 +14,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
+import type { Vertical } from '../../core/models/vertical.model';
 import { SeoService } from '../../core/seo/seo.service';
 import {
   ArticleDetail,
@@ -188,7 +189,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
             O estudo solicitado não existe, foi arquivado ou teve seu endereço alterado.
           </p>
           <div class="mt-6 flex justify-center">
-            <lmd-pill-button routerLink="/artigos" variant="amber">
+            <lmd-pill-button [routerLink]="verticalPrefix() + '/artigos'" variant="amber">
               Explorar todos os artigos
             </lmd-pill-button>
           </div>
@@ -221,7 +222,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                   <div class="flex flex-wrap items-center gap-2">
                     @if (art.pillar) {
                       <a
-                        [routerLink]="['/artigos']"
+                        [routerLink]="[verticalPrefix() + '/artigos']"
                         [queryParams]="{ pillar: art.pillar }"
                         class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] bg-[var(--bg-surface-warm)] px-3.5 text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)] hover:underline"
                       >
@@ -230,7 +231,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                     }
                     @if (art.series_id) {
                       <a
-                        [routerLink]="['/artigos']"
+                        [routerLink]="[verticalPrefix() + '/artigos']"
                         [queryParams]="{ series_id: art.series_id }"
                         class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-subtle)] px-3 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
@@ -395,7 +396,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                 <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-5">
                   @for (book of art.books ?? []; track book) {
                     <a
-                      [routerLink]="['/artigos']"
+                      [routerLink]="[verticalPrefix() + '/artigos']"
                       [queryParams]="{ book: book }"
                       class="inline-flex min-h-[36px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] px-3 text-xs font-bold text-[var(--text-primary)] hover:underline"
                     >
@@ -439,7 +440,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                     </lmd-pill-button>
 
                     <a
-                      [routerLink]="['/videos']"
+                      [routerLink]="[verticalPrefix() + '/videos']"
                       [queryParams]="videoQueryParams()"
                       class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-canvas)]"
                     >
@@ -537,7 +538,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                           </p>
                           <h3 class="mt-1 font-serif text-lg font-extrabold leading-snug text-[var(--text-primary)]">
                             <a
-                              [routerLink]="['/article', rel.slug || rel.id]"
+                              [routerLink]="[verticalPrefix() + '/article', rel.slug || rel.id]"
                               class="transition-colors group-hover:text-[var(--brand-accent)]"
                             >
                               {{ rel.title }}
@@ -545,7 +546,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
                           </h3>
                         </div>
                         <a
-                          [routerLink]="['/article', rel.slug || rel.id]"
+                          [routerLink]="[verticalPrefix() + '/article', rel.slug || rel.id]"
                           class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                           [attr.aria-label]="'Ler artigo relacionado: ' + rel.title"
                         >
@@ -630,7 +631,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
             </blockquote>
           }
           <a
-            [routerLink]="['/artigos']"
+            [routerLink]="[verticalPrefix() + '/artigos']"
             [queryParams]="{ author: art.author }"
             (click)="authorProfileOpen.set(false)"
             class="inline-flex min-h-[44px] items-center rounded-[var(--pill-radius)] border border-[var(--border-strong)] px-4 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
@@ -644,6 +645,7 @@ type ArticleErrorKind = 'not-found' | 'server' | null;
 })
 export class ArticleDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly articleService = inject(ArticleService);
   private readonly bundleService = inject(BundleService);
   private readonly videoService = inject(VideoService);
@@ -707,6 +709,7 @@ export class ArticleDetailComponent implements OnInit {
 
   private currentArticleId = '';
   private articleLoadSub: Subscription | null = null;
+  private companionSub: Subscription | null = null;
 
   readonly viewState = computed<ViewState>(() => {
     if (this.loading() && !this.article()) {
@@ -723,17 +726,19 @@ export class ArticleDetailComponent implements OnInit {
 
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     const art = this.article();
+    const prefix = this.verticalPrefix();
     return [
-      { label: 'Início', url: '/' },
-      { label: 'Artigos', url: '/artigos' },
+      { label: 'Início', url: prefix || '/' },
+      { label: 'Artigos', url: `${prefix}/artigos` },
       { label: art?.title ?? 'Artigo' },
     ];
   });
 
   readonly currentArticlePath = computed(() => {
     const art = this.article();
+    const prefix = this.verticalPrefix();
     const identifier = art?.slug || art?.id || this.currentArticleId;
-    return identifier ? `/article/${identifier}` : '/artigos';
+    return identifier ? `${prefix}/article/${identifier}` : `${prefix}/artigos`;
   });
 
   readonly canonicalArticleUrl = computed(() => `${SITE_ORIGIN}${this.currentArticlePath()}`);
@@ -747,7 +752,8 @@ export class ArticleDetailComponent implements OnInit {
 
   readonly bundleRouterLink = computed<unknown[]>(() => {
     const bundle = this.resolvedBundle();
-    return bundle ? ['/bundle', bundle.id] : ['/materiais-extras'];
+    const prefix = this.verticalPrefix();
+    return bundle ? [prefix + '/bundle', bundle.id] : [prefix + '/materiais-extras'];
   });
 
   readonly videoQueryParams = computed<Record<string, string>>(() => {
@@ -763,6 +769,7 @@ export class ArticleDetailComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.articleLoadSub?.unsubscribe();
+      this.companionSub?.unsubscribe();
     });
   }
 
@@ -818,6 +825,7 @@ export class ArticleDetailComponent implements OnInit {
 
   private loadArticle(idOrSlug: string): void {
     this.articleLoadSub?.unsubscribe();
+    this.companionSub?.unsubscribe();
     this.loading.set(true);
     this.errorKind.set(null);
     this.errorCode.set(null);
@@ -836,6 +844,26 @@ export class ArticleDetailComponent implements OnInit {
       )
       .subscribe({
         next: (detail) => {
+          const detailVertical: Vertical = detail.vertical ?? 'adolescentes';
+          const expectedVertical = this.getExpectedVertical();
+          if (detailVertical !== expectedVertical) {
+            const identifier = encodeURIComponent(detail.slug || detail.id);
+            const canonicalPath =
+              detailVertical === 'exploradores'
+                ? `/exploradores/article/${identifier}`
+                : `/article/${identifier}`;
+            if (this.responseInit) {
+              this.responseInit.status = 301;
+              const h = new Headers(this.responseInit.headers);
+              h.set('Location', canonicalPath);
+              h.set('Cache-Control', 'public, max-age=300');
+              this.responseInit.headers = h;
+              return;
+            }
+            void this.router.navigateByUrl(canonicalPath, { replaceUrl: true });
+            return;
+          }
+
           this.article.set(detail);
           this.updateSeo(detail);
           this.loadCompanionContent(detail);
@@ -851,23 +879,39 @@ export class ArticleDetailComponent implements OnInit {
       });
   }
 
+  verticalPrefix(): string {
+    return this.getExpectedVertical() === 'exploradores' ? '/exploradores' : '';
+  }
+
+  private getExpectedVertical(): Vertical {
+    return (this.route.snapshot?.data?.['vertical'] as Vertical | undefined) ?? 'adolescentes';
+  }
+
   private loadCompanionContent(detail: ArticleDetail): void {
+    this.companionSub?.unsubscribe();
+    const vertical: Vertical = detail.vertical ?? 'adolescentes';
     const lessonKey = detail.lesson_key?.trim();
     const bundle$ = lessonKey
       ? this.bundleService
-          .list({ lesson_key: lessonKey, limit: 1 })
+          .list({ lesson_key: lessonKey, limit: 1, vertical })
           .pipe(catchError(() => of(null)))
       : of(null);
     const video$ = lessonKey
       ? this.videoService
-          .list({ lesson_key: lessonKey, limit: 1 })
+          .list({
+            lesson_key: lessonKey,
+            limit: 1,
+            vertical,
+            is_short: false,
+            only_active: true,
+          })
           .pipe(catchError(() => of(null)))
       : of(null);
     const related$ = this.articleService
-      .list({ pillar: detail.pillar || undefined, limit: 4 })
+      .list({ pillar: detail.pillar || undefined, limit: 4, vertical })
       .pipe(catchError(() => of(null)));
 
-    forkJoin([bundle$, video$, related$])
+    this.companionSub = forkJoin([bundle$, video$, related$])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([bundleRes, videoRes, relatedRes]) => {
         this.resolvedBundle.set(bundleRes?.items?.[0] ?? null);
@@ -892,7 +936,7 @@ export class ArticleDetailComponent implements OnInit {
     this.seoService.update({
       title: 'Artigo não encontrado — Lamed',
       description: 'O artigo solicitado não foi encontrado no acervo do Lamed.',
-      path: `/article/${this.currentArticleId || 'nao-encontrado'}`,
+      path: `${this.verticalPrefix()}/article/${this.currentArticleId || 'nao-encontrado'}`,
       noindex: true,
       jsonLd: null,
     });
@@ -908,16 +952,15 @@ export class ArticleDetailComponent implements OnInit {
 
     if (this.responseInit) {
       this.responseInit.status = 503;
-      this.responseInit.headers = {
-        ...(this.responseInit.headers as Record<string, string> | undefined),
-        'Cache-Control': 'no-store',
-      };
+      const h = new Headers(this.responseInit.headers);
+      h.set('Cache-Control', 'no-store');
+      this.responseInit.headers = h;
     }
 
     this.seoService.update({
       title: 'Serviço temporariamente indisponível — Lamed',
       description: 'Não foi possível carregar o artigo neste momento.',
-      path: `/article/${this.currentArticleId || ''}`,
+      path: `${this.verticalPrefix()}/article/${this.currentArticleId || ''}`,
       noindex: true,
       jsonLd: null,
     });
@@ -925,7 +968,8 @@ export class ArticleDetailComponent implements OnInit {
 
   private updateSeo(detail: ArticleDetail): void {
     const resolvedCover = this.resolveCoverImageUrl(detail.cover_image);
-    const articlePath = `/article/${encodeURIComponent(detail.slug || detail.id)}`;
+    const prefix = this.verticalPrefix();
+    const articlePath = `${prefix}/article/${encodeURIComponent(detail.slug || detail.id)}`;
     const canonicalUrl = `${SITE_ORIGIN}${articlePath}`;
     const keywords = Array.from(new Set([...(detail.tags ?? []), ...(detail.books ?? [])]));
 

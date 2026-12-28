@@ -10,8 +10,10 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AnalyticsService } from '../../core/analytics/analytics.service';
+import type { Vertical } from '../../core/models/vertical.model';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import {
   BundleDetail,
@@ -496,6 +498,7 @@ interface ArticleParagraph {
 })
 export class BundleDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly bundleService = inject(BundleService);
   private readonly seoService = inject(SeoService);
   private readonly analytics = inject(AnalyticsService);
@@ -509,6 +512,13 @@ export class BundleDetailComponent implements OnInit {
   }
   private readonly destroyRef = inject(DestroyRef);
   private readonly responseInit = inject(RESPONSE_INIT, { optional: true });
+  private bundleLoadSub: Subscription | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.bundleLoadSub?.unsubscribe();
+    });
+  }
 
   readonly bundleId = signal<string>('');
   readonly bundle = signal<BundleDetail | null>(null);
@@ -521,17 +531,19 @@ export class BundleDetailComponent implements OnInit {
   readonly activeGalleryItem = signal<BundleResource | null>(null);
 
 
-  readonly currentPath = computed(() =>
-    this.bundleId() ? `/bundle/${this.bundleId()}` : '/bundle',
-  );
+  readonly currentPath = computed(() => {
+    const prefix = this.getExpectedVertical() === 'exploradores' ? '/exploradores' : '';
+    return this.bundleId() ? `${prefix}/bundle/${this.bundleId()}` : `${prefix}/bundle`;
+  });
 
   readonly canonicalUrl = computed(() => `${SITE_ORIGIN}${this.currentPath()}`);
 
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     const current = this.bundle();
+    const prefix = this.getExpectedVertical() === 'exploradores' ? '/exploradores' : '';
     return [
-      { label: 'Início', url: '/' },
-      { label: 'Materiais Extras', url: '/materiais-extras' },
+      { label: 'Início', url: prefix || '/' },
+      { label: 'Materiais Extras', url: `${prefix}/materiais-extras` },
       { label: current?.title ?? 'Kit da Aula' },
     ];
   });
@@ -630,19 +642,40 @@ export class BundleDetailComponent implements OnInit {
   }
 
   isInternalUrl(url: string): boolean {
-    return url.startsWith('/');
+    return url.startsWith('/') && !url.startsWith('//');
   }
 
   private loadBundle(id: string): void {
+    this.bundleLoadSub?.unsubscribe();
     this.viewState.set('loading');
     this.errorMessage.set('');
     this.errorCode.set(null);
 
-    this.bundleService
+    this.bundleLoadSub = this.bundleService
       .getById(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (detail) => {
+          const detailVertical: Vertical = detail.vertical ?? 'adolescentes';
+          const expectedVertical = this.getExpectedVertical();
+          if (detailVertical !== expectedVertical) {
+            const identifier = encodeURIComponent(detail.id);
+            const canonicalPath =
+              detailVertical === 'exploradores'
+                ? `/exploradores/bundle/${identifier}`
+                : `/bundle/${identifier}`;
+            if (this.responseInit) {
+              this.responseInit.status = 301;
+              const h = new Headers(this.responseInit.headers);
+              h.set('Location', canonicalPath);
+              h.set('Cache-Control', 'public, max-age=300');
+              this.responseInit.headers = h;
+              return;
+            }
+            void this.router.navigateByUrl(canonicalPath, { replaceUrl: true });
+            return;
+          }
+
           this.bundle.set(detail);
           this.viewState.set('success');
           this.updateSeo(detail);
@@ -651,6 +684,19 @@ export class BundleDetailComponent implements OnInit {
           this.handleLoadError(err);
         },
       });
+  }
+
+  private getExpectedVertical(): Vertical {
+    return (this.route.snapshot?.data?.['vertical'] as Vertical | undefined) ?? 'adolescentes';
+  }
+
+  private applySsr503(): void {
+    if (this.responseInit) {
+      this.responseInit.status = 503;
+      const h = new Headers(this.responseInit.headers);
+      h.set('Cache-Control', 'no-store');
+      this.responseInit.headers = h;
+    }
   }
 
   private handleLoadError(err: unknown): void {
@@ -666,31 +712,21 @@ export class BundleDetailComponent implements OnInit {
         this.errorMessage.set(
           'Serviço temporariamente indisponível ao carregar o kit da aula.',
         );
-        if (this.responseInit) {
-          this.responseInit.status = 503;
-          this.responseInit.headers = {
-            ...(this.responseInit.headers as Record<string, string> | undefined),
-            'Cache-Control': 'no-store',
-          };
-        }
+        this.applySsr503();
       }
     } else {
       this.errorCode.set(503);
       this.errorMessage.set('Falha inesperada ao carregar o kit da aula.');
-      if (this.responseInit) {
-        this.responseInit.status = 503;
-        this.responseInit.headers = {
-          ...(this.responseInit.headers as Record<string, string> | undefined),
-          'Cache-Control': 'no-store',
-        };
-      }
+      this.applySsr503();
     }
 
     this.viewState.set('error');
   }
 
   private updateSeo(detail: BundleDetail): void {
-    const canonical = `${SITE_ORIGIN}/bundle/${encodeURIComponent(detail.id)}`;
+    const prefix = this.getExpectedVertical() === 'exploradores' ? '/exploradores' : '';
+    const bundlePath = `${prefix}/bundle/${encodeURIComponent(detail.id)}`;
+    const canonical = `${SITE_ORIGIN}${bundlePath}`;
     const thumb = resolveBundleThumbnail(detail.thumbnail_url, detail.video_id) || undefined;
 
     const learningResource: JsonLdPayload = {
@@ -731,7 +767,7 @@ export class BundleDetailComponent implements OnInit {
     this.seoService.update({
       title: `${detail.title} — Materiais Extras | Lamed`,
       description: detail.description,
-      path: `/bundle/${detail.id}`,
+      path: bundlePath,
       canonicalUrl: canonical,
       image: thumb,
       imageAlt: `Capa do kit ${detail.title}`,

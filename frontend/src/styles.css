@@ -66,7 +66,7 @@
   summary,
   [tabindex],
   [id] {
-    scroll-margin-top: 5.5rem;
+    scroll-margin-top: calc(5.5rem + env(safe-area-inset-top, 0px));
     scroll-margin-bottom: 2rem;
   }
 
@@ -249,6 +249,51 @@ html[data-vt='enter-home']::view-transition-new(root) {
 
 html[data-vt='enter-home']::view-transition-old(lmd-navbar) {
   animation: lmd-vt-fade-out 220ms var(--ease-out) both;
+}
+
+/* Transição direcional suave entre Adolescentes ↔ Exploradores */
+@keyframes lmd-vt-vertical-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.992);
+  }
+}
+
+@keyframes lmd-vt-vertical-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.992);
+  }
+}
+
+@keyframes lmd-vt-vertical-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(18px) scale(0.992);
+  }
+}
+
+@keyframes lmd-vt-vertical-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.992);
+  }
+}
+
+html[data-vt='to-exploradores']::view-transition-old(root) {
+  animation: lmd-vt-vertical-out-left 280ms var(--ease-out) both;
+}
+
+html[data-vt='to-exploradores']::view-transition-new(root) {
+  animation: lmd-vt-vertical-in-right 340ms var(--ease-out) both;
+}
+
+html[data-vt='to-adolescentes']::view-transition-old(root) {
+  animation: lmd-vt-vertical-out-right 280ms var(--ease-out) both;
+}
+
+html[data-vt='to-adolescentes']::view-transition-new(root) {
+  animation: lmd-vt-vertical-in-left 340ms var(--ease-out) both;
 }
 
 @keyframes lmd-vt-theme-reveal {

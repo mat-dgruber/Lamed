@@ -28,6 +28,11 @@ describe('PrivacidadeComponent', () => {
     expect(el.textContent).toContain('Art. 14');
     expect(el.textContent).toContain('Formspree');
     expect(el.textContent).toContain('GA4');
+    expect(el.textContent).toContain('Lamed Exploradores');
+    expect(el.textContent).toContain('10');
+    expect(el.textContent).toContain('12 anos');
+    expect(el.textContent).toContain('/exploradores/*');
+    expect(el.textContent).toContain('não há rastreamento de Google Analytics / GA4');
     expect(el.textContent).toContain(LAMED_SOCIAL_LINKS.email);
     expect(doc.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       'https://lamed148.com.br/politica-de-privacidade',

@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Meta, Title } from '@angular/platform-browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { SeoService } from './seo.service';
 
 describe('SeoService', () => {
@@ -210,5 +211,68 @@ describe('SeoService', () => {
     expect(meta.getTag('property="article:author"')).toBeNull();
     expect(service.setCanonical('')).toBe('https://lamed148.com.br/');
     expect(service.setCanonical('http://[invalid')).toBe('https://lamed148.com.br/');
+  });
+
+  it('keeps /exploradores and /exploradores/* indexable while suppressing GA4 tracking', () => {
+    const { service, meta, doc } = setup();
+    const analytics = TestBed.inject(AnalyticsService);
+    const trackSpy = vi.spyOn(analytics, 'trackPageView');
+
+    service.update({
+      title: 'Exploradores — Lamed',
+      description: 'Estudos bíblicos para pré-adolescentes.',
+      path: '/exploradores',
+    });
+
+    expect(meta.getTag('name="robots"')?.content).toBe('index, follow, max-image-preview:large');
+    expect(doc.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://lamed148.com.br/exploradores',
+    );
+    expect(trackSpy).not.toHaveBeenCalled();
+
+    service.update({
+      title: 'Artigo Exploradores — Lamed',
+      description: 'Artigo para pré-adolescentes.',
+      path: '/exploradores/artigos/genesis-1?utm_source=ig',
+    });
+
+    expect(meta.getTag('name="robots"')?.content).toBe('index, follow, max-image-preview:large');
+    expect(trackSpy).not.toHaveBeenCalled();
+
+    service.update({
+      title: 'Rota Fora de Exploradores — Lamed',
+      description: 'Página pública fora de /exploradores.',
+      path: '/exploradores-foo',
+    });
+
+    expect(meta.getTag('name="robots"')?.content).toBe('index, follow, max-image-preview:large');
+    expect(trackSpy).toHaveBeenCalledTimes(1);
+    expect(trackSpy).toHaveBeenCalledWith(
+      'https://lamed148.com.br/exploradores-foo',
+      'Rota Fora de Exploradores — Lamed',
+    );
+  });
+
+  it('normalizes bypass paths (//admin, /Admin, /exploradores%2F) for robots and GA4 suppression', () => {
+    const { service, meta } = setup();
+    const analytics = TestBed.inject(AnalyticsService);
+    const trackSpy = vi.spyOn(analytics, 'trackPageView');
+
+    service.update({
+      title: 'Admin Bypass',
+      description: 'Área restrita',
+      path: '//Admin%2Fbundles',
+      robots: 'index, follow',
+    });
+    expect(meta.getTag('name="robots"')?.content).toBe('noindex, nofollow');
+    expect(trackSpy).not.toHaveBeenCalled();
+
+    service.update({
+      title: 'Exploradores Bypass',
+      description: 'Exploradores',
+      path: '//Exploradores%2Fvideos',
+    });
+    expect(meta.getTag('name="robots"')?.content).toBe('index, follow, max-image-preview:large');
+    expect(trackSpy).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +20,8 @@ import { SkipLinkComponent } from '../../shared/ui/skip-link/skip-link.component
 import { ThemeSwitcherComponent } from '../../shared/ui/theme-switcher/theme-switcher.component';
 import { ToastRegionComponent } from '../../shared/ui/toast-region/toast-region.component';
 import { ToastService } from '../../shared/ui/toast-region/toast.service';
+import { VerticalSwitcherComponent } from '../../shared/ui/vertical-switcher/vertical-switcher.component';
+import { isExploradoresPath } from '../models/vertical.model';
 import {
   LAMED_CONTACT_EMAIL,
   LAMED_INSTITUTIONAL_LINKS,
@@ -37,6 +39,7 @@ interface VLibrasWindow extends Window {
   selector: 'lmd-app-shell',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
     SkipLinkComponent,
@@ -44,6 +47,7 @@ interface VLibrasWindow extends Window {
     BackToTopComponent,
     ToastRegionComponent,
     ThemeSwitcherComponent,
+    VerticalSwitcherComponent,
     DrawerComponent,
     PillButtonComponent,
   ],
@@ -122,7 +126,7 @@ interface VLibrasWindow extends Window {
     <lmd-route-announcer />
 
     <div class="flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] text-[var(--text-body)]">
-      @if (!isHomeRoute() && !isAdminRoute()) {
+      @if (!isHomeRoute() && !isAdminRoute() && !isExploradoresRoute()) {
       <div class="lmd-navbar-shell px-3 sm:px-6">
         <header
           style="view-transition-name: lmd-navbar"
@@ -155,13 +159,13 @@ interface VLibrasWindow extends Window {
 
           <nav
             aria-label="Navegação principal"
-            class="hidden items-center gap-1 lg:flex"
+            class="hidden items-center gap-1 xl:flex"
           >
             @for (link of navLinks; track link.path) {
               <a
                 [routerLink]="link.path"
                 routerLinkActive="bg-white/15 text-[#fbbf24]"
-                class="inline-flex min-h-[40px] items-center rounded-full px-3 text-sm font-extrabold text-[var(--lamed-parchment-50)] transition-colors hover:bg-white/15 hover:text-[#fbbf24]"
+                class="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-sm font-extrabold text-[var(--lamed-parchment-50)] transition-colors hover:bg-white/15 hover:text-[#fbbf24]"
               >
                 {{ link.label }}
               </a>
@@ -169,6 +173,7 @@ interface VLibrasWindow extends Window {
           </nav>
 
           <div class="flex items-center gap-2">
+            <lmd-vertical-switcher active="adolescentes" class="hidden xl:inline-flex" />
             <lmd-theme-switcher [iconOnly]="true" style="view-transition-name: lmd-theme-btn" />
 
             <a
@@ -193,7 +198,7 @@ interface VLibrasWindow extends Window {
               aria-label="Abrir menu de navegação"
               [attr.aria-expanded]="mobileMenuOpen()"
               (click)="mobileMenuOpen.set(true)"
-              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-[var(--lamed-parchment-50)] lg:hidden"
+              class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-[var(--lamed-parchment-50)] xl:hidden"
             >
               <svg
                 width="22"
@@ -219,6 +224,16 @@ interface VLibrasWindow extends Window {
 
       <lmd-drawer [(open)]="mobileMenuOpen" title="Menu Lamed" mode="auto" position="end">
         <nav aria-label="Menu móvel" class="flex flex-col gap-2">
+          <div class="mb-2 border-b border-[var(--border-subtle)] pb-3">
+            <p class="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Público
+            </p>
+            <lmd-vertical-switcher
+              active="adolescentes"
+              surface="light"
+              (selected)="mobileMenuOpen.set(false)"
+            />
+          </div>
           @for (link of navLinks; track link.path) {
             <a
               [routerLink]="link.path"
@@ -256,15 +271,25 @@ interface VLibrasWindow extends Window {
         </nav>
       </lmd-drawer>
 
-      <main
-        id="main-content"
-        tabindex="-1"
-        [class]="isHomeRoute() || isAdminRoute() ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8'"
-      >
+      <ng-template #projectedContent>
         <ng-content />
-      </main>
+      </ng-template>
 
-      @if (!isAdminRoute()) {
+      @if (isExploradoresRoute()) {
+        <div class="w-full flex-1">
+          <ng-container *ngTemplateOutlet="projectedContent" />
+        </div>
+      } @else {
+        <main
+          id="main-content"
+          tabindex="-1"
+          [class]="isHomeRoute() || isAdminRoute() ? 'w-full flex-1' : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8'"
+        >
+          <ng-container *ngTemplateOutlet="projectedContent" />
+        </main>
+      }
+
+      @if (!isAdminRoute() && !isExploradoresRoute()) {
       <div class="lmd-footer-shell">
       <footer class="lmd-footer mx-auto max-w-6xl px-6 py-10 sm:px-8">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-6">
@@ -432,6 +457,8 @@ export class AppShellComponent implements OnInit {
     const path = this.currentPath();
     return path === '/admin' || path.startsWith('/admin/');
   });
+
+  readonly isExploradoresRoute = computed(() => isExploradoresPath(this.currentPath()));
 
   private normalizePath(url: string): string {
     return url.split('?')[0]?.split('#')[0] ?? '/';

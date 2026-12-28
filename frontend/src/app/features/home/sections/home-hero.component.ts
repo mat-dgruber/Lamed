@@ -7,6 +7,7 @@ import type { BundleDetail, BundleSummary } from '../../../core/services/bundle.
 import type { HomeStats } from '../../../core/services/home.service';
 import type { TeenBasesKpis } from '../../../core/services/teen-bases.service';
 import { CountUpComponent, DrawerComponent, PillButtonComponent, ThemeSwitcherComponent } from '../../../shared/ui';
+import { VerticalSwitcherComponent } from '../../../shared/ui/vertical-switcher/vertical-switcher.component';
 import {
   articleCoverUrl,
   bundleCoverCandidates,
@@ -19,7 +20,7 @@ import {
 @Component({
   selector: 'lmd-home-hero',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, CountUpComponent, DrawerComponent, PillButtonComponent, ThemeSwitcherComponent],
+  imports: [RouterLink, RouterLinkActive, CountUpComponent, DrawerComponent, PillButtonComponent, ThemeSwitcherComponent, VerticalSwitcherComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .lmd-home-chassis {
@@ -110,18 +111,19 @@ import {
             <!-- Navegação principal em alta visibilidade sobre o chassi vinho -->
             <nav
               aria-label="Navegação principal"
-              class="hidden items-center gap-1 pb-2 lg:flex xl:gap-2"
+              class="hidden items-center gap-1 pb-2 xl:flex xl:gap-2"
             >
               @for (link of navLinks; track link.path) {
                 <a
                   [routerLink]="link.path"
                   routerLinkActive="bg-white/15 text-[#fbbf24]"
                   [routerLinkActiveOptions]="{ exact: link.path === '/' }"
-                  class="inline-flex min-h-[40px] items-center rounded-full px-3 text-sm font-extrabold tracking-wide text-[var(--chassis-on-dark)] transition-colors hover:bg-white/15 hover:text-[#fbbf24]"
+                  class="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-3 text-sm font-extrabold tracking-wide text-[var(--chassis-on-dark)] transition-colors hover:bg-white/15 hover:text-[#fbbf24]"
                 >
                   {{ link.label }}
                 </a>
               }
+              <lmd-vertical-switcher active="adolescentes" class="ml-1" />
             </nav>
 
             <!-- Ações direita: Ícone único de Tema + Pill Apoie (sm+) + Menu Mobile -->
@@ -156,7 +158,7 @@ import {
                 aria-label="Abrir menu de navegação"
                 [attr.aria-expanded]="mobileMenuOpen()"
                 (click)="mobileMenuOpen.set(true)"
-                class="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-[var(--chassis-on-dark)] transition-colors active:opacity-85 lg:hidden"
+                class="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-white/25 bg-white/10 text-[var(--chassis-on-dark)] transition-colors active:opacity-85 xl:hidden"
               >
                 <svg
                   width="20"
@@ -179,6 +181,16 @@ import {
           <!-- Drawer mobile completo (com seletor rotulado + CTA Apoie na zona do polegar) -->
           <lmd-drawer [(open)]="mobileMenuOpen" title="Menu Lamed" mode="auto" position="end">
             <nav aria-label="Menu móvel" class="flex flex-col gap-2 pb-[env(safe-area-inset-bottom,0px)]">
+              <div class="mb-2 border-b border-[var(--border-subtle)] pb-3">
+                <p class="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Público
+                </p>
+                <lmd-vertical-switcher
+                  active="adolescentes"
+                  surface="light"
+                  (selected)="mobileMenuOpen.set(false)"
+                />
+              </div>
               @for (link of navLinks; track link.path) {
                 <a
                   [routerLink]="link.path"

@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, EMPTY, of, Subject, switchMap, tap } from 'rxjs';
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import { BundleService } from '../../core/services/bundle.service';
 import {
@@ -157,7 +158,7 @@ const YOUTUBE_CHANNEL_HANDLE = '@Lamed148';
   ],
   template: `
     <div class="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
-      <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/videos" />
+      <lmd-breadcrumbs [items]="breadcrumbs" [currentPath]="basePath + '/videos'" />
 
       <header class="mx-auto max-w-2xl space-y-4 text-center">
         <p class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
@@ -451,7 +452,7 @@ const YOUTUBE_CHANNEL_HANDLE = '@Lamed148';
                   <lmd-pill-button
                     variant="wine"
                     size="md"
-                    [routerLink]="linkedBundleId() ? ['/bundle', linkedBundleId()!] : '/materiais-extras'"
+                    [routerLink]="linkedBundleId() ? [basePath + '/bundle', linkedBundleId()!] : basePath + '/materiais-extras'"
                   >
                     Baixar Slides &amp; PDFs desta Lição ↗
                   </lmd-pill-button>
@@ -484,13 +485,22 @@ export class VideosPageComponent implements OnInit {
   readonly channelHandle = YOUTUBE_CHANNEL_HANDLE;
   readonly youtubeSubscribeUrl = `${LAMED_SOCIAL_LINKS.youtube}?sub_confirmation=1`;
 
+  readonly vertical: Vertical =
+    (this.route?.snapshot?.data?.['vertical'] as Vertical | undefined) ?? DEFAULT_VERTICAL;
+  readonly basePath = this.vertical === 'exploradores' ? '/exploradores' : '';
+  readonly isExploradores = this.vertical === 'exploradores';
+
   readonly breadcrumbs: BreadcrumbItem[] = [
-    { label: 'Início', url: '/' },
+    {
+      label: this.isExploradores ? 'Exploradores' : 'Início',
+      url: this.isExploradores ? '/exploradores' : '/',
+    },
     { label: 'Vídeos & Shorts' },
   ];
 
   readonly activeTab = signal<VideoTabId>('aulas');
   readonly selectedQuarter = signal<string>('');
+  readonly lessonKeyFilter = signal<string>('');
   readonly searchTerm = signal<string>('');
 
   readonly videos = signal<readonly VideoItem[]>([]);
@@ -515,7 +525,10 @@ export class VideosPageComponent implements OnInit {
   readonly hasPreviousPage = computed(() => this.pageIndex() > 0);
   readonly hasNextPage = computed(() => Boolean(this.nextCursor()));
   readonly hasActiveFilters = computed(
-    () => this.selectedQuarter().length > 0 || this.searchTerm().trim().length > 0,
+    () =>
+      this.selectedQuarter().length > 0 ||
+      this.lessonKeyFilter().length > 0 ||
+      this.searchTerm().trim().length > 0,
   );
 
   readonly isFirstUnfilteredAulasPage = computed(
@@ -617,7 +630,9 @@ export class VideosPageComponent implements OnInit {
           if (!lessonKey) {
             return of(null);
           }
-          return this.bundleService.list({ lesson_key: lessonKey, limit: 1 }).pipe(
+          return this.bundleService
+            .list({ lesson_key: lessonKey, limit: 1, vertical: this.vertical })
+            .pipe(
             catchError(() => of(null)),
           );
         }),
@@ -629,23 +644,22 @@ export class VideosPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const initialQuarter = this.route?.snapshot.queryParams['quarter_key'];
-    if (typeof initialQuarter === 'string' && initialQuarter.trim().length > 0) {
-      this.selectedQuarter.set(initialQuarter.trim());
-    }
-
-    const initialTab = this.route?.snapshot.queryParams['tab'];
-    if (initialTab === 'shorts' || initialTab === 'aulas') {
-      this.activeTab.set(initialTab);
-    }
-
-    const initialQuery = this.route?.snapshot.queryParams['q'];
-    if (typeof initialQuery === 'string' && initialQuery.trim().length > 0) {
-      this.searchTerm.set(initialQuery.trim());
-    }
-
     this.syncSeo([]);
-    this.loadTrigger$.next();
+
+    if (this.route?.queryParamMap) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+        this.applyQueryParams(
+          params.get('tab'),
+          params.get('quarter_key'),
+          params.get('lesson_key'),
+          params.get('q'),
+        );
+      });
+      return;
+    }
+
+    const qp = this.route?.snapshot?.queryParams ?? {};
+    this.applyQueryParams(qp['tab'], qp['quarter_key'], qp['lesson_key'], qp['q']);
   }
 
   onTabChange(tabId: string): void {
@@ -655,6 +669,7 @@ export class VideosPageComponent implements OnInit {
     if (this.activeTab() === tabId) {
       return;
     }
+    this.videos.set([]);
     this.activeTab.set(tabId);
     this.resetPagination();
     this.loadTrigger$.next();
@@ -686,6 +701,7 @@ export class VideosPageComponent implements OnInit {
 
   resetFilters(): void {
     this.selectedQuarter.set('');
+    this.lessonKeyFilter.set('');
     this.searchTerm.set('');
     this.resetPagination();
     this.loadTrigger$.next();
@@ -792,8 +808,32 @@ export class VideosPageComponent implements OnInit {
     }).format(parsed);
   }
 
+  private applyQueryParams(
+    rawTab: unknown,
+    rawQuarter: unknown,
+    rawLessonKey: unknown,
+    rawQuery: unknown,
+  ): void {
+    const nextTab: VideoTabId =
+      rawTab === 'shorts' || rawTab === 'aulas' ? rawTab : 'aulas';
+    const nextQuarter = typeof rawQuarter === 'string' ? rawQuarter.trim() : '';
+    const nextLessonKey = typeof rawLessonKey === 'string' ? rawLessonKey.trim() : '';
+    const nextSearch = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+
+    if (this.activeTab() !== nextTab) {
+      this.videos.set([]);
+      this.activeTab.set(nextTab);
+    }
+    this.selectedQuarter.set(nextQuarter);
+    this.lessonKeyFilter.set(nextLessonKey);
+    this.searchTerm.set(nextSearch);
+    this.resetPagination();
+    this.loadTrigger$.next();
+  }
+
   private buildListParams(): VideoListParams {
     const quarter = this.selectedQuarter();
+    const lessonKey = this.lessonKeyFilter();
     const query = this.searchTerm();
     const cursor = this.currentCursor();
 
@@ -802,8 +842,10 @@ export class VideosPageComponent implements OnInit {
       only_active: true,
       is_short: this.activeTab() === 'shorts',
       ...(quarter ? { quarter_key: quarter } : {}),
+      ...(lessonKey ? { lesson_key: lessonKey } : {}),
       ...(query ? { q: query } : {}),
       ...(cursor ? { start_after_id: cursor } : {}),
+      vertical: this.vertical,
     };
   }
 
@@ -834,6 +876,8 @@ export class VideosPageComponent implements OnInit {
 
   private handleLoadError(err: unknown): void {
     this.isLoading.set(false);
+    this.videos.set([]);
+    this.totalVideos.set(0);
     if (err instanceof HttpErrorResponse) {
       this.errorCode.set(err.status || 503);
       this.errorDetail.set(
@@ -865,11 +909,13 @@ export class VideosPageComponent implements OnInit {
       ? `https://i.ytimg.com/vi/${firstSafeId}/maxresdefault.jpg`
       : undefined;
 
+    const brandLabel = this.isExploradores ? 'Lamed Exploradores' : 'Lamed Estudos Bíblicos';
+    const videosPath = `${this.basePath}/videos`;
     this.seoService.update({
-      title: 'Vídeos & Shorts (@Lamed148) — Lamed Estudos Bíblicos',
+      title: `Vídeos & Shorts (@Lamed148) — ${brandLabel}`,
       description:
         'Assista às aulas bíblicas completas e Shorts do canal @Lamed148 organizados por trimestre, com acesso direto aos slides e PDFs de cada lição.',
-      path: '/videos',
+      path: videosPath,
       image: ogImage,
       imageAlt: items[0]?.title ?? 'Canal Lamed — Estudos Bíblicos no YouTube',
       keywords: ['Lamed148', 'Estudos Bíblicos', 'Vídeos', 'Shorts', 'Escola Sabatina'],
@@ -911,7 +957,7 @@ export class VideosPageComponent implements OnInit {
       name: 'Vídeos & Shorts — Lamed (@Lamed148)',
       description:
         'Acervo audiovisual oficial do canal @Lamed148 com aulas completas e pílulas bíblicas.',
-      url: `${SITE_ORIGIN}/videos`,
+      url: `${SITE_ORIGIN}${this.basePath}/videos`,
       isPartOf: {
         '@type': 'WebSite',
         name: 'Lamed — Estudos Bíblicos',

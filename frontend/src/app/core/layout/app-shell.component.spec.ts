@@ -201,4 +201,53 @@ describe('AppShellComponent', () => {
     const main = (fixture.nativeElement as HTMLElement).querySelector('main#main-content') as HTMLElement;
     expect(main.classList).not.toContain('max-w-7xl');
   });
+
+  it('hides global wine navbar, max-w-7xl container, nested main landmark, and wine footer on /exploradores routes', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideRouter([
+          { path: 'exploradores', component: DummyRouteComponent },
+          { path: 'exploradores/artigos', component: DummyRouteComponent },
+        ]),
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/exploradores/artigos');
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('header.lmd-navbar')).toBeNull();
+    expect(el.querySelector('footer.lmd-footer')).toBeNull();
+    expect(el.querySelector('main')).toBeNull();
+    expect(el.querySelector('#main-content')).toBeNull();
+
+    const wrapper = el.querySelector('div.w-full.flex-1') as HTMLElement;
+    expect(wrapper).not.toBeNull();
+    expect(wrapper.classList).not.toContain('max-w-7xl');
+    expect(wrapper.querySelector('h1')?.textContent).toContain('Conteúdo Principal');
+  });
+
+  it('renders VerticalSwitcherComponent in the global navbar on Adolescentes inner pages', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideRouter([{ path: 'artigos', component: DummyRouteComponent }])],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/artigos');
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const switcher = (fixture.nativeElement as HTMLElement).querySelector(
+      'header lmd-vertical-switcher',
+    ) as HTMLElement;
+    expect(switcher).not.toBeNull();
+    expect(switcher.querySelector('a[href="/"]')?.getAttribute('aria-current')).toBe('page');
+    expect(switcher.querySelector('a[href="/exploradores"]')).not.toBeNull();
+  });
 });

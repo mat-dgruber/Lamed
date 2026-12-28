@@ -2,7 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BundleListResponse } from '../../core/services/bundle.service';
 import type { VideoItem, VideoListResponse } from '../../core/services/video.service';
@@ -694,7 +695,7 @@ describe('VideosPageComponent', () => {
     httpMock.verify();
   });
 
-  it('keeps the videos grid visible with lmd-refreshing while reloading', async () => {
+  it('keeps the videos grid visible with lmd-refreshing while reloading filters', async () => {
     const { fixture, httpMock } = await setup();
 
     httpMock.expectOne((r) => r.url === '/api/videos/').flush({
@@ -705,7 +706,7 @@ describe('VideosPageComponent', () => {
     });
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('#tab-shorts') as HTMLButtonElement).click();
+    fixture.componentInstance.onQuarterChange('2026-Q4');
     fixture.detectChanges();
 
     const grid = fixture.nativeElement.querySelector('[data-videos-grid]') as HTMLElement;
@@ -715,12 +716,82 @@ describe('VideosPageComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-skeleton]').length).toBe(0);
 
     httpMock.expectOne((r) => r.url === '/api/videos/').flush({
+      items: LONG_VIDEOS,
+      next_cursor: null,
+      available_quarters: ['2026-Q4'],
+      total: 2,
+    });
+    fixture.detectChanges();
+    httpMock.verify();
+  });
+
+  it('clears videos on tab change and resets videos/totalVideos on load error', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/videos/').flush({
       items: SHORT_VIDEOS,
       next_cursor: null,
       available_quarters: ['2026-Q4'],
-      total: 1,
+      total: 5,
     });
     fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#tab-shorts') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.videos()).toEqual([]);
+    expect(fixture.nativeElement.querySelector('[data-videos-grid]')).toBeNull();
+
+    httpMock
+      .expectOne((r) => r.url === '/api/videos/')
+      .flush({ message: 'Erro' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.videos()).toEqual([]);
+    expect(fixture.componentInstance.totalVideos()).toBe(0);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    httpMock.verify();
+  });
+
+  it('reacts to queryParamMap changes and forwards lesson_key to VideoService.list', async () => {
+    const queryParamMap$ = new BehaviorSubject(
+      convertToParamMap({ lesson_key: '2027-Q1-L01' }),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [VideosPageComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: queryParamMap$.asObservable(),
+            snapshot: { queryParams: { lesson_key: '2027-Q1-L01' } },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(VideosPageComponent);
+    const httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    const req1 = httpMock.expectOne(
+      (r) => r.url === '/api/videos/' && r.params.get('lesson_key') === '2027-Q1-L01',
+    );
+    req1.flush({ items: [LONG_VIDEOS[0]], next_cursor: null, total: 1 });
+    fixture.detectChanges();
+
+    queryParamMap$.next(convertToParamMap({ lesson_key: '2027-Q1-L02' }));
+    fixture.detectChanges();
+
+    const req2 = httpMock.expectOne(
+      (r) => r.url === '/api/videos/' && r.params.get('lesson_key') === '2027-Q1-L02',
+    );
+    req2.flush({ items: [], next_cursor: null, total: 0 });
+    fixture.detectChanges();
+
     httpMock.verify();
   });
 });

@@ -3,9 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SeoService } from '../../core/seo/seo.service';
 import { ArticleDetailComponent } from './article-detail.component';
 import { ARTICLES_ROUTES } from './articles.routes';
 
@@ -15,7 +16,11 @@ describe('ArticleDetailComponent', () => {
     vi.restoreAllMocks();
   });
 
-  const setup = async (articleId = 'art-1', responseInit?: ResponseInit | null) => {
+  const setup = async (
+    articleId = 'art-1',
+    responseInit?: ResponseInit | null,
+    routeData: Record<string, unknown> = {},
+  ) => {
     const paramMap$ = new BehaviorSubject(convertToParamMap({ id: articleId }));
 
     await TestBed.configureTestingModule({
@@ -28,7 +33,11 @@ describe('ArticleDetailComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             paramMap: paramMap$.asObservable(),
-            snapshot: { paramMap: convertToParamMap({ id: articleId }), queryParams: {} },
+            snapshot: {
+              paramMap: convertToParamMap({ id: articleId }),
+              queryParams: {},
+              data: routeData,
+            },
           },
         },
         ...(responseInit !== undefined
@@ -144,7 +153,13 @@ describe('ArticleDetailComponent', () => {
       });
 
     httpMock
-      .expectOne((r) => r.url === '/api/videos/' && r.params.get('lesson_key') === '2026-Q4-L10')
+      .expectOne(
+        (r) =>
+          r.url === '/api/videos/' &&
+          r.params.get('lesson_key') === '2026-Q4-L10' &&
+          r.params.get('is_short') === 'false' &&
+          r.params.get('only_active') === 'true',
+      )
       .flush({
         items: [
           {
@@ -278,8 +293,11 @@ describe('ArticleDetailComponent', () => {
     httpMock.verify();
   });
 
-  it('handles 5xx error with 503 SSR status and retry recovery', async () => {
-    const responseInit503: ResponseInit = { status: 200 };
+  it('handles 5xx error with 503 SSR status (preserving existing headers) and retry recovery', async () => {
+    const responseInit503: ResponseInit = {
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'text/html', 'Content-Language': 'pt-BR' }),
+    };
     const { fixture, httpMock } = await setup('instavel', responseInit503);
 
     httpMock
@@ -288,6 +306,10 @@ describe('ArticleDetailComponent', () => {
     fixture.detectChanges();
 
     expect(responseInit503.status).toBe(503);
+    const headers503 = new Headers(responseInit503.headers);
+    expect(headers503.get('Cache-Control')).toBe('no-store');
+    expect(headers503.get('Content-Type')).toBe('text/html');
+    expect(headers503.get('Content-Language')).toBe('pt-BR');
     const alertEl = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
     expect(alertEl).not.toBeNull();
     expect(alertEl.textContent).toContain('504');
@@ -345,6 +367,87 @@ describe('ArticleDetailComponent', () => {
     const detailModule = await ARTICLES_ROUTES[1]?.loadComponent?.();
     expect(listModule).toBeDefined();
     expect(detailModule).toBeDefined();
+
+    httpMock.verify();
+  });
+
+  it('redirects with SSR 301 preserving Headers and skips updateSeo on vertical mismatch', async () => {
+    const responseInit301: ResponseInit = {
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'text/html', 'Content-Language': 'pt-BR' }),
+    };
+    const { fixture, httpMock } = await setup('exp-art', responseInit301);
+    const seo = TestBed.inject(SeoService);
+    const seoSpy = vi.spyOn(seo, 'update');
+
+    httpMock.expectOne('/api/articles/exp-art').flush({
+      id: 'exp-art',
+      slug: 'exp-art',
+      title: 'Artigo Exploradores',
+      summary: 'Resumo',
+      content: '<p>Texto</p>',
+      tags: [],
+      author: 'Lamed',
+      vertical: 'exploradores',
+      is_active: true,
+      published_at: '2026-12-01T10:00:00Z',
+    });
+    fixture.detectChanges();
+
+    expect(responseInit301.status).toBe(301);
+    const headers = new Headers(responseInit301.headers);
+    expect(headers.get('Location')).toBe('/exploradores/article/exp-art');
+    expect(headers.get('Cache-Control')).toBe('public, max-age=300');
+    expect(headers.get('Content-Type')).toBe('text/html');
+    expect(headers.get('Content-Language')).toBe('pt-BR');
+    expect(seoSpy).not.toHaveBeenCalled();
+
+    httpMock.verify();
+  });
+
+  it('navigates with replaceUrl=true and skips updateSeo in browser on vertical mismatch', async () => {
+    const { fixture, httpMock } = await setup('ado-art', undefined, { vertical: 'exploradores' });
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const seo = TestBed.inject(SeoService);
+    const seoSpy = vi.spyOn(seo, 'update');
+
+    httpMock.expectOne('/api/articles/ado-art').flush({
+      id: 'ado-art',
+      slug: 'ado-art',
+      title: 'Artigo Adolescentes',
+      summary: 'Resumo',
+      content: '<p>Texto</p>',
+      tags: [],
+      author: 'Lamed',
+      vertical: 'adolescentes',
+      is_active: true,
+      published_at: '2026-12-01T10:00:00Z',
+    });
+    fixture.detectChanges();
+
+    expect(navSpy).toHaveBeenCalledWith('/article/ado-art', { replaceUrl: true });
+    expect(seoSpy).not.toHaveBeenCalled();
+
+    httpMock.verify();
+  });
+
+  it('prefixes canonical 404/503 SEO paths with /exploradores when in exploradores route', async () => {
+    const { fixture, httpMock } = await setup('nao-existe', undefined, { vertical: 'exploradores' });
+    const seo = TestBed.inject(SeoService);
+    const seoSpy = vi.spyOn(seo, 'update');
+
+    httpMock
+      .expectOne('/api/articles/nao-existe')
+      .flush({ detail: 'Not found' }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+
+    expect(seoSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: '/exploradores/article/nao-existe',
+        noindex: true,
+      }),
+    );
 
     httpMock.verify();
   });

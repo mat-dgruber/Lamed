@@ -8,7 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 import type { Subscription } from 'rxjs';
 import { JsonLdPayload, SeoService } from '../../core/seo/seo.service';
 import {
@@ -151,7 +152,7 @@ const PAGE_LIMIT = 12;
   `,
   template: `
     <div class="mx-auto w-full max-w-6xl space-y-10 px-4 py-6 sm:px-6 lg:px-8">
-      <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/materiais-extras" />
+      <lmd-breadcrumbs [items]="breadcrumbs" [currentPath]="basePath + '/materiais-extras'" />
 
       <!-- 1. Cabeçalho editorial centralizado (mesmo padrão de Artigos) -->
       <header class="mx-auto max-w-2xl space-y-3 text-center">
@@ -187,7 +188,7 @@ const PAGE_LIMIT = 12;
           >
             @if (resolveThumb(latest); as heroThumb) {
               <a
-                [routerLink]="['/bundle', latest.id]"
+                [routerLink]="[basePath + '/bundle', latest.id]"
                 class="relative block overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-warm)] lg:col-span-7"
               >
                 <img
@@ -219,7 +220,7 @@ const PAGE_LIMIT = 12;
                 class="font-serif text-2xl font-extrabold leading-snug text-[var(--text-primary)] [text-wrap:balance] sm:text-3xl"
               >
                 <a
-                  [routerLink]="['/bundle', latest.id]"
+                  [routerLink]="[basePath + '/bundle', latest.id]"
                   class="text-[var(--text-primary)] underline-offset-4 hover:underline"
                 >
                   {{ latest.title }}
@@ -274,7 +275,7 @@ const PAGE_LIMIT = 12;
 
               <div class="flex flex-wrap items-center gap-3 pt-1">
                 <a
-                  [routerLink]="['/bundle', latest.id]"
+                  [routerLink]="[basePath + '/bundle', latest.id]"
                   class="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-sm font-extrabold text-[var(--brand-accent)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]"
                 >
                   Abrir Kit da Aula
@@ -413,7 +414,7 @@ const PAGE_LIMIT = 12;
             @for (bundle of gridBundles(); track bundle.id) {
               <article class="lmd-bundle-card group h-full" data-bundle-card>
                 <a
-                  [routerLink]="['/bundle', bundle.id]"
+                  [routerLink]="[basePath + '/bundle', bundle.id]"
                   (click)="morphingId.set(bundle.id)"
                   [attr.aria-label]="'Abrir kit: ' + bundle.title"
                   class="lmd-bundle-card-action"
@@ -444,7 +445,7 @@ const PAGE_LIMIT = 12;
                       [style.view-transition-name]="morphingId() === bundle.id ? 'lmd-item-title' : null"
                     >
                       <a
-                        [routerLink]="['/bundle', bundle.id]"
+                        [routerLink]="[basePath + '/bundle', bundle.id]"
                         (click)="morphingId.set(bundle.id)"
                         class="transition-colors group-hover:text-[var(--brand-accent)]"
                       >
@@ -455,7 +456,7 @@ const PAGE_LIMIT = 12;
 
                   @if (bundle.thumbnail_url | googleDriveImage; as cardThumb) {
                     <a
-                      [routerLink]="['/bundle', bundle.id]"
+                      [routerLink]="[basePath + '/bundle', bundle.id]"
                       (click)="morphingId.set(bundle.id)"
                       class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                     >
@@ -520,10 +521,18 @@ const PAGE_LIMIT = 12;
 export class BundleListComponent implements OnInit {
   private readonly bundleService = inject(BundleService);
   private readonly seoService = inject(SeoService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly vertical: Vertical =
+    (this.route?.snapshot?.data?.['vertical'] as Vertical | undefined) ?? DEFAULT_VERTICAL;
+  readonly basePath = this.vertical === 'exploradores' ? '/exploradores' : '';
+  readonly isExploradores = this.vertical === 'exploradores';
   readonly breadcrumbs: BreadcrumbItem[] = [
-    { label: 'Início', url: '/' },
+    {
+      label: this.isExploradores ? 'Exploradores' : 'Início',
+      url: this.isExploradores ? '/exploradores' : '/',
+    },
     { label: 'Materiais Extras' },
   ];
   readonly resourceTypeOptions = RESOURCE_TYPE_OPTIONS;
@@ -713,7 +722,7 @@ export class BundleListComponent implements OnInit {
 
   private loadLatest(): void {
     this.bundleService
-      .getLatest()
+      .getLatest(this.vertical)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (latest) => {
@@ -753,17 +762,20 @@ export class BundleListComponent implements OnInit {
       year,
       quarter,
       resource_type: this.selectedResourceType() || undefined,
+      vertical: this.vertical,
     };
   }
 
   private updateSeo(items: readonly BundleSummary[]): void {
+    const brandSuffix = this.isExploradores ? 'Lamed Exploradores' : 'Lamed';
+    const listPath = `${this.basePath}/materiais-extras`;
     const collectionSchema: JsonLdPayload = {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: 'Materiais Extras & Kits da Aula — Lamed',
+      name: `Materiais Extras & Kits da Aula — ${brandSuffix}`,
       description:
         'Biblioteca completa de kits da Escola Sabatina com slides, PDFs, infográficos, mapas mentais, guias e áudios de estudo.',
-      url: `${SITE_ORIGIN}/materiais-extras`,
+      url: `${SITE_ORIGIN}${listPath}`,
       inLanguage: 'pt-BR',
     };
 
@@ -774,16 +786,16 @@ export class BundleListComponent implements OnInit {
       itemListElement: items.map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
-        url: `${SITE_ORIGIN}/bundle/${encodeURIComponent(item.id)}`,
+        url: `${SITE_ORIGIN}${this.basePath}/bundle/${encodeURIComponent(item.id)}`,
         name: item.title,
       })),
     };
 
     this.seoService.update({
-      title: 'Materiais Extras & Kits da Aula — Lamed',
+      title: `Materiais Extras & Kits da Aula — ${brandSuffix}`,
       description:
         'Acesse slides, PDFs, infográficos, mapas mentais, guias e podcasts de estudo da Escola Sabatina.',
-      path: '/materiais-extras',
+      path: listPath,
       type: 'website',
       jsonLd: [collectionSchema, itemListSchema],
     });
