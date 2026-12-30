@@ -48,7 +48,7 @@ Esses volumes valem com a voz no nível da Lição 1. Meça a voz da seção pri
 2. Exporte o som completo e cada faixa sozinha e meça:
 
    ```bash
-   python3 .agents/skills/video-revisao/scripts/conferir_audio.py "ARQUIVO"
+   python3 .agents/skills/video-revisao/scripts/conferir_audio.py 'ARQUIVO'
    ```
 
 3. Exporte e meça também voz e música sozinhas em cada seção. O script dá uma média por arquivo, então a faixa inteira não mostra a distância de cada trecho.
