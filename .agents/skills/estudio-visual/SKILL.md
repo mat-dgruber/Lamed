@@ -5,6 +5,8 @@ description: Porta de entrada para criar ou editar vídeo, animação, motion gr
 
 # Estúdio visual
 
+**Vídeo de lição inteiro, ou uma etapa dele** (decupagem, artes da lição, som, revisão, publicação), começa em `video-licao/SKILL.md`, na pasta ao lado. Peça avulsa, como um GC ou uma vinheta, continua aqui.
+
 Esta skill escolhe a ferramenta. As skills de terceiros ficam em `biblioteca/` e **não** aparecem sozinhas na lista: ache a linha da tarefa abaixo, leia o `SKILL.md` indicado por inteiro e siga-o. Abra uma ou duas, nunca todas.
 
 `<B>` = `biblioteca/` ao lado deste arquivo. `<B>/motion-skills/lower-thirds` quer dizer `<B>/motion-skills/skills/lower-thirds/SKILL.md`.
