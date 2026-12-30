@@ -52,7 +52,7 @@ Rode uma vez `scripts/preparar-shorts.sh`, no lugar do `setup.sh` que a skill ci
 - **Corte:** no passo 8, troque `-c copy` por `-c:v libx264 -crf 16 -c:a aac`. A cópia direta começa no keyframe anterior e pode adiantar o trecho.
 - **Render:** rode o `render.mjs` de dentro de `$SHORTS_ROOT/remotion`, com caminhos absolutos.
 - **Legenda:** use `bold`. No estilo `clean`, frases longas saíram da tela. As fontes são Montserrat, Bangers e Inter, não a Caecilia. Nos vícios de fala, corte os do português (né, tipo, então, aí), sem mudar o sentido.
-- **Transcrição:** se já existir `.srt` revisado, converta-o para o formato do `transcript.json`. Na nuvem, o modelo de fala vem do Hugging Face, que pode estar bloqueado.
+- **Transcrição:** se já existir `.srt` revisado, converta-o para o formato do `transcript.json`. Senão, use `--model large-v3-turbo` com `HF_HUB_DISABLE_XET=1`: em português foi bem melhor que `small`, no mesmo tempo (60 s de vídeo em cerca de 33 s na nuvem). Revise nomes bíblicos e o nome do canal, que saem errados. A nuvem precisa de `huggingface.co` e `us.aws.cdn.hf.co` liberados.
 - **Validação:** o `validate.sh` pode reprovar arquivo bom porque lê `1080,x1920,`. Confirme com `ffprobe`.
 - **Licença:** o Remotion, usado aqui, é grátis para pessoas, equipes de até 3 e entidades sem fins lucrativos que se enquadrem; as demais precisam de licença paga (https://www.remotion.dev/docs/license).
 
