@@ -28,7 +28,7 @@ Veja quadros na entrada, no meio e na saída de cada arte, e em cada emenda entr
 1. Exporte o áudio da sequência e meça:
 
    ```bash
-   python3 .agents/skills/video-revisao/scripts/conferir_audio.py ARQUIVO
+   python3 .agents/skills/video-revisao/scripts/conferir_audio.py 'ARQUIVO'
    ```
 
 2. Meça também a faixa de voz sozinha, um trecho por seção. A medida do arquivo inteiro é uma média e esconde um trecho com voz de um lado só.

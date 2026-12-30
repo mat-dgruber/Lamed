@@ -15,7 +15,15 @@ BASE = [
     "video-licao/perfis/exploradores.md",
     "video-licao/premiere.md",
     "video-licao/andamento-modelo.md",
+    "video-licao/catalogo.md",
+    "video-visual/SKILL.md",
+    "video-som/SKILL.md",
 ]
+TABELAS = {
+    "Modelos": ["Nome", "Canal", "Uso", "Editável", "O que muda"],
+    "Músicas": ["Nome", "Autor", "Licença", "Uso"],
+    "Efeitos": ["Nome", "Origem", "Uso", "Variações"],
+}
 # O repositório é público: nada de link do Drive, e-mail ou id de mensagem.
 PROIBIDO = re.compile(
     r"drive\.google\.com|docs\.google\.com|cmsg_|[\w.+-]+@[\w-]+\.[a-z]{2,}", re.I
@@ -70,6 +78,23 @@ class SkillsVideo(unittest.TestCase):
                 for caminho in CAMINHO.findall(arquivo.read_text(encoding="utf-8")):
                     with self.subTest(arquivo=arquivo.name, caminho=caminho):
                         self.assertTrue(resolver(caminho, pasta).is_file())
+
+    def test_catalogo(self):
+        texto = (SKILLS / "video-licao/catalogo.md").read_text(encoding="utf-8")
+        for titulo, colunas in TABELAS.items():
+            with self.subTest(tabela=titulo):
+                secao = re.search(rf"^## {titulo}\n(.*?)(?=^## |\Z)", texto, re.S | re.M)
+                self.assertIsNotNone(secao, "falta a seção")
+                linhas = [
+                    [celula.strip() for celula in linha.strip("|").split("|")]
+                    for linha in secao[1].splitlines()
+                    if linha.startswith("|")
+                ]
+                self.assertEqual(linhas[0], colunas)
+                self.assertGreater(len(linhas), 2, "tabela vazia")
+                for linha in linhas[2:]:
+                    self.assertEqual(len(linha), len(colunas), linha)
+                    self.assertTrue(all(linha), f"célula vazia: {linha}")
 
     def test_privacidade(self):
         for pasta in PASTAS:
