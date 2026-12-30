@@ -1,10 +1,11 @@
 """Confere uma legenda .srt e grava a versão .sbv, os dois formatos para o YouTube.
 
 Uso: python3 legenda.py ENTRADA.srt --sbv SAIDA.sbv
-Saída: 0 sem problema, 1 com problema (não grava o .sbv), 2 quando não dá para ler.
+Saída: 0 sem problema, 1 com problema (não grava o .sbv), 2 quando não dá para ler ou gravar.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -72,11 +73,24 @@ def para_sbv(falas: list[Fala]) -> str:
     )
 
 
+def gravar(destino: Path, texto: str) -> None:
+    """Troca o arquivo de uma vez, para uma falha no meio não estragar o anterior."""
+    parcial = destino.with_name(f"{destino.name}.{os.getpid()}.parcial")
+    try:
+        parcial.write_bytes(texto.encode("utf-8"))
+        parcial.replace(destino)
+    finally:
+        parcial.unlink(missing_ok=True)
+
+
 def main() -> int:
     argumentos = argparse.ArgumentParser(description="Confere .srt e grava .sbv")
     argumentos.add_argument("entrada", type=Path)
     argumentos.add_argument("--sbv", type=Path, required=True)
     opcoes = argumentos.parse_args()
+    if opcoes.sbv.resolve() == opcoes.entrada.resolve():
+        print("A saída precisa ser um arquivo diferente da entrada.", file=sys.stderr)
+        return 2
     try:
         falas = ler_srt(opcoes.entrada.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as erro:
@@ -85,8 +99,14 @@ def main() -> int:
     achados = problemas(falas)
     if achados:
         print("\n".join(achados))
+        if opcoes.sbv.exists():
+            print(f"Não envie {opcoes.sbv}: é de uma versão anterior.")
         return 1
-    opcoes.sbv.write_bytes(para_sbv(falas).encode("utf-8"))
+    try:
+        gravar(opcoes.sbv, para_sbv(falas))
+    except OSError as erro:
+        print(f"Não deu para gravar {opcoes.sbv}: {erro}", file=sys.stderr)
+        return 2
     print(f"{len(falas)} falas sem problema. Gravado: {opcoes.sbv}")
     return 0
 

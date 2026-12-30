@@ -9,7 +9,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "legenda.py"
 sys.path.insert(0, str(SCRIPT.parent))
 
-import legenda  # noqa: E402
+import legenda
 
 BOA = """1
 00:00:01,000 --> 00:00:02,500
@@ -78,20 +78,39 @@ class LinhaDeComando(unittest.TestCase):
     def rodar(self, conteudo):
         self.entrada.write_bytes(conteudo)
         comando = [sys.executable, SCRIPT, self.entrada, "--sbv", self.saida]
-        return subprocess.run(comando, capture_output=True, text=True)
+        return subprocess.run(comando, capture_output=True, text=True, check=False)
 
     def test_aceita_bom_e_crlf(self):
         conteudo = b"\xef\xbb\xbf" + BOA.replace("\n", "\r\n").encode()
         self.assertEqual(self.rodar(conteudo).returncode, 0)
-        gravado = self.saida.read_bytes()
-        self.assertTrue(gravado.startswith(b"0:00:01.000,"))
-        self.assertNotIn(b"\r", gravado)
+        esperado = legenda.para_sbv(legenda.ler_srt(BOA)).encode()
+        self.assertEqual(self.saida.read_bytes(), esperado)
+        self.assertEqual(sorted(self.saida.parent.iterdir()), [self.saida, self.entrada])
 
     def test_com_problema_sai_com_1_e_nao_grava(self):
         processo = self.rodar((bloco(1, "01", "03") + bloco(2, "02", "04")).encode())
         self.assertEqual(processo.returncode, 1)
         self.assertIn("fala 2", processo.stdout)
         self.assertFalse(self.saida.exists())
+
+    def test_com_problema_avisa_que_o_sbv_existente_e_antigo(self):
+        self.saida.write_text("antigo")
+        processo = self.rodar((bloco(1, "01", "03") + bloco(2, "02", "04")).encode())
+        self.assertIn("versão anterior", processo.stdout)
+        self.assertEqual(self.saida.read_text(), "antigo")
+
+    def test_nao_grava_sobre_a_entrada(self):
+        self.saida = self.entrada
+        processo = self.rodar(BOA.encode())
+        self.assertEqual(processo.returncode, 2)
+        self.assertEqual(self.entrada.read_text(encoding="utf-8"), BOA)
+
+    def test_saida_impossivel_explica_o_erro(self):
+        self.saida = self.saida.parent / "nao existe" / "legenda.sbv"
+        processo = self.rodar(BOA.encode())
+        self.assertEqual(processo.returncode, 2)
+        self.assertTrue(processo.stderr)
+        self.assertNotIn("Traceback", processo.stderr)
 
     def test_arquivo_ilegivel_explica_o_erro(self):
         for conteudo in (b"\xff\xfe\x00", b"isto nao e legenda"):
