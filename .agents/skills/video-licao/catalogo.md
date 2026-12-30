@@ -11,7 +11,7 @@ O que já foi usado nos vídeos e pode ser reaproveitado. Consulte antes de cria
 
 - `Modelos` guarda cópias. A Lição 1 aponta para os arquivos originais: não mova nem apague nenhum.
 - Os editáveis são páginas em HTML e JavaScript, com scripts em Python que geram o `.mov` e o som. Uma página depende dos arquivos vizinhos (`common.js`, `logo.png`, fonte): copie a pasta inteira para a lição e edite a cópia.
-- Os scripts têm caminhos da máquina onde rodaram. Confira cada caminho antes de usar.
+- Os scripts têm caminhos da máquina onde rodaram. Leia o script e confira cada caminho antes de rodar: a pasta é compartilhada e o conteúdo pode ter mudado.
 - Nos Exploradores, use a pasta `Revisao 2`. O `pecas.js` da pasta de cima é a versão anterior às correções do Matheus.
 - Ao abrir uma peça dos Exploradores pela primeira vez, veja um quadro e confirme o logo novo.
 

@@ -9,13 +9,13 @@ Põe música e efeitos a serviço da fala, em faixas separadas da voz.
 
 Antes, leia `video-licao/premiere.md`, a seção "Som" do perfil do canal (`video-licao/perfis/lamed.md` ou `video-licao/perfis/exploradores.md`), `video-licao/catalogo.md` e o andamento da lição. Se o andamento faltar, crie a partir de `video-licao/andamento-modelo.md`.
 
-Se ainda houver arte por entrar, faça só a trilha. Os efeitos dependem do tempo final das animações.
+Se ainda houver arte por entrar, faça só a trilha, registre no andamento "efeitos pendentes" e não siga para a revisão. Os efeitos dependem do tempo final das animações.
 
 ## Trilha
 
 1. **Mapa.** Monte uma tabela com seção, início, fim, clima e música. Marque os trechos sem música: momento dramático, oração ou silêncio que pesa.
 2. **Escolher ou criar.** Use o catálogo quando o clima combinar. Crie do zero quando a cena tiver viradas que a música precisa acompanhar.
-3. **Licença.** Música de terceiros precisa de nome, autor e licença no catálogo. Com licença "a confirmar", avise e proponha uma alternativa própria. Registre o crédito exigido no andamento, para a descrição do vídeo.
+3. **Licença.** Música de terceiros só entra com nome, autor e licença que cubra o uso do canal, inclusive publicação em nome de organização. Dar o crédito não basta quando a licença pede plano pago. Se faltar algum desses dados ou o uso não estiver coberto, avise e use uma alternativa própria. Registre o crédito exigido no andamento, para a descrição do vídeo.
 4. **Encaixar.** Comece em ponto forte da música, não sempre no segundo zero. Troque de música na troca de seção, com entrada e saída suaves.
 5. **Amostra.** Trilha nova, criada ou nunca usada no canal, vai antes em um trecho de 20 a 30 segundos com a voz. Siga nas outras seções enquanto espera. "Vai direto" dispensa a amostra.
 
@@ -25,6 +25,7 @@ Se ainda houver arte por entrar, faça só a trilha. Os efeitos dependem do temp
 - O som começa com o movimento, e o pico cai no quadro do impacto.
 - Som que se repete alterna gravações e varia um pouco o tom e o volume. Não use o mesmo arquivo duas vezes seguidas.
 - Reverb suave e igual para os efeitos da mesma cena.
+- A regra de licença vale também para efeito. Origem "a confirmar" no catálogo: confirme com o Matheus ou crie outro.
 - Efeito não cobre palavra. Se cair em cima da fala, abaixe ou adiante.
 
 ## Equilíbrio
@@ -47,11 +48,12 @@ Esses volumes valem com a voz no nível da Lição 1. Meça a voz da seção pri
 2. Exporte o som completo e cada faixa sozinha e meça:
 
    ```bash
-   python3 .agents/skills/video-revisao/scripts/conferir_audio.py ARQUIVO
+   python3 .agents/skills/video-revisao/scripts/conferir_audio.py "ARQUIVO"
    ```
 
-3. Corrija canal, pico e volume pela tabela da `video-revisao`. Faixa sozinha pode ficar fora do volume final; faixa muda, não.
-4. Confira se cada peça da lista do andamento tem o seu efeito ou está marcada como muda.
+3. Exporte e meça também voz e música sozinhas em cada seção. O script dá uma média por arquivo, então a faixa inteira não mostra a distância de cada trecho.
+4. Corrija canal, pico e volume pela tabela da `video-revisao`. Faixa sozinha pode ficar fora do volume final; faixa muda, não.
+5. Confira se cada peça da lista do andamento tem o seu efeito ou está marcada como muda.
 
 ## Entrega
 
@@ -61,4 +63,4 @@ Esses volumes valem com a voz no nível da Lição 1. Meça a voz da seção pri
 4. Os créditos que precisam ir na descrição.
 5. O aviso de que o som foi medido, não ouvido.
 
-Salve o projeto, atualize o andamento e siga para a `video-revisao`.
+Salve o projeto, atualize o andamento e siga para a `video-revisao` quando não houver efeito pendente.
