@@ -1,6 +1,6 @@
 ---
 name: estudio-visual
-description: Porta de entrada para criar ou editar vídeo, animação, motion graphics, GC/lower third transparente para Premiere, abertura, vinheta, legenda, corte, reels, cena 3D, jogo web em Three.js e animação de interface do Lamed. Indica qual das 56 skills da biblioteca abrir para cada tarefa.
+description: Porta de entrada para criar ou editar vídeo, animação, motion graphics, GC/lower third transparente para Premiere, abertura, vinheta, legenda, corte, reels, Shorts tirados de vídeo longo, cena 3D, jogo web em Three.js e animação de interface do Lamed. Indica qual das 57 skills da biblioteca abrir para cada tarefa.
 ---
 
 # Estúdio visual
@@ -33,6 +33,7 @@ Esta skill escolhe a ferramenta. As skills de terceiros ficam em `biblioteca/` e
 | Logo em partículas, texto mascarado, transformação de objetos | `motion-graphics-skills/motion-effects` |
 | Transições, títulos e mais de 400 blocos prontos | `hyperframes/hyperframes` + `hyperframes/hyperframes-registry` |
 | Cortar, juntar, converter, legendar, ajustar volume, 9:16 | `ffmpeg-skill/ffmpeg-skill` |
+| Achar os melhores trechos de um vídeo longo e gerar Shorts com legenda animada | `claude-shorts/shorts` (leia antes a seção Claude Shorts) |
 | Vídeo pronto para reels ou TikTok | `motion-graphics-skills/reel-export` |
 | Copiar o movimento de um vídeo de referência | `motion-graphics-skills/reference-to-motion` (ideia) ou `hyperframes/reverse-any-video` (quadro a quadro) |
 | Movimento duro, sem peso, ease ruim | `motion-skills/animation-principles` |
@@ -41,6 +42,19 @@ Esta skill escolhe a ferramenta. As skills de terceiros ficam em `biblioteca/` e
 | Número, gráfico ou infográfico animado | `motion-skills/chart-animation`, `motion-skills/animated-infographic` |
 
 Correção de cor, zoom e montagem final continuam no Premiere.
+
+### Claude Shorts
+
+Rode uma vez `scripts/preparar-shorts.sh`, no lugar do `setup.sh` que a skill cita. Depois defina `SHORTS_ROOT=<B>/claude-shorts/skills/shorts` e pule a busca de pasta do início da skill.
+
+- **Vídeo de entrada:** uma exportação em 1080p sem GCs, legendas nem banners; o corte vertical corta essas artes no meio.
+- **Dois apresentadores:** o enquadramento segue um rosto e pode cortar os dois ao meio quando dividem a tela. Confira quadros de cada trecho e ajuste o `crop` no `reframe.json`.
+- **Corte:** no passo 8, troque `-c copy` por `-c:v libx264 -crf 16 -c:a aac`. A cópia direta começa no keyframe anterior e pode adiantar o trecho.
+- **Render:** rode o `render.mjs` de dentro de `$SHORTS_ROOT/remotion`, com caminhos absolutos.
+- **Legenda:** use `bold`. No estilo `clean`, frases longas saíram da tela. As fontes são Montserrat, Bangers e Inter, não a Caecilia. Nos vícios de fala, corte os do português (né, tipo, então, aí), sem mudar o sentido.
+- **Transcrição:** se já existir `.srt` revisado, converta-o para o formato do `transcript.json`. Na nuvem, o modelo de fala vem do Hugging Face, que pode estar bloqueado.
+- **Validação:** o `validate.sh` pode reprovar arquivo bom porque lê `1080,x1920,`. Confirme com `ffprobe`.
+- **Licença:** o Remotion, usado aqui, é grátis para pessoas, equipes de até 3 e entidades sem fins lucrativos que se enquadrem; as demais precisam de licença paga (https://www.remotion.dev/docs/license).
 
 ### Cenas em estilo pronto
 

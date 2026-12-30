@@ -9,6 +9,7 @@ Cópias sem alteração de conteúdo, tiradas em 2026-12-30. A licença de cada 
 | [artemnovitckii/claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills) | `e225238` | MIT; fontes OFL | 14 e o `kit` | `anthropic`, `dan-koe` |
 | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) | `9dd1234` | MIT | 17 | `threejs-react-three-fiber` (o app é Angular) |
 | [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | `ad797fc` | Apache 2.0 | 5 | `media-use` (serviço pago da HeyGen e orientação de não informar preços), `figma`, `slideshow`, `remotion-to-hyperframes`, `agent-wrapped`, testes |
+| [AgriciDaniel/claude-shorts](https://github.com/AgriciDaniel/claude-shorts) | `a369fad` | MIT; fontes OFL; depende do Remotion, com licença própria | 1 | instaladores (`setup.sh`, `install.sh`), trocados por `scripts/preparar-shorts.sh` |
 | [kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | `7e14f32` | MIT | 1 | |
 
 ## Avaliados e não incluídos
@@ -16,7 +17,6 @@ Cópias sem alteração de conteúdo, tiradas em 2026-12-30. A licença de cada 
 | Item | Motivo |
 | --- | --- |
 | openai/whisper, yt-dlp/yt-dlp | São programas, não skills. Instale no computador se precisar |
-| AgriciDaniel/claude-shorts | Pede placa NVIDIA e PyTorch; o FFmpeg Skill já faz cortes verticais |
 | kurbaitaev/ghost-editor | Só para Mac com Apple Silicon, cerca de 4 GB; a checagem opcional envia quadros ao Google |
 | LPengYang/MotionClone | Código de pesquisa, sem licença, exige GPU |
 | zhuyansen/awesome-claude-video-skills | Lista de links |

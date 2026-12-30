@@ -6,7 +6,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Unreleased]
 ### Adicionado
-- Skill `estudio-visual`: guia único que escolhe entre 56 skills de terceiros para vídeo, animação, cena 3D, jogo web e movimento de interface, com origem e licença em `ORIGEM.md`.
+- Skill `estudio-visual`: guia único que escolhe entre 57 skills de terceiros para vídeo, animação, cena 3D, jogo web e movimento de interface, com origem e licença em `ORIGEM.md`.
 - Integração completa do GA4 (`G-6XRD5FCRNY` / `Property ID 495439954`) com `Ga4AnalyticsProvider` no backend, `AnalyticsService` no frontend e eventos de engajamento (`video_play`, `bundle_zip_download`, `hug_request_submit`).
 - Configuração de `firebase.json` para deploy de `storage.rules`, tokens de download em `FirebaseStorageClient` e referência a `/llms.txt` no `robots.txt`.
 
