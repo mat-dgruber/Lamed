@@ -6,6 +6,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Unreleased]
 ### Adicionado
+- Skill `video-publicacao`: legenda conferida em `.srt` e `.sbv`, capa, títulos, descrições, capítulos, tags e lista de envio ao YouTube, com script que aponta falas vazias, sobrepostas ou com tempo invertido.
 - Skills `video-visual` e `video-som`: amostras e animação das artes, zoom, cor, trilha e efeitos dos vídeos, com catálogo de modelos, músicas e efeitos já usados.
 - Skills `video-licao`, `video-decupagem` e `video-revisao`: base do fluxo de edição dos vídeos do Lamed e dos Exploradores, com perfil de cada canal, regras do Premiere, duas paradas para aprovação e script que mede volume, pico e canais do áudio.
 - Skill `estudio-visual`: guia único que escolhe entre 57 skills de terceiros para vídeo, animação, cena 3D, jogo web e movimento de interface, com origem e licença em `ORIGEM.md`.
