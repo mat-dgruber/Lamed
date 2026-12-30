@@ -1,6 +1,6 @@
 # Origem da biblioteca
 
-Cópias sem alteração de conteúdo, tiradas em 2026-12-30. A licença de cada pacote está na pasta dele.
+Cópias sem alteração de conteúdo, tiradas em 2026-12-30, salvo o `package-lock.json` do Claude Shorts, atualizado com `npm audit fix`. A licença de cada pacote está na pasta dele.
 
 | Pacote | Commit | Licença | Entraram | Ficaram de fora |
 | --- | --- | --- | --- | --- |
