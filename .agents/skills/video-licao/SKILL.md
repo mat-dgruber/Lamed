@@ -51,7 +51,8 @@ Publicar no YouTube ou no Instagram é sempre do Matheus, inclusive com "vai dir
 2. Marque se ela já estava no perfil. Se estava, a falha foi de leitura: corrija e procure o mesmo erro no resto do vídeo.
 3. No fim do vídeo, leve as que valem para os próximos à seção "Correções aprendidas" do perfil, por pull request. O que só valeu para uma cena fica no andamento.
 4. Regra nova substitui a antiga. Não deixe duas que se contradizem.
-5. Envie ao Matheus a lista do que entrou, para ele tirar o que quiser.
+5. Peça aprovada que pode servir de novo entra em `video-licao/catalogo.md`, com uma cópia em `Modelos`.
+6. Envie ao Matheus a lista do que entrou, para ele tirar o que quiser.
 
 O repositório é público. No perfil entram só regras de edição: nada de roteiro, nome de abraço, dado de apresentador, link do Drive ou novidade não lançada.
 

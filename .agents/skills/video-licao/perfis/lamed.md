@@ -23,6 +23,10 @@ O Gancho, Roteiro Original, Por Trás da História, Você Sabia?, O Livro Falou 
 - Ripas como fundo ou moldura.
 - Fundo branco chapado.
 
+## Modelos
+
+Peças prontas no Drive, em `Modelos`, dentro de `_assets` da temporada. Lista e arquivos editáveis: `video-licao/catalogo.md`.
+
 ## Zoom e cor
 
 - Zoom sempre em camada de ajuste com o efeito Transform, por cima dos cortes e abaixo dos textos. Nunca direto no take: os cortes são muito picotados e o movimento quebra.

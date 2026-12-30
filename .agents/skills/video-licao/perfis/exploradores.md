@@ -33,6 +33,10 @@ Partiu aventura!, De olho no mapa, Descobertas do Explorador, Na Sua Jornada, Mi
 
 A opção de público é decisão do Matheus. Hoje ele não marca como conteúdo infantil.
 
+## Modelos
+
+Peças prontas no Drive, em `Modelos`, dentro de `_Assets` do canal. Lista e arquivos editáveis: `video-licao/catalogo.md`.
+
 ## Zoom e cor
 
 - Zoom sempre em camada de ajuste com o efeito Transform, por cima dos cortes e abaixo dos textos. Nunca direto no take: os cortes são muito picotados e o movimento quebra.
