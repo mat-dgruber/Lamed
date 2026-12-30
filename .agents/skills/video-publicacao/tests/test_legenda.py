@@ -85,7 +85,7 @@ class LinhaDeComando(unittest.TestCase):
         self.assertEqual(self.rodar(conteudo).returncode, 0)
         esperado = legenda.para_sbv(legenda.ler_srt(BOA)).encode()
         self.assertEqual(self.saida.read_bytes(), esperado)
-        self.assertEqual(sorted(self.saida.parent.iterdir()), [self.saida, self.entrada])
+        self.assertEqual(set(self.saida.parent.iterdir()), {self.saida, self.entrada})
 
     def test_com_problema_sai_com_1_e_nao_grava(self):
         processo = self.rodar((bloco(1, "01", "03") + bloco(2, "02", "04")).encode())
