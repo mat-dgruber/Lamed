@@ -20,6 +20,7 @@ BASE = [
     "video-som/SKILL.md",
     "video-publicacao/SKILL.md",
     "video-publicacao/scripts/legenda.py",
+    "video-cortes/SKILL.md",
 ]
 TABELAS = {
     "Modelos": ["Nome", "Canal", "Uso", "Editável", "O que muda"],

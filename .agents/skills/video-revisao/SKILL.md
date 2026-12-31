@@ -18,6 +18,7 @@ Veja quadros na entrada, no meio e na saída de cada arte, e em cada emenda entr
 - Arte sobre rosto ou fora da área segura.
 - Texto diferente da fala, erro de português ou referência bíblica trocada.
 - Zoom aplicado no take, em vez da camada de ajuste.
+- Rosto esticado no meio de um zoom: escala uniforme desligada no Transform. Achou um, confira todos.
 - Camada de cor que acaba antes do último take.
 - Cada item de "Evitar" e de "Correções aprendidas" do perfil.
 
