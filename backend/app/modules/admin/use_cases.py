@@ -222,6 +222,21 @@ def _invalidate_content_caches(cache: SingleFlightCache) -> None:
         cache.invalidate_prefix(prefix)
 
 
+async def _refresh_home_meta_and_cache(
+    store: AdminContentStore | None,
+    cache: SingleFlightCache | None,
+    now: datetime,
+) -> None:
+    """Recalcula meta/* após mutações administrativas e invalida caches em memória."""
+    if store is not None:
+        try:
+            await store.recalculate_all_meta(now)
+        except Exception:
+            logger.exception("Falha ao recalcular meta/* após escrita administrativa.")
+    if cache is not None:
+        _invalidate_content_caches(cache)
+
+
 _STORAGE_REF_RE = re.compile(r"(?:covers|bundles-zips|about)/[^\s\"'<>?#)]+")
 UPLOAD_ALLOWED: dict[str, tuple[str, bytes]] = {
     "image/webp": (".webp", b"RIFF"),
@@ -635,8 +650,7 @@ class ImportDriveFolderUseCase:
                 )
             )
             bundle_id = saved.id
-            if self._cache is not None:
-                _invalidate_content_caches(self._cache)
+            await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -721,7 +735,7 @@ class AdminArticlesUseCase:
             updated_at=now,
         )
         saved = await self._store.create_article(record)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -767,7 +781,7 @@ class AdminArticlesUseCase:
             updates["published_at"] = now
         updated = _merge_validated(existing, updates, instance)
         saved = await self._store.save_article(updated)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -800,7 +814,7 @@ class AdminArticlesUseCase:
             }
         )
         saved = await self._store.save_article(updated)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -822,14 +836,15 @@ class AdminArticlesUseCase:
                 type_uri="https://lamed148.com.br/problems/article-not-found",
                 instance=f"/admin/articles/{article_id}",
             )
-        _invalidate_content_caches(self._cache)
+        now = self._clock()
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
             action="delete_article",
             resource_type="article",
             resource_id=article_id,
-            now=self._clock(),
+            now=now,
         )
         return DeleteResultResponse(deleted=True, id=article_id)
 
@@ -890,7 +905,7 @@ class AdminBundlesUseCase:
             updated_at=now,
         )
         saved = await self._store.create_bundle(record)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -953,7 +968,7 @@ class AdminBundlesUseCase:
             if linked:
                 updated = updated.model_copy(update={"video_id": linked.id})
         saved = await self._store.save_bundle(updated)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -986,7 +1001,7 @@ class AdminBundlesUseCase:
             }
         )
         saved = await self._store.save_bundle(updated)
-        _invalidate_content_caches(self._cache)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
@@ -1008,14 +1023,15 @@ class AdminBundlesUseCase:
                 type_uri="https://lamed148.com.br/problems/bundle-not-found",
                 instance=f"/admin/bundles/{bundle_id}",
             )
-        _invalidate_content_caches(self._cache)
+        now = self._clock()
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
             action="delete_bundle",
             resource_type="bundle",
             resource_id=bundle_id,
-            now=self._clock(),
+            now=now,
         )
         return DeleteResultResponse(deleted=True, id=bundle_id)
 
@@ -1255,14 +1271,15 @@ class AdminVideosUseCase:
         saved = await self._store.save_video(updated)
         if saved.lesson_key and not saved.is_short and saved.is_active:
             await self._link_bundles([saved])
-        _invalidate_content_caches(self._cache)
+        now = self._clock()
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
         await _record_audit(
             self._audit,
             actor=actor,
             action="patch_video",
             resource_type="video",
             resource_id=video_id,
-            now=self._clock(),
+            now=now,
             metadata={"is_active": saved.is_active},
         )
         return saved
