@@ -29,6 +29,20 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 export const MAX_PROXY_BODY_BYTES = 16 * 1024 * 1024;
+export const DEFAULT_PROXY_TIMEOUT_MS = 15_000;
+export const LONG_PROXY_TIMEOUT_MS = 180_000;
+
+const LONG_PROXY_TIMEOUT_PATHS = new Set([
+  '/admin/bundles/import-drive-folder',
+]);
+
+export function resolveApiProxyTimeoutMs(targetPath: string): number {
+  const queryIndex = targetPath.indexOf('?');
+  const pathname = queryIndex === -1 ? targetPath : targetPath.slice(0, queryIndex);
+  return LONG_PROXY_TIMEOUT_PATHS.has(pathname)
+    ? LONG_PROXY_TIMEOUT_MS
+    : DEFAULT_PROXY_TIMEOUT_MS;
+}
 
 const BLOCKED_PROXY_HEADERS = new Set([
   ...HOP_BY_HOP_HEADERS,
@@ -333,7 +347,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use('/api', (req: Request, res: Response) => {
     const normalizedPath = stripTrackingParams(req.url);
     void proxyToBackend(req, res, normalizedPath, {
-      timeoutMs: 15_000,
+      timeoutMs: resolveApiProxyTimeoutMs(normalizedPath),
     });
   });
 
