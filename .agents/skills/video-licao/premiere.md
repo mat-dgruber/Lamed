@@ -37,6 +37,8 @@ Voz, efeitos e trilha ficam em faixas de áudio separadas, todas estéreo. Faixa
 
 No efeito Transform, ligue a escala uniforme antes de animar. Desligada, o zoom muda só a altura e estica a imagem. Depois de animar, compare o rosto em um quadro com zoom e em um sem.
 
+Não estique a camada de ajuste além da duração da mídia dela para depois cortar com a lâmina: funciona na hora, mas o zoom some quando o projeto é reaberto. Use uma camada com duração de sobra ou várias curtas.
+
 ## Etiquetas de cor
 
 A cor muda no arquivo do painel de projeto, não no clipe que já está na linha do tempo. Defina a etiqueta antes de colocar o clipe.
