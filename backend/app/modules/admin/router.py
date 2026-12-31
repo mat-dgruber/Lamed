@@ -40,6 +40,7 @@ from app.modules.admin.integrations import (
     FirestoreAuditLogRepository,
     Ga4AnalyticsProvider,
     GoogleDriveClient,
+    MultiChannelYouTubeSyncClient,
     UnavailableAnalyticsProvider,
     YouTubeApiSyncClient,
 )
@@ -172,9 +173,22 @@ _real_analytics = (
     if _default_settings.ga4_property_id
     else UnavailableAnalyticsProvider()
 )
-_real_youtube = YouTubeApiSyncClient(
-    api_key=_default_settings.youtube_api_key, channel=_default_settings.youtube_channel
-)
+_youtube_clients: list[YouTubeApiSyncClient] = [
+    YouTubeApiSyncClient(
+        api_key=_default_settings.youtube_api_key,
+        channel=_default_settings.youtube_channel,
+        vertical="adolescentes",
+    )
+]
+if _default_settings.youtube_channel_exploradores.strip():
+    _youtube_clients.append(
+        YouTubeApiSyncClient(
+            api_key=_default_settings.youtube_api_key,
+            channel=_default_settings.youtube_channel_exploradores.strip(),
+            vertical="exploradores",
+        )
+    )
+_real_youtube = MultiChannelYouTubeSyncClient(_youtube_clients)
 _real_role_manager = FirebaseRoleManager()
 _real_audit_repo = FirestoreAuditLogRepository()
 

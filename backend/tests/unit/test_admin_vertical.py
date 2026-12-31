@@ -113,9 +113,12 @@ def _make_video(
 def test_admin_schemas_vertical_defaults_validation_and_extra_forbid() -> None:
     req = DriveImportRequest(folder_id=_FOLDER, lesson_key="2027-Q1-L01")
     assert req.vertical == "adolescentes"
-    assert DriveImportRequest(
-        folder_id=_FOLDER, lesson_key="2027-Q1-L01", vertical="exploradores"
-    ).vertical == "exploradores"
+    assert (
+        DriveImportRequest(
+            folder_id=_FOLDER, lesson_key="2027-Q1-L01", vertical="exploradores"
+        ).vertical
+        == "exploradores"
+    )
 
     art_create = AdminArticleCreate(title="Estudo 1")
     assert art_create.vertical == "adolescentes"
@@ -709,3 +712,93 @@ async def test_ga4_public_only_filter_excludes_admin_and_exploradores() -> None:
         and expr["filter"]["stringFilter"]["matchType"] == "BEGINS_WITH"
     }
     assert excluded_prefixes == {"/admin", "/exploradores"}
+
+
+async def test_youtube_channel_exploradores_default_and_multi_channel_sync() -> None:
+    import httpx
+
+    from app.core.config import Settings
+    from app.modules.admin.integrations import (
+        MultiChannelYouTubeSyncClient,
+        YouTubeApiSyncClient,
+    )
+    from app.modules.admin.repositories import YouTubeSyncError
+
+    assert Settings().youtube_channel_exploradores == "UCphTth3I6CuchoKcXHSkUNA"
+
+    def _yt_transport(channel_id: str, video_id: str, title: str) -> httpx.MockTransport:
+        def _handler(request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path.endswith("/channels"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "items": [
+                            {
+                                "id": channel_id,
+                                "contentDetails": {
+                                    "relatedPlaylists": {"uploads": f"UU-{video_id}"}
+                                },
+                            }
+                        ]
+                    },
+                )
+            if path.endswith("/playlistItems"):
+                return httpx.Response(
+                    200,
+                    json={"items": [{"contentDetails": {"videoId": video_id}}]},
+                )
+            if path.endswith("/videos"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "items": [
+                            {
+                                "id": video_id,
+                                "snippet": {
+                                    "title": title,
+                                    "publishedAt": "2027-01-02T10:00:00Z",
+                                    "description": "",
+                                },
+                                "contentDetails": {"duration": "PT8M00S"},
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(404)
+
+        return httpx.MockTransport(_handler)
+
+    teen_client = YouTubeApiSyncClient(
+        api_key="test-key",
+        channel="@Lamed148",
+        vertical="adolescentes",
+        transport=_yt_transport("UC-TEEN", "vid-teen-1", "Aula Teen 2027-Q1-L01"),
+    )
+    exp_client = YouTubeApiSyncClient(
+        api_key="test-key",
+        channel="UCphTth3I6CuchoKcXHSkUNA",
+        vertical="exploradores",
+        transport=_yt_transport(
+            "UCphTth3I6CuchoKcXHSkUNA", "vid-exp-1", "Aula Exploradores 2027-Q1-L01"
+        ),
+    )
+
+    # Deduplica e preserva a vertical correta de cada canal
+    multi = MultiChannelYouTubeSyncClient([teen_client, exp_client])
+    items = await multi.fetch_videos(historical=False)
+    by_id = {v.id: v for v in items}
+    assert set(by_id.keys()) == {"vid-teen-1", "vid-exp-1"}
+    assert by_id["vid-teen-1"].vertical == "adolescentes"
+    assert by_id["vid-exp-1"].vertical == "exploradores"
+
+    # Falha transitória em um canal não derruba a sincronização do outro
+    class _FailingClient(YouTubeApiSyncClient):
+        async def fetch_videos(self, *, historical: bool) -> list[VideoItem]:
+            raise YouTubeSyncError("YouTube API respondeu 500.")
+
+    failing = _FailingClient(api_key="test-key", channel="UC-FAIL", vertical="exploradores")
+    partial = await MultiChannelYouTubeSyncClient([teen_client, failing]).fetch_videos(
+        historical=False
+    )
+    assert [v.id for v in partial] == ["vid-teen-1"]
