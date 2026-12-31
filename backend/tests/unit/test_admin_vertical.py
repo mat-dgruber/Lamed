@@ -802,3 +802,55 @@ async def test_youtube_channel_exploradores_default_and_multi_channel_sync() -> 
         historical=False
     )
     assert [v.id for v in partial] == ["vid-teen-1"]
+
+
+def test_bundle_mutations_automatically_recalculate_home_meta() -> None:
+    store = InMemoryAdminContentStore(
+        bundles=[
+            BundleRecord(
+                id="bnd-old",
+                title="Lição 12 2026",
+                lesson_key="2026-Q4-L12",
+                year=2026,
+                quarter=4,
+                week_number=12,
+                vertical="adolescentes",
+                is_active=True,
+            ),
+        ]
+    )
+    app, _, _ = _build_app(store=store)
+    client = TestClient(app)
+
+    created = client.post(
+        "/admin/bundles",
+        json={
+            "title": "Lição 1 2027",
+            "lesson_key": "2027-Q1-L01",
+            "year": 2027,
+            "quarter": 1,
+            "week_number": 1,
+            "vertical": "adolescentes",
+            "is_active": True,
+        },
+        cookies=_EDITOR_COOKIES,
+        headers=_CSRF_HEADERS,
+    )
+    assert created.status_code == 201
+    new_id = created.json()["id"]
+    summary = store.home_summary_meta_by_vertical["adolescentes"]
+    assert summary.latest_bundle is not None
+    assert summary.latest_bundle.id == new_id
+    assert summary.latest_bundle.lesson_key == "2027-Q1-L01"
+
+    # Desativar o bundle mais novo deve reverter automaticamente meta/home_summary para L12
+    deactivated = client.patch(
+        f"/admin/bundles/{new_id}",
+        json={"is_active": False},
+        cookies=_EDITOR_COOKIES,
+        headers=_CSRF_HEADERS,
+    )
+    assert deactivated.status_code == 200
+    summary_after = store.home_summary_meta_by_vertical["adolescentes"]
+    assert summary_after.latest_bundle is not None
+    assert summary_after.latest_bundle.id == "bnd-old"
