@@ -4,7 +4,7 @@ O Premiere só é acessado no Mac do Matheus, pela extensão Edit Link. Sem o Ma
 
 ## Antes de mexer
 
-1. Confira a conexão, o projeto aberto e a sequência ativa. Projeto errado: pare e avise.
+1. Confira a conexão, o projeto aberto e a sequência ativa. Projeto errado: pare e avise. As mudanças vão para o projeto ativo, então confira o nome dele de novo antes de cada passo.
 2. Se outra conversa estiver usando o Premiere, espere. Duas ao mesmo tempo se atrapalham.
 3. Guarde uma cópia do projeto antes de cada etapa, com data e etapa no nome.
 4. Trabalhe só na cópia da sequência registrada no andamento.
@@ -33,6 +33,12 @@ Se a sequência já tiver outra organização, mantenha a mesma ordem de empilha
 
 Voz, efeitos e trilha ficam em faixas de áudio separadas, todas estéreo. Faixa mono achata o som, e canal mal mapeado joga a voz para um lado só.
 
+## Zoom
+
+No efeito Transform, ligue a escala uniforme antes de animar. Desligada, o zoom muda só a altura e estica a imagem. Depois de animar, compare o rosto em um quadro com zoom e em um sem.
+
+Não estique a camada de ajuste além da duração da mídia dela para depois cortar com a lâmina: funciona na hora, mas o zoom some quando o projeto é reaberto. Use uma camada com duração de sobra ou várias curtas.
+
 ## Etiquetas de cor
 
 A cor muda no arquivo do painel de projeto, não no clipe que já está na linha do tempo. Defina a etiqueta antes de colocar o clipe.
@@ -43,6 +49,7 @@ A cor muda no arquivo do painel de projeto, não no clipe que já está na linha
 | --- | --- |
 | Edit Link não responde | Procurar aviso aberto no Premiere e fechar; reabrir em Janela > Extensões > Edit Link; salvar e reiniciar o Premiere |
 | Exportação de áudio não termina | Procurar fades de áudio soltos, sem clipe, e tirar da cópia |
+| Arte ou cartão final sai preto ou não aparece | Conferir se a faixa de vídeo está ligada |
 | Transcrição indisponível | Ativar a transcrição local nas opções avançadas do Edit Link (baixa cerca de 600 MB) |
 
 Depois de recuperar, releia a sequência: a última mudança pode não ter entrado. Se depender de um clique no Mac, peça uma ação só, com o caminho do menu.
