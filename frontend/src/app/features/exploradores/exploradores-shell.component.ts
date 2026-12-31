@@ -71,7 +71,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
               alt="Logo Lamed Exploradores"
               width="40"
               height="40"
-              class="h-8 w-8 shrink-0 rounded-xl bg-[var(--bg-surface)] object-contain p-0.5 sm:h-10 sm:w-10"
+              class="h-8 w-8 shrink-0 rounded-full object-contain sm:h-10 sm:w-10"
             />
             <span class="flex min-w-0 flex-col leading-tight">
               <span class="truncate text-sm font-extrabold sm:text-base">Lamed Exploradores</span>
@@ -192,7 +192,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
                   width="36"
                   height="36"
                   loading="lazy"
-                  class="h-9 w-9 rounded-xl bg-[var(--bg-surface)] object-contain p-0.5"
+                  class="h-9 w-9 rounded-full object-contain"
                 />
                 <div>
                   <p class="text-base font-extrabold text-[var(--text-on-sculpt)]">
