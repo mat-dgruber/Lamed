@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { LAMED_CONTACT_EMAIL, LAMED_SOCIAL_LINKS } from '../../core/layout/lamed-navigation.constants';
 import { SeoService } from '../../core/seo/seo.service';
 import type { ArticleSummary } from '../../core/services/article.service';
@@ -31,6 +32,7 @@ import { HomeWeeklyKitComponent } from './sections/home-weekly-kit.component';
   selector: 'lmd-home',
   standalone: true,
   imports: [
+    RouterLink,
     StateViewComponent,
     HomeHeroComponent,
     HomeWeeklyKitComponent,
@@ -43,6 +45,11 @@ import { HomeWeeklyKitComponent } from './sections/home-weekly-kit.component';
   styles: `
     :host {
       display: block;
+    }
+
+    :host-context([data-theme='high-contrast']) .lmd-exploradores-banner {
+      background-color: #111111;
+      border: 1px solid #facc15;
     }
   `,
   template: `
@@ -81,6 +88,41 @@ import { HomeWeeklyKitComponent } from './sections/home-weekly-kit.component';
           </div>
         </lmd-state-view>
       </div>
+
+      <!-- Faixa 7: Convite cruzado para Lamed Exploradores (10–12 anos) -->
+      <section
+        aria-labelledby="home-exploradores-title"
+        data-home-exploradores
+        class="mx-auto mt-16 max-w-6xl px-4 sm:px-6 lg:mt-24 lg:px-8"
+      >
+        <div
+          class="lmd-exploradores-banner flex flex-col justify-between gap-6 rounded-2xl bg-[#0b4a57] p-6 text-[#fffaf2] sm:p-8 lg:flex-row lg:items-center lg:p-10"
+        >
+          <div class="max-w-2xl space-y-2.5">
+            <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-[#fde68a]">
+              Exploradores · 10–12 anos
+            </p>
+            <h2
+              id="home-exploradores-title"
+              class="font-serif text-2xl font-extrabold tracking-[-0.02em] text-[#fffaf2] [text-wrap:balance] sm:text-3xl"
+            >
+              Pais, professores e irmãos mais novos: conheçam os Exploradores
+            </h2>
+            <p class="reading-measure text-sm leading-relaxed text-[#fffaf2]/95 [text-wrap:pretty] sm:text-base">
+              Um espaço dedicado à faixa de <strong class="text-[#fde68a]">10 a 12 anos</strong>,
+              com estudos bíblicos visuais, guias semanais e vídeos curtos pensados para a jornada
+              dos pré-adolescentes.
+            </p>
+          </div>
+
+          <a
+            routerLink="/exploradores"
+            class="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center rounded-full bg-[#fbbf24] px-6 py-2.5 text-sm font-extrabold text-[#071c22] transition-colors hover:bg-[#fcd34d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fde68a] active:opacity-85 sm:w-auto"
+          >
+            Explorar para 10–12 anos →
+          </a>
+        </div>
+      </section>
     </div>
   `,
 })
@@ -204,6 +246,14 @@ export class HomeComponent implements OnInit {
             },
             'query-input': 'required name=search_term_string',
           },
+          hasPart: [
+            {
+              '@type': 'WebSite',
+              name: 'Lamed Exploradores (10–12 anos)',
+              url: 'https://lamed148.com.br/exploradores',
+              inLanguage: 'pt-BR',
+            },
+          ],
         },
       ],
     });

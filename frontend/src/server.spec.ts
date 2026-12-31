@@ -3,10 +3,13 @@ import { Readable } from 'node:stream';
 import type { Request, Response } from 'express';
 import {
   CONTENT_SECURITY_POLICY,
+  DEFAULT_PROXY_TIMEOUT_MS,
   getAllowedHosts,
   getBackendOrigin,
+  LONG_PROXY_TIMEOUT_MS,
   MAX_PROXY_BODY_BYTES,
   proxyToBackend,
+  resolveApiProxyTimeoutMs,
   stripTrackingParams,
 } from './server';
 
@@ -111,6 +114,19 @@ describe('SSR Server Proxy & Security', () => {
     expect(mock.statusCode()).toBe(503);
     expect((mock.body() as { status: number }).status).toBe(503);
     expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('uses extended timeout for Drive folder import and default timeout for other /api paths', () => {
+    expect(resolveApiProxyTimeoutMs('/admin/bundles/import-drive-folder')).toBe(
+      LONG_PROXY_TIMEOUT_MS,
+    );
+    expect(resolveApiProxyTimeoutMs('/admin/bundles/import-drive-folder?dry_run=1')).toBe(
+      LONG_PROXY_TIMEOUT_MS,
+    );
+    expect(LONG_PROXY_TIMEOUT_MS).toBeGreaterThanOrEqual(120_000);
+    expect(resolveApiProxyTimeoutMs('/articles/')).toBe(DEFAULT_PROXY_TIMEOUT_MS);
+    expect(resolveApiProxyTimeoutMs('/admin/bundles')).toBe(DEFAULT_PROXY_TIMEOUT_MS);
+    expect(DEFAULT_PROXY_TIMEOUT_MS).toBe(15_000);
   });
 
   it('includes localhost, custom domain, App Hosting and Cloud Run hosts in getAllowedHosts()', () => {

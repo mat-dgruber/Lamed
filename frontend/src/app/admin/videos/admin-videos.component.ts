@@ -28,6 +28,14 @@ import {
   ViewState,
 } from '../../shared/ui';
 import { AdminApiService, AdminVideoListParams } from '../admin-api.service';
+import {
+  AdminVerticalFilter,
+  getVerticalLabel,
+  resolveVertical,
+  VERTICAL_FILTER_OPTIONS,
+  VERTICAL_SELECT_OPTIONS,
+} from '../admin-vertical.utils';
+import { type Vertical } from '../../core/models/vertical.model';
 
 const LESSON_KEY_REGEX = /^\d{4}-Q[1-4]-L\d{2}$/;
 const PAGE_LIMIT = 24;
@@ -87,7 +95,7 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
       </lmd-page-header>
 
       <div
-        class="grid gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-[1fr_auto_auto]"
+        class="grid gap-4 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-[1fr_auto_auto_auto]"
       >
         <lmd-search-bar
           label="Buscar vídeos por título ou lição"
@@ -110,6 +118,28 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
             [value]="selectedQuarter()"
             (valueChange)="onQuarterChange($event)"
           />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <span class="text-xs font-bold text-[var(--text-muted)]">Público</span>
+          <div role="group" aria-label="Filtrar por vertical" class="flex flex-wrap gap-1">
+            @for (vf of verticalFilters; track vf.id) {
+              <button
+                type="button"
+                [attr.data-testid]="'vertical-filter-' + vf.id"
+                [attr.aria-pressed]="verticalFilter() === vf.id"
+                (click)="onVerticalFilterChange(vf.id)"
+                class="min-h-[44px] rounded-[var(--pill-radius)] border px-3 text-xs font-bold transition-colors"
+                [class.bg-[var(--brand-action)]]="verticalFilter() === vf.id"
+                [class.text-[var(--text-on-action)]]="verticalFilter() === vf.id"
+                [class.border-[var(--brand-action)]]="verticalFilter() === vf.id"
+                [class.border-[var(--border-control)]]="verticalFilter() !== vf.id"
+                [class.text-[var(--text-primary)]]="verticalFilter() !== vf.id"
+              >
+                {{ vf.label }}
+              </button>
+            }
+          </div>
         </div>
 
         <div class="flex flex-col gap-1">
@@ -207,6 +237,57 @@ type VideoTypeFilter = 'all' | 'aulas' | 'shorts';
             <span class="inline-flex whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]/60 px-2.5 py-0.5 text-xs font-bold text-[var(--text-primary)]">
               {{ video.is_short ? 'Short' : 'Aula' }}
             </span>
+          </ng-template>
+
+          <ng-template lmdCell="vertical" let-video>
+            @if (editingVerticalId() === video.id) {
+              <div class="flex items-center gap-1 whitespace-nowrap">
+                <select
+                  [attr.data-testid]="'vertical-select-' + video.id"
+                  [attr.aria-label]="'Público / Vertical de ' + video.title"
+                  [value]="resolveVerticalValue(video.vertical)"
+                  [disabled]="savingId() === video.id"
+                  (change)="saveVideoVertical(video, $event)"
+                  class="h-8 rounded-lg border border-[var(--border-control)] bg-[var(--bg-canvas)] px-2 text-xs font-bold text-[var(--text-primary)]"
+                >
+                  @for (opt of verticalSelectOptions; track opt.value) {
+                    <option [value]="opt.value" [selected]="resolveVerticalValue(video.vertical) === opt.value">
+                      {{ opt.label }}
+                    </option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  (click)="editingVerticalId.set(null)"
+                  aria-label="Cancelar edição de público"
+                  class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-[var(--text-muted)] hover:bg-[var(--bg-surface-warm)]"
+                >
+                  <lmd-icon name="close" [size]="13" />
+                </button>
+              </div>
+            } @else {
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  class="inline-flex rounded-full border bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-[11px] font-bold"
+                  [class.border-[var(--border-strong)]]="video.vertical === 'exploradores'"
+                  [class.text-[var(--text-primary)]]="video.vertical === 'exploradores'"
+                  [class.border-[var(--border-subtle)]]="video.vertical !== 'exploradores'"
+                  [class.text-[var(--text-muted)]]="video.vertical !== 'exploradores'"
+                >
+                  {{ resolveVerticalLabel(video.vertical) }}
+                </span>
+                <button
+                  type="button"
+                  [attr.data-testid]="'edit-vertical-' + video.id"
+                  [attr.aria-label]="'Alterar público / vertical de ' + video.title"
+                  title="Alterar público / vertical"
+                  (click)="editingVerticalId.set(video.id)"
+                  class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-warm)] hover:text-[var(--brand-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand-accent)]"
+                >
+                  <lmd-icon name="edit" [size]="14" />
+                </button>
+              </div>
+            }
           </ng-template>
 
           <ng-template lmdCell="quarter" let-video>
@@ -420,6 +501,10 @@ export class AdminVideosComponent implements OnInit {
   readonly searchQuery = signal<string>('');
   private listSubscription?: Subscription;
   readonly selectedQuarter = signal<string>('');
+  readonly verticalFilter = signal<AdminVerticalFilter>('all');
+  readonly verticalFilters = VERTICAL_FILTER_OPTIONS;
+  readonly verticalSelectOptions = VERTICAL_SELECT_OPTIONS;
+  readonly editingVerticalId = signal<string | null>(null);
   readonly typeFilter = signal<VideoTypeFilter>('all');
   readonly cursorStack = signal<readonly string[]>([]);
   readonly currentCursor = signal<string | undefined>(undefined);
@@ -457,6 +542,7 @@ export class AdminVideosComponent implements OnInit {
   readonly columns: readonly DataColumn<VideoItem>[] = [
     { id: 'video', header: 'Vídeo', sortable: true, value: (v) => v.title },
     { id: 'format', header: 'Formato', sortable: true, value: (v) => (v.is_short ? 'Short' : 'Aula') },
+    { id: 'vertical', header: 'Público', sortable: true, value: (v) => getVerticalLabel(v.vertical) },
     { id: 'quarter', header: 'Trimestre', sortable: true, value: (v) => v.quarter_key ?? null },
     { id: 'lesson', header: 'Código da lição', sortable: true, value: (v) => v.lesson_key ?? null },
     { id: 'published', header: 'Publicado', sortable: true, align: 'end', value: (v) => v.published_at },
@@ -482,11 +568,13 @@ export class AdminVideosComponent implements OnInit {
     this.errorDetail.set('');
 
     const type = this.typeFilter();
+    const vertical = this.verticalFilter();
     const params: AdminVideoListParams = {
       limit: PAGE_LIMIT,
       start_after_id: this.currentCursor(),
       quarter_key: this.selectedQuarter() || undefined,
       is_short: type === 'all' ? undefined : type === 'shorts',
+      vertical: vertical === 'all' ? undefined : vertical,
       q: this.searchQuery().trim() || undefined,
     };
 
@@ -542,6 +630,54 @@ export class AdminVideosComponent implements OnInit {
   onTypeFilterChange(filter: VideoTypeFilter): void {
     this.typeFilter.set(filter);
     this.resetPaginationAndLoad();
+  }
+
+  onVerticalFilterChange(filter: AdminVerticalFilter): void {
+    this.verticalFilter.set(filter);
+    this.resetPaginationAndLoad();
+  }
+
+  resolveVerticalValue(vertical?: Vertical | null): Vertical {
+    return resolveVertical(vertical);
+  }
+
+  resolveVerticalLabel(vertical?: Vertical | null): string {
+    return getVerticalLabel(vertical);
+  }
+
+  saveVideoVertical(video: VideoItem, event: Event): void {
+    const vertical = resolveVertical((event.target as HTMLSelectElement).value as Vertical);
+    this.savingId.set(video.id);
+    this.adminApi.updateVideo(video.id, { vertical }).subscribe({
+      next: (updated) => {
+        const resolved = resolveVertical(updated.vertical ?? vertical);
+        this.savingId.set(null);
+        this.editingVerticalId.set(null);
+        const activeFilter = this.verticalFilter();
+        if (activeFilter !== 'all' && resolved !== activeFilter) {
+          this.videos.update((list) => list.filter((item) => item.id !== video.id));
+        } else {
+          this.videos.update((list) =>
+            list.map((item) =>
+              item.id === video.id ? { ...item, ...updated, vertical: resolved } : item,
+            ),
+          );
+        }
+        this.toast.success(`Público atualizado para ${getVerticalLabel(resolved)}.`);
+      },
+      error: (err: unknown) => {
+        this.savingId.set(null);
+        const detail =
+          err instanceof HttpErrorResponse
+            ? (err.error as { detail?: string } | undefined)?.detail
+            : (err as { error?: { detail?: string } } | undefined)?.error?.detail;
+        const message =
+          typeof detail === 'string' && detail.trim()
+            ? detail
+            : 'Não foi possível atualizar o público do vídeo.';
+        this.toast.danger(message, { durationMs: 0 });
+      },
+    });
   }
 
   onNextPage(): void {

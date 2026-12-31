@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { LAMED_SOCIAL_LINKS } from '../../core/constants/social-links';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 import { SeoService } from '../../core/seo/seo.service';
 import {
   CountUpComponent,
@@ -28,7 +30,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
     label: 'Missão Global',
     percent: 20,
     barWidth: '36.36%',
-    barClass: 'bg-[var(--lamed-amber-500)]',
+    barClass: 'bg-[var(--status-warning)]',
     description:
       'Apoio a missionários dedicados que levam a mensagem bíblica a diversas regiões do mundo.',
   },
@@ -37,7 +39,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
     label: 'Projetos Sociais (ADRA)',
     percent: 20,
     barWidth: '36.36%',
-    barClass: 'bg-[var(--lamed-amber-600)]',
+    barClass: 'bg-[var(--status-success)]',
     description:
       'Assistência comunitária e humanitária a famílias em situação de vulnerabilidade.',
   },
@@ -46,7 +48,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
     label: 'Dízimo',
     percent: 10,
     barWidth: '18.18%',
-    barClass: 'bg-[var(--lamed-wine-700)]',
+    barClass: 'bg-[var(--brand-accent)]',
     description: 'Contribuição bíblica que suporta a estrutura ministerial e pastoral mais ampla.',
   },
   {
@@ -54,7 +56,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
     label: 'Oferta (IASD)',
     percent: 5,
     barWidth: '9.09%',
-    barClass: 'bg-[var(--lamed-wine-800)]',
+    barClass: 'bg-[var(--status-info)]',
     description: 'Subsidia frentes de atuação e projetos da Igreja Adventista do Sétimo Dia.',
   },
 ];
@@ -179,9 +181,9 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
 
               <div
                 class="rounded-[var(--card-radius)] border bg-[var(--bg-surface-warm)] p-5 transition-all duration-[var(--dur-fast)]"
-                [class.border-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.border-[var(--status-warning)]]="activeSlice() === 'operacao'"
                 [class.ring-2]="activeSlice() === 'operacao'"
-                [class.ring-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.ring-[var(--status-warning)]]="activeSlice() === 'operacao'"
                 [class.border-[var(--border-subtle)]]="activeSlice() !== 'operacao'"
                 (mouseenter)="hoveredSlice.set('operacao')"
                 (mouseleave)="hoveredSlice.set(null)"
@@ -215,7 +217,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
                   cy="60"
                   r="40"
                   fill="none"
-                  class="lmd-donut-arc lmd-donut-arc--operacao [stroke:var(--lamed-amber-500)]"
+                  class="lmd-donut-arc lmd-donut-arc--operacao [stroke:var(--status-warning)]"
                   [class.opacity-40]="activeSlice() === 'social'"
                   [attr.stroke-width]="activeSlice() === 'operacao' ? 21 : 18"
                   stroke-dasharray="113.1 251.33"
@@ -230,7 +232,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
                   cy="60"
                   r="40"
                   fill="none"
-                  class="lmd-donut-arc lmd-donut-arc--social [stroke:var(--lamed-wine-700)]"
+                  class="lmd-donut-arc lmd-donut-arc--social [stroke:var(--brand-accent)]"
                   [class.opacity-40]="activeSlice() === 'operacao'"
                   [attr.stroke-width]="activeSlice() === 'social' ? 21 : 18"
                   stroke-dasharray="138.23 251.33"
@@ -278,7 +280,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
                 [class.border-[var(--border-subtle)]]="activeSlice() !== 'social'"
                 [class.text-[var(--text-muted)]]="activeSlice() !== 'social'"
               >
-                <span class="h-2.5 w-2.5 rounded-full bg-[var(--lamed-wine-700)]" aria-hidden="true"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-[var(--brand-accent)]" aria-hidden="true"></span>
                 <span>55% Social</span>
               </button>
               <button
@@ -289,13 +291,13 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
                 (mouseenter)="hoveredSlice.set('operacao')"
                 (mouseleave)="hoveredSlice.set(null)"
                 class="inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold transition-colors"
-                [class.border-[var(--lamed-amber-500)]]="activeSlice() === 'operacao'"
+                [class.border-[var(--status-warning)]]="activeSlice() === 'operacao'"
                 [class.bg-[var(--bg-surface-warm)]]="activeSlice() === 'operacao'"
                 [class.text-[var(--text-primary)]]="activeSlice() === 'operacao'"
                 [class.border-[var(--border-subtle)]]="activeSlice() !== 'operacao'"
                 [class.text-[var(--text-muted)]]="activeSlice() !== 'operacao'"
               >
-                <span class="h-2.5 w-2.5 rounded-full bg-[var(--lamed-amber-500)]" aria-hidden="true"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-[var(--status-warning)]" aria-hidden="true"></span>
                 <span>45% Operação</span>
               </button>
             </div>
@@ -337,7 +339,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
                       {{ item.percent }}%
                     </span>
                   </div>
-                  <div class="h-3 overflow-hidden rounded-full bg-[var(--bg-surface-warm)]">
+                  <div class="h-3 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
                     <div
                       class="lmd-bar-fill h-3 rounded-full"
                       [class]="item.barClass"
@@ -401,7 +403,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
       >
         <span
           sculpt-badge
-          class="inline-flex items-center rounded-full border border-[var(--border-strong)] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--lamed-amber-500)]"
+          class="inline-flex items-center rounded-full border border-[var(--border-strong)] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[var(--link-on-dark)]"
         >
           100% Ecossistema YouTube
         </span>
@@ -476,12 +478,19 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
             <ul class="space-y-1.5 text-sm text-[var(--text-primary)]">
               <li>✓ Assistir às aulas até o final e curtir os vídeos</li>
               <li>✓ Compartilhar os kits semanais com professores e amigos</li>
-              <li>✓ Enviar o abraço da sua Base Teen em /abracos</li>
+              <li>
+                ✓
+                {{
+                  isExploradores
+                    ? 'Enviar o abraço da sua classe ou clube em /abracos'
+                    : 'Enviar o abraço da sua Base Teen em /abracos'
+                }}
+              </li>
             </ul>
             <lmd-share-bar
               class="block [&>div]:grid [&>div]:grid-cols-2 [&>div]:gap-2"
               title="Lamed — Estudos Bíblicos Gratuitos"
-              [url]="socialLinks.site + '/apoie'"
+              [url]="socialLinks.site + pagePath"
               text="Conheça o Lamed: estudos bíblicos gratuitos, slides e aulas semanais para adolescentes e jovens."
             />
           </div>
@@ -542,7 +551,7 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
       <!-- Dobra 4b — Impacto da comunidade (widget com estados próprios) -->
       <section aria-labelledby="apoie-impact-title" class="space-y-4">
         <h2 id="apoie-impact-title" class="text-2xl font-extrabold text-[var(--text-primary)]">
-          Alcance atual das Bases Teen
+          {{ isExploradores ? 'Mapa de alcance do Lamed' : 'Alcance atual das Bases Teen' }}
         </h2>
 
         <lmd-kpi-abracos [clientOnly]="true" [autoFetch]="true" />
@@ -552,6 +561,11 @@ const BREAKDOWN_DESTINATIONS: readonly BreakdownDestination[] = [
 })
 export class ApoieComponent implements OnInit {
   private readonly seo = inject(SeoService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  readonly vertical: Vertical =
+    (this.route?.snapshot?.data?.['vertical'] as Vertical | undefined) ?? DEFAULT_VERTICAL;
+  readonly isExploradores = this.vertical === 'exploradores';
+  readonly pagePath = this.isExploradores ? '/exploradores/apoie' : '/apoie';
   readonly socialLinks = LAMED_SOCIAL_LINKS;
   readonly breakdownDestinations = BREAKDOWN_DESTINATIONS;
 
@@ -578,18 +592,22 @@ export class ApoieComponent implements OnInit {
 
   ngOnInit(): void {
     this.seo.update({
-      title: 'Apoie o Lamed — Transparência 55%/45% e Clube de Membros',
+      title: this.isExploradores
+        ? 'Apoie o Lamed Exploradores — Transparência 55%/45% e Clube de Membros'
+        : 'Apoie o Lamed — Transparência 55%/45% e Clube de Membros',
       description:
         'Apoie o Ministério Lamed 100% pelo ecossistema YouTube (Clube de Membros e Valeu, sem PIX na v2) com transparência total: 55% social/missionário e 45% operação.',
-      path: '/apoie',
+      path: this.pagePath,
       type: 'website',
       keywords: ['Apoie o Lamed', 'Clube de Membros Lamed', 'Transparência Lamed148'],
       jsonLd: [
         {
           '@context': 'https://schema.org',
           '@type': 'WebPage',
-          name: 'Apoie o Lamed — Transparência e Impacto',
-          url: `${LAMED_SOCIAL_LINKS.site}/apoie`,
+          name: this.isExploradores
+            ? 'Apoie o Lamed Exploradores — Transparência e Impacto'
+            : 'Apoie o Lamed — Transparência e Impacto',
+          url: `${LAMED_SOCIAL_LINKS.site}${this.pagePath}`,
           inLanguage: 'pt-BR',
         },
         {

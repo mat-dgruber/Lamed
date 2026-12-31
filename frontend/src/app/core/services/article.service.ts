@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from './api.utils';
+import type { Vertical } from '../models/vertical.model';
 
 export type ArticlePillar =
   | 'exegese'
@@ -32,6 +33,7 @@ export interface ArticleSummary {
   readonly series_id?: string | null;
   readonly lesson_key?: string | null;
   readonly video_url?: string | null;
+  readonly vertical?: Vertical;
 }
 
 export interface ArticleDetail extends ArticleSummary {
@@ -48,6 +50,7 @@ export interface ArticleListParams {
   readonly book?: string;
   readonly series_id?: string;
   readonly lesson_key?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface ArticleListResponse {

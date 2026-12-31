@@ -50,6 +50,14 @@ import {
   AdminArticleUpsertPayload,
   AdminPublishFilter,
 } from '../admin-api.service';
+import {
+  AdminVerticalFilter,
+  getVerticalLabel,
+  resolveVertical,
+  VERTICAL_FILTER_OPTIONS,
+  VERTICAL_SELECT_OPTIONS,
+} from '../admin-vertical.utils';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 import { IMAGE_WEBP_CONVERTER, WebpConversionResult } from './image-webp.utils';
 
 interface ArticleFormState {
@@ -62,6 +70,7 @@ interface ArticleFormState {
   cover_image: string;
   author: string;
   pillar: ArticlePillar | string;
+  vertical: Vertical;
   series_id: string;
   lesson_key: string;
   video_url: string;
@@ -80,6 +89,7 @@ function createEmptyArticleForm(): ArticleFormState {
     cover_image: '',
     author: 'Equipe Lamed',
     pillar: 'exegese',
+    vertical: DEFAULT_VERTICAL,
     series_id: '',
     lesson_key: '',
     video_url: '',
@@ -239,22 +249,42 @@ function splitCsvField(raw: string): string[] {
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
-            @for (filter of statusFilters(); track filter.id) {
-              <button
-                type="button"
-                [attr.aria-pressed]="statusFilter() === filter.id"
-                (click)="setStatusFilter(filter.id)"
-                class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
-                [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
-                [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
-                [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
-              >
-                {{ filter.label }} {{ filter.count }}
-              </button>
-            }
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar por vertical">
+              @for (vf of verticalFilters; track vf.id) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="verticalFilter() === vf.id"
+                  (click)="setVerticalFilter(vf.id)"
+                  class="min-h-[38px] rounded-full border px-3 text-xs font-extrabold transition-colors"
+                  [class.bg-[var(--brand-action)]]="verticalFilter() === vf.id"
+                  [class.text-[var(--text-on-action)]]="verticalFilter() === vf.id"
+                  [class.border-[var(--brand-action)]]="verticalFilter() === vf.id"
+                  [class.border-[var(--border-control)]]="verticalFilter() !== vf.id"
+                  [class.text-[var(--text-primary)]]="verticalFilter() !== vf.id"
+                >
+                  {{ vf.label }}
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por status">
+              @for (filter of statusFilters(); track filter.id) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="statusFilter() === filter.id"
+                  (click)="setStatusFilter(filter.id)"
+                  class="min-h-[44px] rounded-full border px-4 text-xs font-extrabold tabular-nums transition-colors"
+                  [class.bg-[var(--brand-action)]]="statusFilter() === filter.id"
+                  [class.text-[var(--text-on-action)]]="statusFilter() === filter.id"
+                  [class.border-[var(--brand-action)]]="statusFilter() === filter.id"
+                  [class.border-[var(--border-control)]]="statusFilter() !== filter.id"
+                  [class.text-[var(--text-primary)]]="statusFilter() !== filter.id"
+                >
+                  {{ filter.label }} {{ filter.count }}
+                </button>
+              }
+            </div>
           </div>
         </section>
 
@@ -281,6 +311,18 @@ function splitCsvField(raw: string): string[] {
                 · {{ article.books!.join(', ') }}
               }
             </p>
+          </ng-template>
+
+          <ng-template lmdCell="vertical" let-article>
+            <span
+              class="inline-flex rounded-full border bg-[var(--bg-surface-warm)] px-2.5 py-0.5 text-[11px] font-bold"
+              [class.border-[var(--border-strong)]]="article.vertical === 'exploradores'"
+              [class.text-[var(--text-primary)]]="article.vertical === 'exploradores'"
+              [class.border-[var(--border-subtle)]]="article.vertical !== 'exploradores'"
+              [class.text-[var(--text-muted)]]="article.vertical !== 'exploradores'"
+            >
+              {{ resolveVerticalLabel(article.vertical) }}
+            </span>
           </ng-template>
 
           <ng-template lmdCell="pillar" let-article>
@@ -449,7 +491,21 @@ function splitCsvField(raw: string): string[] {
                 ></textarea>
               </div>
 
-              <div class="grid gap-3 sm:grid-cols-3">
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label for="art-vertical" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
+                    Público / Vertical *
+                  </label>
+                  <lmd-select
+                    controlId="art-vertical"
+                    name="vertical"
+                    label="Público / Vertical"
+                    [options]="verticalSelectOptions"
+                    [ngModel]="form().vertical"
+                    (ngModelChange)="patchForm('vertical', $event)"
+                  />
+                </div>
+
                 <div>
                   <label for="art-pillar" class="mb-1 block text-xs font-bold text-[var(--text-primary)]">
                     Pilar *
@@ -982,6 +1038,8 @@ export class AdminArticlesComponent implements OnInit {
     value: p.id,
     label: p.label,
   }));
+  readonly verticalFilters = VERTICAL_FILTER_OPTIONS;
+  readonly verticalSelectOptions = VERTICAL_SELECT_OPTIONS;
   readonly statusFilters = computed(() => {
     const items = this.articles();
     return [
@@ -1001,6 +1059,7 @@ export class AdminArticlesComponent implements OnInit {
 
   readonly columns: readonly DataColumn<ArticleSummary>[] = [
     { id: 'title', header: 'Título', sortable: true, value: (a) => a.title },
+    { id: 'vertical', header: 'Público', sortable: true, value: (a) => getVerticalLabel(a.vertical) },
     { id: 'pillar', header: 'Pilar', sortable: true, value: (a) => this.resolvePillarLabel(a.pillar) },
     { id: 'lesson', header: 'Lição', sortable: true, value: (a) => a.lesson_key ?? null, hideInCards: true },
     { id: 'status', header: 'Status', sortable: true, value: (a) => (a.is_active ? 'Publicado' : 'Rascunho') },
@@ -1010,7 +1069,7 @@ export class AdminArticlesComponent implements OnInit {
   readonly selectedIds = signal<readonly string[]>([]);
   readonly sort = signal<SortState | null>(null);
   readonly resetKey = computed(
-    () => `${this.searchQuery()}|${this.pillarFilter()}|${this.statusFilter()}`,
+    () => `${this.searchQuery()}|${this.pillarFilter()}|${this.verticalFilter()}|${this.statusFilter()}`,
   );
   readonly bulkResult = signal<BulkResult | null>(null);
   private lastBulkActive = true;
@@ -1035,6 +1094,7 @@ export class AdminArticlesComponent implements OnInit {
   private listSubscription?: Subscription;
   private detailSubscription?: Subscription;
   readonly pillarFilter = signal('');
+  readonly verticalFilter = signal<AdminVerticalFilter>('all');
   readonly statusFilter = signal<AdminPublishFilter>('all');
 
   readonly form = signal<ArticleFormState>(createEmptyArticleForm());
@@ -1112,10 +1172,12 @@ export class AdminArticlesComponent implements OnInit {
     this.viewState.set('loading');
     // Cancela a busca anterior para que uma resposta antiga não sobrescreva a lista atual.
     this.listSubscription?.unsubscribe();
+    const vertical = this.verticalFilter();
     this.listSubscription = this.adminApi
       .listArticles({
         q: this.searchQuery().trim() || undefined,
         pillar: this.pillarFilter() || undefined,
+        vertical: vertical === 'all' ? undefined : vertical,
         status: 'all',
         limit: 200,
       })
@@ -1137,6 +1199,11 @@ export class AdminArticlesComponent implements OnInit {
 
   onPillarFilterChange(pillar: string): void {
     this.pillarFilter.set(pillar);
+    this.loadArticles();
+  }
+
+  setVerticalFilter(filter: AdminVerticalFilter): void {
+    this.verticalFilter.set(filter);
     this.loadArticles();
   }
 
@@ -1221,6 +1288,7 @@ export class AdminArticlesComponent implements OnInit {
             cover_image: detail.cover_image ?? '',
             author: detail.author,
             pillar: detail.pillar ?? 'exegese',
+            vertical: resolveVertical(detail.vertical),
             series_id: detail.series_id ?? '',
             lesson_key: detail.lesson_key ?? '',
             video_url: detail.video_url ?? '',
@@ -1453,6 +1521,7 @@ export class AdminArticlesComponent implements OnInit {
       cover_image: current.cover_image.trim() || null,
       author: current.author.trim(),
       pillar: current.pillar || null,
+      vertical: current.vertical,
       books: splitCsvField(this.booksText()),
       series_id: current.series_id.trim() || null,
       lesson_key: current.lesson_key.trim() || null,
@@ -1551,6 +1620,10 @@ export class AdminArticlesComponent implements OnInit {
 
   resolvePillarLabel(pillar?: string | null): string {
     return getPillarLabel(pillar) || 'Sem pilar';
+  }
+
+  resolveVerticalLabel(vertical?: Vertical | null): string {
+    return getVerticalLabel(vertical);
   }
 
   formatKilobytes(bytes: number): string {

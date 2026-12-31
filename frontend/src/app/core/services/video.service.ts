@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from './api.utils';
+import type { Vertical } from '../models/vertical.model';
 
 export interface VideoItem {
   readonly id: string;
@@ -14,6 +15,7 @@ export interface VideoItem {
   readonly playlist_title?: string | null;
   readonly lesson_key?: string | null;
   readonly description?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface VideoListParams {
@@ -24,6 +26,7 @@ export interface VideoListParams {
   readonly quarter_key?: string;
   readonly lesson_key?: string;
   readonly q?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface VideoListResponse {

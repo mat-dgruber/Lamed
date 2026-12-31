@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.bundles.schemas import BundleRecord, BundleSummary
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,8 @@ class BundleRepository(Protocol):
         """Retorna projeções leves dos bundles ativos ordenados do mais recente ao mais antigo."""
         ...
 
-    async def get_latest(self) -> BundleRecord | None:
-        """Retorna o bundle ativo mais recente."""
+    async def get_latest(self, vertical: Vertical = DEFAULT_VERTICAL) -> BundleRecord | None:
+        """Retorna o bundle ativo mais recente da vertical informada."""
         ...
 
     async def get_by_id(self, bundle_id: str) -> BundleRecord | None:
@@ -69,8 +70,12 @@ class InMemoryBundleRepository:
         active.sort(key=_bundle_sort_key, reverse=True)
         return [_to_summary(record) for record in active]
 
-    async def get_latest(self) -> BundleRecord | None:
-        active = [record for record in self._records if record.is_active]
+    async def get_latest(self, vertical: Vertical = DEFAULT_VERTICAL) -> BundleRecord | None:
+        if vertical not in VALID_VERTICALS:
+            raise ValueError(f"Vertical inválida: {vertical!r}")
+        active = [
+            record for record in self._records if record.is_active and record.vertical == vertical
+        ]
         if not active:
             return None
         active.sort(key=_bundle_sort_key, reverse=True)
@@ -113,8 +118,12 @@ class FirestoreBundleRepository:
         records = await asyncio.to_thread(self._load_active_sync)
         return [_to_summary(r) for r in records]
 
-    async def get_latest(self) -> BundleRecord | None:
-        records = await asyncio.to_thread(self._load_active_sync)
+    async def get_latest(self, vertical: Vertical = DEFAULT_VERTICAL) -> BundleRecord | None:
+        if vertical not in VALID_VERTICALS:
+            raise ValueError(f"Vertical inválida: {vertical!r}")
+        records = [
+            r for r in await asyncio.to_thread(self._load_active_sync) if r.vertical == vertical
+        ]
         return records[0] if records else None
 
     def _get_sync(self, bundle_id: str) -> BundleRecord | None:

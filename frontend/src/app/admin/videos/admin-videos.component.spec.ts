@@ -391,4 +391,74 @@ describe('AdminVideosComponent', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1#admin-videos-heading');
     expect(heading?.textContent?.trim()).toBe('Gestão de Vídeos & Shorts');
   });
+
+  it('filters by vertical (Todas | Adolescentes | Exploradores), renders vertical badge and updates video vertical via PATCH', async () => {
+    const { fixture, httpMock } = await setup();
+
+    httpMock.expectOne((r) => r.url === '/api/admin/videos').flush({
+      items: [
+        { ...MOCK_VIDEOS[0], vertical: 'adolescentes' },
+        { ...MOCK_VIDEOS[1], vertical: 'exploradores' },
+      ],
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const verticalGroup = el.querySelector(
+      '[role="group"][aria-label="Filtrar por vertical"]',
+    ) as HTMLElement;
+    expect(verticalGroup).not.toBeNull();
+    expect(verticalGroup.textContent).toContain('Todas');
+    expect(verticalGroup.textContent).toContain('Adolescentes');
+    expect(verticalGroup.textContent).toContain('Exploradores');
+
+    // Badge discreto indicando a vertical na lista
+    expect(el.textContent).toContain('Adolescentes');
+    expect(el.textContent).toContain('Exploradores');
+
+    const expFilterBtn = el.querySelector('[data-testid="vertical-filter-exploradores"]') as HTMLButtonElement;
+    expFilterBtn.click();
+    fixture.detectChanges();
+
+    const vReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/videos' && r.params.get('vertical') === 'exploradores',
+    );
+    vReq.flush({ items: [{ ...MOCK_VIDEOS[1], vertical: 'exploradores' }], next_cursor: null });
+    fixture.detectChanges();
+
+    const allFilterBtn = el.querySelector('[data-testid="vertical-filter-all"]') as HTMLButtonElement;
+    allFilterBtn.click();
+    fixture.detectChanges();
+
+    const allReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/videos' && !r.params.has('vertical'),
+    );
+    allReq.flush({
+      items: [
+        { ...MOCK_VIDEOS[0], vertical: 'adolescentes' },
+        { ...MOCK_VIDEOS[1], vertical: 'exploradores' },
+      ],
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+
+    // Edita vertical inline e envia PATCH /api/admin/videos/:id
+    const editVerticalBtn = el.querySelector('[data-testid="edit-vertical-yt-101"]') as HTMLButtonElement;
+    editVerticalBtn.click();
+    fixture.detectChanges();
+
+    const verticalSelect = el.querySelector('[data-testid="vertical-select-yt-101"]') as HTMLSelectElement;
+    verticalSelect.value = 'exploradores';
+    verticalSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const patchVerticalReq = httpMock.expectOne('/api/admin/videos/yt-101');
+    expect(patchVerticalReq.request.method).toBe('PATCH');
+    expect(patchVerticalReq.request.body).toEqual({ vertical: 'exploradores' });
+    patchVerticalReq.flush({ ...MOCK_VIDEOS[0], vertical: 'exploradores' });
+    fixture.detectChanges();
+
+    httpMock.verify();
+  });
 });

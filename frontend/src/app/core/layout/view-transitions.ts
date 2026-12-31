@@ -1,4 +1,5 @@
 import { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
+import { isExploradoresPath } from '../models/vertical.model';
 
 function pathOf(snapshot: ActivatedRouteSnapshot): string {
   // Rota de 1º nível basta para decidir Home vs página e "mesma página".
@@ -31,7 +32,13 @@ export function onViewTransitionCreated({ transition, from, to }: ViewTransition
     transition.skipTransition();
     return;
   }
+  const fromExploradores = isExploradoresPath(fromPath);
+  const toExploradores = isExploradoresPath(toPath);
   const root = document.documentElement;
-  root.dataset['vt'] = fromPath === '/' ? 'leave-home' : toPath === '/' ? 'enter-home' : 'page';
+  if (fromExploradores !== toExploradores) {
+    root.dataset['vt'] = toExploradores ? 'to-exploradores' : 'to-adolescentes';
+  } else {
+    root.dataset['vt'] = fromPath === '/' ? 'leave-home' : toPath === '/' ? 'enter-home' : 'page';
+  }
   silence(transition.finished.finally(() => delete root.dataset['vt']));
 }

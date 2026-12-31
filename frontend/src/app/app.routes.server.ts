@@ -13,5 +13,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'termos-de-uso', renderMode: RenderMode.Prerender },
   { path: 'politica-de-privacidade', renderMode: RenderMode.Prerender },
   { path: 'admin/**', renderMode: RenderMode.Client },
+  { path: 'exploradores/**', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Server },
 ];

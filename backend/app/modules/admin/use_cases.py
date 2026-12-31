@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from app.core.auth import ProblemHTTPException, SessionUser, hash_uid
 from app.core.cache import SingleFlightCache
 from app.core.sanitizer import sanitize_rich_html
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.admin.repositories import (
     MAX_BATCH_OPS,
     AdminContentStore,
@@ -252,13 +253,23 @@ def _problem(code: int, title: str, detail: str, slug: str, instance: str) -> Pr
 
 
 def _ensure_unique(
-    items: Sequence[Any], attr: str, value: str | None, *, exclude_id: str | None, instance: str
+    items: Sequence[Any],
+    attr: str,
+    value: str | None,
+    *,
+    exclude_id: str | None,
+    instance: str,
+    vertical: Vertical | None = None,
 ) -> None:
-    """409 se outro registro já usa ``attr == value`` (slug de artigo, lesson_key de bundle)."""
+    """409 se outro registro já usa ``attr == value`` (escopo opcional por ``vertical``)."""
     if not value:
         return
     for item in items:
-        if item.id != exclude_id and getattr(item, attr, None) == value:
+        if item.id == exclude_id:
+            continue
+        if vertical is not None and getattr(item, "vertical", DEFAULT_VERTICAL) != vertical:
+            continue
+        if getattr(item, attr, None) == value:
             raise _problem(
                 status.HTTP_409_CONFLICT,
                 "Conflict",
@@ -266,6 +277,18 @@ def _ensure_unique(
                 "duplicate-key",
                 instance,
             )
+
+
+def _reject_null_vertical(updates: dict[str, Any], instance: str) -> None:
+    """Rejeita explicitamente ``{"vertical": null}`` em updates parciais (RFC 9457)."""
+    if "vertical" in updates and updates["vertical"] is None:
+        raise _problem(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Unprocessable Content",
+            "Campo 'vertical' não pode ser nulo.",
+            "validation-error",
+            instance,
+        )
 
 
 def _merge_validated[M: Any](existing: M, updates: dict[str, Any], instance: str) -> M:
@@ -294,13 +317,21 @@ def _extract_storage_path(url_or_path: str | None) -> str | None:
 
 
 async def _video_for_lesson(
-    store: AdminContentStore | None, lesson_key: str | None
+    store: AdminContentStore | None,
+    lesson_key: str | None,
+    *,
+    vertical: Vertical = DEFAULT_VERTICAL,
 ) -> VideoItem | None:
-    """Aula (não-Short, ativa) do YouTube já sincronizada com a mesma ``lesson_key``."""
+    """Aula (não-Short, ativa) sincronizada com a mesma ``lesson_key`` e ``vertical``."""
     if store is None or not lesson_key:
         return None
     for video in await store.list_videos():
-        if video.lesson_key == lesson_key and not video.is_short and video.is_active:
+        if (
+            video.lesson_key == lesson_key
+            and not video.is_short
+            and video.is_active
+            and getattr(video, "vertical", DEFAULT_VERTICAL) == vertical
+        ):
             return video
     return None
 
@@ -388,19 +419,28 @@ class ImportDriveFolderUseCase:
                 payload.lesson_key,
                 exclude_id=None,
                 instance=instance,
+                vertical=payload.vertical,
             )
 
-        # Lição já cadastrada: grava em caminhos versionados para nunca tocar nos arquivos
-        # publicados (e o cleanup de falha só apaga o que esta importação criou).
+        # Lição já cadastrada na mesma vertical: grava em caminhos versionados para nunca tocar
+        # nos arquivos publicados (e o cleanup de falha só apaga o que esta importação criou).
         has_bundle = self._store is not None and any(
-            b.lesson_key == payload.lesson_key for b in await self._store.list_bundles()
+            b.lesson_key == payload.lesson_key
+            and getattr(b, "vertical", DEFAULT_VERTICAL) == payload.vertical
+            for b in await self._store.list_bundles()
         )
         stamp = self._clock().strftime("%Y%m%d%H%M%S")
-        cover_dir = f"{payload.lesson_key}/{stamp}" if has_bundle else payload.lesson_key
-        zip_path = (
-            f"bundles-zips/{payload.lesson_key}-{stamp}.zip"
+        cover_prefix = "exploradores/" if payload.vertical == "exploradores" else ""
+        zip_prefix = "exploradores-" if payload.vertical == "exploradores" else ""
+        cover_dir = (
+            f"{cover_prefix}{payload.lesson_key}/{stamp}"
             if has_bundle
-            else f"bundles-zips/{payload.lesson_key}.zip"
+            else f"{cover_prefix}{payload.lesson_key}"
+        )
+        zip_path = (
+            f"bundles-zips/{zip_prefix}{payload.lesson_key}-{stamp}.zip"
+            if has_bundle
+            else f"bundles-zips/{zip_prefix}{payload.lesson_key}.zip"
         )
 
         files = await self._drive_call(self._drive.list_folder_files(payload.folder_id), instance)
@@ -566,7 +606,9 @@ class ImportDriveFolderUseCase:
 
         year, quarter, week_number = _parse_lesson_key(payload.lesson_key)
         bundle_id: str | None = None
-        video = await _video_for_lesson(self._store, payload.lesson_key)
+        video = await _video_for_lesson(
+            self._store, payload.lesson_key, vertical=payload.vertical
+        )
         if payload.create_draft and self._store is not None:
             now = self._clock()
             video_id = video.id if video else None
@@ -579,6 +621,7 @@ class ImportDriveFolderUseCase:
                     year=year,
                     quarter=quarter,
                     lesson_key=payload.lesson_key,
+                    vertical=payload.vertical,
                     video_id=video_id,
                     thumbnail_url=thumbnail_url,
                     zip_url=zip_url,
@@ -610,6 +653,7 @@ class ImportDriveFolderUseCase:
         return DriveImportResponse(
             status="draft",
             lesson_key=payload.lesson_key,
+            vertical=payload.vertical,
             year=year,
             quarter=quarter,
             week_number=week_number,
@@ -672,6 +716,7 @@ class AdminArticlesUseCase:
             highlights=list(payload.highlights),
             published_at=payload.published_at or (now if payload.is_active else None),
             is_active=payload.is_active,
+            vertical=payload.vertical,
             created_at=now,
             updated_at=now,
         )
@@ -706,6 +751,7 @@ class AdminArticlesUseCase:
             )
         updates = payload.model_dump(exclude_unset=True)
         instance = f"/admin/articles/{article_id}"
+        _reject_null_vertical(updates, instance)
         _ensure_unique(
             await self._store.list_articles(),
             "slug",
@@ -811,10 +857,13 @@ class AdminBundlesUseCase:
             payload.lesson_key,
             exclude_id=None,
             instance="/admin/bundles",
+            vertical=payload.vertical,
         )
         now = self._clock()
         if not payload.video_id:
-            linked = await _video_for_lesson(self._store, payload.lesson_key)
+            linked = await _video_for_lesson(
+                self._store, payload.lesson_key, vertical=payload.vertical
+            )
             payload = payload.model_copy(update={"video_id": linked.id if linked else None})
         record = BundleRecord(
             id=f"bnd-{uuid4().hex[:12]}",
@@ -824,6 +873,7 @@ class AdminBundlesUseCase:
             year=payload.year,
             quarter=payload.quarter,
             lesson_key=payload.lesson_key,
+            vertical=payload.vertical,
             author=payload.author,
             video_id=payload.video_id,
             thumbnail_url=payload.thumbnail_url,
@@ -869,15 +919,23 @@ class AdminBundlesUseCase:
                 instance=f"/admin/bundles/{bundle_id}",
             )
         updates = payload.model_dump(exclude_unset=True)
+        instance = f"/admin/bundles/{bundle_id}"
+        _reject_null_vertical(updates, instance)
         if "article_content" in updates and updates["article_content"] is not None:
             updates["article_content"] = sanitize_rich_html(updates["article_content"])
-        instance = f"/admin/bundles/{bundle_id}"
+        effective_vertical = updates.get("vertical") or getattr(
+            existing, "vertical", DEFAULT_VERTICAL
+        )
+        effective_lesson_key = (
+            updates["lesson_key"] if "lesson_key" in updates else existing.lesson_key
+        )
         _ensure_unique(
             await self._store.list_bundles(),
             "lesson_key",
-            updates.get("lesson_key"),
+            effective_lesson_key,
             exclude_id=bundle_id,
             instance=instance,
+            vertical=effective_vertical,
         )
         if "resources" in updates and updates["resources"] is not None:
             updates["resources_count"] = len(updates["resources"])
@@ -887,7 +945,11 @@ class AdminBundlesUseCase:
             updates["published_at"] = now
         updated = _merge_validated(existing, updates, instance)
         if not updated.video_id:
-            linked = await _video_for_lesson(self._store, updated.lesson_key)
+            linked = await _video_for_lesson(
+                self._store,
+                updated.lesson_key,
+                vertical=getattr(updated, "vertical", DEFAULT_VERTICAL),
+            )
             if linked:
                 updated = updated.model_copy(update={"video_id": linked.id})
         saved = await self._store.save_bundle(updated)
@@ -1004,7 +1066,7 @@ class AdminVideosUseCase:
                 "youtube-unavailable",
                 "/admin/sync-youtube",
             ) from exc
-        # O sync não pode apagar vínculo/publicação feitos à mão no painel.
+        # O sync não pode apagar vínculo/publicação/vertical feitos à mão no painel.
         known = {v.id: v for v in await self._store.list_videos()}
         videos = [
             v.model_copy(
@@ -1012,6 +1074,7 @@ class AdminVideosUseCase:
                     "lesson_key": known[v.id].lesson_key or v.lesson_key,
                     "quarter_key": known[v.id].quarter_key or v.quarter_key,
                     "is_active": known[v.id].is_active,
+                    "vertical": getattr(known[v.id], "vertical", DEFAULT_VERTICAL),
                 }
             )
             if v.id in known
@@ -1060,14 +1123,18 @@ class AdminVideosUseCase:
         )
 
     async def _link_bundles(self, videos: Sequence[VideoItem]) -> int:
-        """Vincula bundles sem vídeo à aula (não-Short) de mesma ``lesson_key``."""
+        """Vincula bundles sem vídeo à aula (não-Short) de mesma ``(vertical, lesson_key)``."""
         by_lesson = {
-            v.lesson_key: v.id for v in videos if v.lesson_key and not v.is_short and v.is_active
+            (getattr(v, "vertical", DEFAULT_VERTICAL), v.lesson_key): v.id
+            for v in videos
+            if v.lesson_key and not v.is_short and v.is_active
         }
         linked = 0
         for bundle in await self._store.list_bundles():
-            vid = by_lesson.get(bundle.lesson_key or "")
-            if vid and not bundle.video_id:
+            if not bundle.lesson_key or bundle.video_id:
+                continue
+            vid = by_lesson.get((getattr(bundle, "vertical", DEFAULT_VERTICAL), bundle.lesson_key))
+            if vid:
                 await self._store.save_bundle(bundle.model_copy(update={"video_id": vid}))
                 linked += 1
         return linked
@@ -1078,7 +1145,11 @@ class AdminVideosUseCase:
         """Cria um rascunho de material vinculado para cada aula ativa ainda sem bundle."""
         existing_bundles = await self._store.list_bundles()
         covered_video_ids = {b.video_id for b in existing_bundles if b.video_id}
-        covered_lesson_keys = {b.lesson_key for b in existing_bundles if b.lesson_key}
+        covered_lesson_keys = {
+            (getattr(b, "vertical", DEFAULT_VERTICAL), b.lesson_key)
+            for b in existing_bundles
+            if b.lesson_key
+        }
 
         created = 0
         for video in videos:
@@ -1086,7 +1157,8 @@ class AdminVideosUseCase:
                 continue
             if video.id in covered_video_ids:
                 continue
-            if video.lesson_key and video.lesson_key in covered_lesson_keys:
+            video_vertical = getattr(video, "vertical", DEFAULT_VERTICAL)
+            if video.lesson_key and (video_vertical, video.lesson_key) in covered_lesson_keys:
                 continue
 
             year: int | None = None
@@ -1110,6 +1182,7 @@ class AdminVideosUseCase:
                 year=year,
                 quarter=quarter,
                 lesson_key=video.lesson_key,
+                vertical=video_vertical,
                 author="Equipe Lamed",
                 video_id=video.id,
                 thumbnail_url=f"https://i.ytimg.com/vi/{video.id}/hqdefault.jpg",
@@ -1125,7 +1198,7 @@ class AdminVideosUseCase:
             await self._store.create_bundle(draft)
             covered_video_ids.add(video.id)
             if video.lesson_key:
-                covered_lesson_keys.add(video.lesson_key)
+                covered_lesson_keys.add((video_vertical, video.lesson_key))
             created += 1
 
         return created
@@ -1148,6 +1221,8 @@ class AdminVideosUseCase:
             )
 
         updates = payload.model_dump(exclude_unset=True)
+        instance = f"/admin/videos/{video_id}"
+        _reject_null_vertical(updates, instance)
         lesson_key = updates.get("lesson_key")
         if lesson_key is not None and not LESSON_KEY_RE.fullmatch(lesson_key):
             raise ProblemHTTPException(
@@ -1161,13 +1236,20 @@ class AdminVideosUseCase:
         if lesson_key and "quarter_key" not in updates:
             updates["quarter_key"] = lesson_key.rsplit("-", 1)[0]
 
-        if lesson_key and not existing.is_short:  # aula única por código (vínculo com o bundle)
+        effective_vertical = updates.get("vertical") or getattr(
+            existing, "vertical", DEFAULT_VERTICAL
+        )
+        effective_lesson_key = (
+            updates["lesson_key"] if "lesson_key" in updates else existing.lesson_key
+        )
+        if effective_lesson_key and not existing.is_short:  # aula única por (vertical, código)
             _ensure_unique(
                 [v for v in await self._store.list_videos() if not v.is_short],
                 "lesson_key",
-                lesson_key,
+                effective_lesson_key,
                 exclude_id=video_id,
                 instance=f"/admin/videos/{video_id}",
+                vertical=effective_vertical,
             )
         updated = _merge_validated(existing, updates, f"/admin/videos/{video_id}")
         saved = await self._store.save_video(updated)

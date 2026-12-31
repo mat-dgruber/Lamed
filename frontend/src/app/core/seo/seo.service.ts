@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { AnalyticsService } from '../analytics/analytics.service';
+import { isAdminPath, isExploradoresPath } from '../models/vertical.model';
 
 export type JsonLdPayload = Record<string, unknown>;
 
@@ -87,7 +88,7 @@ export class SeoService {
       this.setJsonLd(config.jsonLd);
     }
 
-    if (!config.noindex && !this.isAdminPath(targetPath)) {
+    if (!config.noindex && !isAdminPath(targetPath) && !isExploradoresPath(targetPath)) {
       this.analytics.trackPageView(canonical, config.title);
     }
   }
@@ -107,7 +108,7 @@ export class SeoService {
   }
 
   setRobots(pathOrUrl: string, customRobots?: string): string {
-    const robotsValue = this.isAdminPath(pathOrUrl)
+    const robotsValue = isAdminPath(pathOrUrl)
       ? ADMIN_ROBOTS
       : (customRobots?.trim() || DEFAULT_ROBOTS);
     this.metaService.updateTag({ name: 'robots', content: robotsValue });
@@ -174,10 +175,13 @@ export class SeoService {
     let parsed: URL;
 
     try {
+      const collapsed = raw.replace(/^\/+/, '/');
       const normalizedInput =
-        raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/')
-          ? raw
-          : `/${raw}`;
+        collapsed.startsWith('http://') ||
+        collapsed.startsWith('https://') ||
+        collapsed.startsWith('/')
+          ? collapsed
+          : `/${collapsed}`;
       parsed = new URL(normalizedInput, SITE_ORIGIN);
     } catch {
       return `${SITE_ORIGIN}/`;
@@ -190,23 +194,10 @@ export class SeoService {
       }
     }
 
-    const pathname = parsed.pathname === '/' ? '/' : parsed.pathname.replace(/\/+$/, '') || '/';
+    const cleanPath = parsed.pathname.replace(/^\/+/, '/') || '/';
+    const pathname = cleanPath === '/' ? '/' : cleanPath.replace(/\/+$/, '') || '/';
     const query = parsed.searchParams.toString();
     return query ? `${SITE_ORIGIN}${pathname}?${query}` : `${SITE_ORIGIN}${pathname}`;
-  }
-
-  private isAdminPath(pathOrUrl: string): boolean {
-    const raw = pathOrUrl.trim() || '/';
-    try {
-      const normalizedInput =
-        raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/')
-          ? raw
-          : `/${raw}`;
-      const pathname = new URL(normalizedInput, SITE_ORIGIN).pathname;
-      return pathname === '/admin' || pathname.startsWith('/admin/');
-    } catch {
-      return false;
-    }
   }
 
   private escapeSelectorValue(value: string): string {

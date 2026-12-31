@@ -3,6 +3,7 @@
 import asyncio
 
 from app.core.cache import SingleFlightCache
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.home.repository import HomeRepository
 from app.modules.home.schemas import HomeStats, HomeSummaryMeta, HomeSummaryResponse
 from app.modules.teen_bases.schemas import AbracosKpis
@@ -17,14 +18,27 @@ class GetHomeSummary:
         self._repository = repository
         self._cache = cache
 
-    async def execute(self) -> HomeSummaryResponse:
+    async def execute(self, vertical: Vertical = DEFAULT_VERTICAL) -> HomeSummaryResponse:
+        if vertical not in VALID_VERTICALS:
+            raise ValueError(f"Vertical inválida: {vertical!r}. Esperado um de {VALID_VERTICALS}")
+        cache_key = f"{HOME_SUMMARY_CACHE_KEY}:{vertical}"
         had_partial_failure = False
 
         async def _load() -> HomeSummaryResponse:
             nonlocal had_partial_failure
+            summary_coro = (
+                self._repository.get_home_summary_meta()
+                if vertical == DEFAULT_VERTICAL
+                else self._repository.get_home_summary_meta(vertical=vertical)
+            )
+            stats_coro = (
+                self._repository.get_stats()
+                if vertical == DEFAULT_VERTICAL
+                else self._repository.get_stats(vertical=vertical)
+            )
             summary_res, stats_res, kpis_res = await asyncio.gather(
-                self._repository.get_home_summary_meta(),
-                self._repository.get_stats(),
+                summary_coro,
+                stats_coro,
                 self._repository.get_abracos_kpis(),
                 return_exceptions=True,
             )
@@ -56,7 +70,7 @@ class GetHomeSummary:
                 updated_at=summary_meta.updated_at or kpis.updated_at or stats.updated_at,
             )
 
-        result = await self._cache.get_or_set(HOME_SUMMARY_CACHE_KEY, _load)
+        result = await self._cache.get_or_set(cache_key, _load)
         if had_partial_failure:
-            self._cache.invalidate(HOME_SUMMARY_CACHE_KEY)
+            self._cache.invalidate(cache_key)
         return result

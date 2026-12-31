@@ -1,10 +1,13 @@
 """Router FastAPI do módulo de Vídeos e Shorts (read-only público)."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Query, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.videos.repositories import (
     FirestoreVideoRepository,
     InMemoryVideoRepository,
@@ -62,6 +65,7 @@ def create_videos_router(
         is_short: str | None = Query(default=None),
         quarter_key: str | None = Query(default=None),
         q: str | None = Query(default=None),
+        vertical: Annotated[Vertical, Query()] = DEFAULT_VERTICAL,
     ) -> VideoListResponse | Response:
         try:
             parsed_is_short = _parse_optional_bool(is_short)
@@ -80,6 +84,7 @@ def create_videos_router(
             is_short=parsed_is_short,
             quarter_key=_clean_opt_str(quarter_key),
             q=_clean_opt_str(q),
+            vertical=vertical,
         )
 
     @videos_router.get(

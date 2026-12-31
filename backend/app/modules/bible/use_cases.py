@@ -1,6 +1,7 @@
 """Use Cases do módulo Bíblico e Trilhas de Estudo."""
 
 from app.core.cache import SingleFlightCache
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.bible.domain import (
     BibleNotFoundError,
     BibleValidationError,
@@ -161,16 +162,21 @@ class ListStudyTrails:
         series_id: str | None = None,
         pillar: str | None = None,
         book: str | None = None,
+        vertical: Vertical = DEFAULT_VERTICAL,
     ) -> StudyTrailsResponse:
         """Executa agregação de trilhas com cache Single-Flight."""
+        if vertical not in VALID_VERTICALS:
+            raise ValueError(f"Vertical inválida: {vertical!r}. Esperado um de {VALID_VERTICALS}")
         cache_key = (
-            f"study_trails:list:series={series_id or ''}:pillar={pillar or ''}:book={book or ''}"
+            f"study_trails:list:series={series_id or ''}:pillar={pillar or ''}:"
+            f"book={book or ''}:{vertical}"
         )
 
         async def _load() -> StudyTrailsResponse:
             articles = await self._repository.list_study_articles()
+            vertical_articles = [a for a in articles if a.vertical == vertical]
             return aggregate_study_trails(
-                articles,
+                vertical_articles,
                 series_id=series_id,
                 pillar=pillar,
                 book=book,

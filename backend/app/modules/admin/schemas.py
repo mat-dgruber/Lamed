@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.core.auth import AdminRole
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.articles.schemas import ArticlePillar
 from app.modules.bundles.schemas import BundleResource
 from app.modules.teen_bases.schemas import AbracosKpis, HugRequestStatus, TeenBasePublic
@@ -160,6 +161,7 @@ class DriveImportRequest(BaseModel):
     lesson_key: str = Field(min_length=1, max_length=32)
     # Automação: cria o bundle como rascunho já preenchido (vincula vídeo pela lesson_key).
     create_draft: bool = False
+    vertical: Vertical = DEFAULT_VERTICAL
 
     @model_validator(mode="after")
     def _normalize_folder_id(self) -> "DriveImportRequest":
@@ -176,6 +178,7 @@ class DriveImportResponse(BaseModel):
 
     status: Literal["draft"] = "draft"
     lesson_key: str
+    vertical: Vertical = DEFAULT_VERTICAL
     year: int
     quarter: int
     week_number: int
@@ -215,6 +218,7 @@ class AdminArticleCreate(BaseModel):
     highlights: list[str] = Field(default_factory=list)
     published_at: datetime | None = None
     is_active: bool = False
+    vertical: Vertical = DEFAULT_VERTICAL
 
     @field_validator("cover_image")
     @classmethod
@@ -244,6 +248,7 @@ class AdminArticleUpdate(BaseModel):
     highlights: list[str] | None = None
     published_at: datetime | None = None
     is_active: bool | None = None
+    vertical: Vertical | None = None
 
     @field_validator("cover_image")
     @classmethod
@@ -284,6 +289,7 @@ class AdminBundleCreate(BaseModel):
     related_video_urls: list[str] = Field(default_factory=list)
     published_at: datetime | None = None
     is_active: bool = False
+    vertical: Vertical = DEFAULT_VERTICAL
 
 
 class AdminBundleUpdate(BaseModel):
@@ -308,6 +314,7 @@ class AdminBundleUpdate(BaseModel):
     related_video_urls: list[str] | None = None
     published_at: datetime | None = None
     is_active: bool | None = None
+    vertical: Vertical | None = None
 
 
 class StatusPatch(BaseModel):
@@ -361,6 +368,7 @@ class AdminVideoPatch(BaseModel):
     lesson_key: str | None = None
     is_active: bool | None = None
     quarter_key: str | None = None
+    vertical: Vertical | None = None
 
 
 class TeenBaseIncrementRequest(BaseModel):

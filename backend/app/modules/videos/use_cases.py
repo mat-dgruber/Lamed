@@ -1,6 +1,7 @@
 """Use Cases do módulo de Vídeos e Shorts."""
 
 from app.core.cache import SingleFlightCache
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.videos.domain import (
     extract_available_quarters,
     filter_and_paginate_videos,
@@ -32,18 +33,22 @@ class ListVideos:
         is_short: bool | None = None,
         quarter_key: str | None = None,
         q: str | None = None,
+        vertical: Vertical = DEFAULT_VERTICAL,
     ) -> VideoListResponse:
         """Executa a consulta paginada de vídeos com deduplicação single-flight."""
+        if vertical not in VALID_VERTICALS:
+            raise ValueError(f"Vertical inválida: {vertical!r}. Esperado um de {VALID_VERTICALS}")
         cache_key = (
             f"videos:list:limit={limit}:after={start_after_id or ''}:"
-            f"short={is_short}:quarter={quarter_key or ''}:q={q or ''}"
+            f"short={is_short}:quarter={quarter_key or ''}:q={q or ''}:{vertical}"
         )
 
         async def _load() -> VideoListResponse:
             all_videos = await self._repository.list_all()
-            quarters = extract_available_quarters(all_videos)
+            vertical_videos = [v for v in all_videos if v.vertical == vertical]
+            quarters = extract_available_quarters(vertical_videos)
             page, next_cursor, total = filter_and_paginate_videos(
-                all_videos,
+                vertical_videos,
                 limit=limit,
                 start_after_id=start_after_id,
                 is_short=is_short,

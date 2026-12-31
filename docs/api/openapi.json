@@ -165,6 +165,20 @@
               ],
               "title": "Series Id"
             }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
+            }
           }
         ],
         "responses": {
@@ -322,6 +336,20 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
+            }
           }
         ],
         "responses": {
@@ -356,6 +384,22 @@
         "summary": "Get Latest Bundle",
         "description": "Retorna o bundle ativo mais recente ou 404 RFC 9457.",
         "operationId": "get_latest_bundle_bundles_latest_get",
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -363,6 +407,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BundleDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -421,6 +475,22 @@
         "summary": "Get Home Summary",
         "description": "Retorna o resumo agregado da Home combinando meta/* sem array top_bases.",
         "operationId": "get_home_summary_home_summary_get",
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -428,6 +498,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -722,6 +802,20 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
+            }
           }
         ],
         "responses": {
@@ -1001,6 +1095,20 @@
                 }
               ],
               "title": "Book"
+            }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "adolescentes",
+                "exploradores"
+              ],
+              "type": "string",
+              "default": "adolescentes",
+              "title": "Vertical"
             }
           }
         ],
@@ -1570,6 +1678,26 @@
             }
           },
           {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "adolescentes",
+                    "exploradores"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -1976,6 +2104,26 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "adolescentes",
+                    "exploradores"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
             }
           },
           {
@@ -2433,6 +2581,26 @@
                 }
               ],
               "title": "Is Short"
+            }
+          },
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "adolescentes",
+                    "exploradores"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
             }
           },
           {
@@ -4228,6 +4396,15 @@
             "type": "boolean",
             "title": "Is Active",
             "default": false
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           }
         },
         "additionalProperties": false,
@@ -4452,6 +4629,21 @@
               }
             ],
             "title": "Is Active"
+          },
+          "vertical": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adolescentes",
+                  "exploradores"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical"
           }
         },
         "additionalProperties": false,
@@ -4614,6 +4806,15 @@
             "type": "boolean",
             "title": "Is Active",
             "default": false
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           }
         },
         "additionalProperties": false,
@@ -4877,6 +5078,21 @@
               }
             ],
             "title": "Is Active"
+          },
+          "vertical": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adolescentes",
+                  "exploradores"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical"
           }
         },
         "additionalProperties": false,
@@ -4918,6 +5134,21 @@
               }
             ],
             "title": "Quarter Key"
+          },
+          "vertical": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "adolescentes",
+                  "exploradores"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical"
           }
         },
         "additionalProperties": false,
@@ -5237,6 +5468,15 @@
             ],
             "title": "Video Url"
           },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
+          },
           "content": {
             "type": "string",
             "title": "Content",
@@ -5432,6 +5672,15 @@
             ],
             "title": "Video Url"
           },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
+          },
           "content": {
             "type": "string",
             "title": "Content",
@@ -5625,6 +5874,15 @@
               }
             ],
             "title": "Video Url"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           }
         },
         "type": "object",
@@ -6026,6 +6284,15 @@
             ],
             "title": "Published At"
           },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
+          },
           "article_content": {
             "type": "string",
             "title": "Article Content",
@@ -6215,6 +6482,15 @@
               }
             ],
             "title": "Published At"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           },
           "article_content": {
             "type": "string",
@@ -6450,6 +6726,15 @@
               }
             ],
             "title": "Published At"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           }
         },
         "type": "object",
@@ -6554,6 +6839,15 @@
             "type": "boolean",
             "title": "Create Draft",
             "default": false
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           }
         },
         "additionalProperties": false,
@@ -6575,6 +6869,15 @@
           "lesson_key": {
             "type": "string",
             "title": "Lesson Key"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           },
           "year": {
             "type": "integer",
@@ -8133,6 +8436,15 @@
             "type": "string",
             "title": "Description",
             "default": ""
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "adolescentes",
+              "exploradores"
+            ],
+            "title": "Vertical",
+            "default": "adolescentes"
           },
           "thumbnail_url": {
             "type": "string",

@@ -45,21 +45,36 @@
     <link rel="preconnect" href="https://p.typekit.net" crossorigin />
     <link rel="stylesheet" href="https://use.typekit.net/wub6ikz.css" />
 
-    <!-- Google Analytics 4 (rotas públicas) -->
+    <!-- Google Analytics 4 (rotas públicas; bloqueado em /admin e /exploradores por LGPD Art. 14) -->
     <script>
-      if (!window.location.pathname.startsWith('/admin')) {
-        var gaScript = document.createElement('script');
-        gaScript.async = true;
-        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-6XRD5FCRNY';
-        document.head.appendChild(gaScript);
-        window.dataLayer = window.dataLayer || [];
-        function gtag() {
-          window.dataLayer.push(arguments);
+      (function () {
+        var raw = (window.location.pathname || '/').replace(/^\/+/, '/');
+        var p = raw;
+        try {
+          p = decodeURIComponent(raw);
+        } catch (_e) {
+          p = raw;
         }
-        window.gtag = gtag;
-        gtag('js', new Date());
-        gtag('config', 'G-6XRD5FCRNY', { send_page_view: false });
-      }
+        p = p.replace(/^\/+/, '/').toLowerCase();
+        var isAdmin = p === '/admin' || p.startsWith('/admin/');
+        var isExploradores = p === '/exploradores' || p.startsWith('/exploradores/');
+        if (isAdmin || isExploradores) {
+          window['ga-disable-G-6XRD5FCRNY'] = true;
+        }
+        if (!isAdmin && !isExploradores) {
+          var gaScript = document.createElement('script');
+          gaScript.async = true;
+          gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-6XRD5FCRNY';
+          document.head.appendChild(gaScript);
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            window.dataLayer.push(arguments);
+          }
+          window.gtag = gtag;
+          gtag('js', new Date());
+          gtag('config', 'G-6XRD5FCRNY', { send_page_view: false });
+        }
+      })();
     </script>
 
     <!-- Favicons & Web Manifest -->
