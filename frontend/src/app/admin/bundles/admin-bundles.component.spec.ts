@@ -141,6 +141,7 @@ describe('AdminBundlesComponent', () => {
     expect(adminApiMock.importDriveFolder).toHaveBeenCalledWith({
       folder_id_or_url: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQr',
       lesson_key: '2026-Q4-L12',
+      vertical: 'adolescentes',
     });
     expect(comp.form().title).toBe('Lição 12 — Pasta Mágica');
     expect(comp.form().is_active).toBe(false);
@@ -358,5 +359,79 @@ describe('AdminBundlesComponent', () => {
 
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1');
     expect(heading?.textContent?.trim()).toBe('Materiais da Semana');
+  });
+
+  it('supports vertical filter (Todas | Adolescentes | Exploradores), discrete badge, drive-import vertical, and form selector', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    adminApiMock.listBundles.mockReturnValue(
+      of({
+        items: [
+          { ...MOCK_BUNDLES[0], vertical: 'adolescentes' },
+          { ...MOCK_BUNDLES[1], vertical: 'exploradores' },
+        ],
+        total: 2,
+      }),
+    );
+    fixture.componentInstance.loadBundles();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const verticalGroup = host.querySelector(
+      '[role="group"][aria-label="Filtrar por vertical"]',
+    ) as HTMLElement;
+    expect(verticalGroup).not.toBeNull();
+    expect(verticalGroup.textContent).toContain('Todas');
+    expect(verticalGroup.textContent).toContain('Adolescentes');
+    expect(verticalGroup.textContent).toContain('Exploradores');
+
+    const expBtn = Array.from(verticalGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.trim().includes('Exploradores'),
+    ) as HTMLButtonElement;
+    expBtn.click();
+    expect(adminApiMock.listBundles).toHaveBeenCalledWith(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
+
+    const allBtn = Array.from(verticalGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.trim().includes('Todas'),
+    ) as HTMLButtonElement;
+    allBtn.click();
+    expect(adminApiMock.listBundles.mock.calls.at(-1)?.[0]?.vertical).toBeUndefined();
+
+    // Drive import sends selected vertical and fills draft vertical
+    fixture.componentInstance.openCreateForm();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form().vertical).toBe('adolescentes');
+    expect(fixture.componentInstance.driveVertical()).toBe('adolescentes');
+
+    adminApiMock.importDriveFolder.mockReturnValueOnce(
+      of({
+        draft: {
+          title: 'Kit Exploradores 01',
+          description: 'Para 10-12 anos',
+          lesson_key: '2026-Q4-L01',
+          resource_types: ['pdf'],
+          resources: [],
+          vertical: 'exploradores',
+        },
+        warnings: [],
+      } satisfies ImportDriveFolderResponse),
+    );
+    fixture.componentInstance.driveFolderInput.set('folder-exp-123');
+    fixture.componentInstance.driveLessonKeyInput.set('2026-Q4-L01');
+    fixture.componentInstance.driveVertical.set('exploradores');
+    fixture.componentInstance.onImportDriveFolder();
+
+    expect(adminApiMock.importDriveFolder).toHaveBeenCalledWith({
+      folder_id_or_url: 'folder-exp-123',
+      lesson_key: '2026-Q4-L01',
+      vertical: 'exploradores',
+    });
+    expect(fixture.componentInstance.form().vertical).toBe('exploradores');
+
+    fixture.componentInstance.onSaveBundle();
+    expect(adminApiMock.createBundle).toHaveBeenCalledWith(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
   });
 });

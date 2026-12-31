@@ -1078,10 +1078,12 @@ def test_hug_requests_list_reports_has_more_when_truncated() -> None:
             expire_at=base + timedelta(days=90),
         )
 
-    page = ctx.client.get("/admin/hug-requests?limit=2", cookies=EDITOR).json()
+    assert ctx.client.get("/admin/hug-requests", cookies=EDITOR).status_code == 403
+
+    page = ctx.client.get("/admin/hug-requests?limit=2", cookies=ADMIN).json()
 
     assert len(page["items"]) == 2 and page["has_more"] is True
-    assert ctx.client.get("/admin/hug-requests?limit=5", cookies=EDITOR).json()["has_more"] is False
+    assert ctx.client.get("/admin/hug-requests?limit=5", cookies=ADMIN).json()["has_more"] is False
 
 
 def test_rebuild_summaries_alias_returns_200() -> None:

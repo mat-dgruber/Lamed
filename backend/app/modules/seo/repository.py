@@ -1,8 +1,26 @@
 """Repositório e protocolo de dados para sitemap.xml e rss.xml."""
 
 import asyncio
-from dataclasses import dataclass, field
+import logging
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
+
+from app.core.vertical import DEFAULT_VERTICAL, Vertical, normalize_vertical
+
+logger = logging.getLogger(__name__)
+
+
+def _resolve_doc_vertical(collection: str, doc_id: str, raw_vertical: Any) -> Vertical | None:
+    try:
+        return normalize_vertical(raw_vertical)
+    except ValueError:
+        logger.warning(
+            "Skipping SEO %s doc id=%s with invalid vertical=%r",
+            collection,
+            doc_id,
+            raw_vertical,
+        )
+        return None
 
 
 @dataclass(frozen=True)
@@ -13,12 +31,14 @@ class SeoArticleEntry:
     published_at: str
     updated_at: str
     slug: str | None = None
+    vertical: Vertical = DEFAULT_VERTICAL
 
 
 @dataclass(frozen=True)
 class SeoBundleEntry:
     id: str
     updated_at: str
+    vertical: Vertical = DEFAULT_VERTICAL
 
 
 class SeoDataRepository(Protocol):
@@ -32,10 +52,10 @@ class InMemorySeoDataRepository:
     bundles: list[SeoBundleEntry] = field(default_factory=list)
 
     async def list_active_articles(self) -> list[SeoArticleEntry]:
-        return list(self.articles)
+        return [replace(a, vertical=a.vertical or DEFAULT_VERTICAL) for a in self.articles]
 
     async def list_active_bundles(self) -> list[SeoBundleEntry]:
-        return list(self.bundles)
+        return [replace(b, vertical=b.vertical or DEFAULT_VERTICAL) for b in self.bundles]
 
 
 class FirestoreSeoDataRepository:
@@ -56,6 +76,9 @@ class FirestoreSeoDataRepository:
         entries: list[SeoArticleEntry] = []
         for doc in docs:
             data = doc.to_dict() or {}
+            vertical = _resolve_doc_vertical("article", doc.id, data.get("vertical"))
+            if vertical is None:
+                continue
             pub = str(data.get("published_at") or "")
             upd = str(data.get("updated_at") or pub)
             entries.append(
@@ -66,6 +89,7 @@ class FirestoreSeoDataRepository:
                     published_at=pub,
                     updated_at=upd,
                     slug=data.get("slug"),
+                    vertical=vertical,
                 )
             )
         return entries
@@ -75,8 +99,17 @@ class FirestoreSeoDataRepository:
         entries: list[SeoBundleEntry] = []
         for doc in docs:
             data = doc.to_dict() or {}
+            vertical = _resolve_doc_vertical("bundle", doc.id, data.get("vertical"))
+            if vertical is None:
+                continue
             upd = str(data.get("updated_at") or data.get("published_at") or "")
-            entries.append(SeoBundleEntry(id=doc.id, updated_at=upd))
+            entries.append(
+                SeoBundleEntry(
+                    id=doc.id,
+                    updated_at=upd,
+                    vertical=vertical,
+                )
+            )
         return entries
 
     async def list_active_articles(self) -> list[SeoArticleEntry]:

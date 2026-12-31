@@ -31,6 +31,12 @@ import { SeoService } from '../../core/seo/seo.service';
           são exibidos exclusivamente nomes institucionais de Bases Teen/igrejas, cidade, UF e
           contadores agregados.
         </p>
+        <p>
+          Na vertical <strong>Lamed Exploradores</strong>, dedicada a pré-adolescentes de
+          <strong>10 a 12 anos</strong>, aplicamos proteção reforçada em conformidade com o
+          <strong>Art. 14 da LGPD</strong>: <strong>não há rastreamento de Google Analytics / GA4</strong>
+          nem disparo de scripts de telemetria comportamental nas rotas <code>/exploradores/*</code>.
+        </p>
       </section>
 
       <section class="reading-measure space-y-3 text-sm leading-relaxed text-[var(--text-body)]">
@@ -53,8 +59,9 @@ import { SeoService } from '../../core/seo/seo.service';
         <p>
           Utilizamos métricas agregadas via Google Analytics 4 (<strong>GA4</strong>) e Google Tag
           Manager (<strong>GTM</strong>) para entender quais estudos, vídeos e materiais auxiliam
-          mais professores e estudantes, sem coleta de dados pessoais sensíveis e sem venda ou
-          compartilhamento comercial de informações.
+          mais professores e estudantes na vertical adolescente, sem coleta de dados pessoais
+          sensíveis e sem venda ou compartilhamento comercial de informações. Nas rotas
+          <code>/exploradores/*</code>, o GA4/GTM permanece integralmente desativado.
         </p>
       </section>
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from app.core.cache import SingleFlightCache
 from app.core.errors import problem_response
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.articles.repository import (
     ArticleRepository,
     FirestoreArticleRepository,
@@ -54,6 +55,7 @@ async def list_articles(
     author: Annotated[str | None, Query()] = None,
     book: Annotated[str | None, Query()] = None,
     series_id: Annotated[str | None, Query()] = None,
+    vertical: Annotated[Vertical, Query()] = DEFAULT_VERTICAL,
 ) -> ArticleListResponse:
     """Lista ou busca artigos publicados em projeção leve (sem content)."""
     query = ArticleQuery(
@@ -64,6 +66,7 @@ async def list_articles(
         author=author,
         book=book,
         series_id=series_id,
+        vertical=vertical,
     )
     if q and q.strip():
         items = await SearchArticles(repository=repository, cache=cache).execute(query)

@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { getApiBaseUrl } from './api.utils';
+import { buildHttpParams, getApiBaseUrl } from './api.utils';
+import type { Vertical } from '../models/vertical.model';
 import type { ArticleSummary } from './article.service';
 import type { BundleDetail, BundleSummary } from './bundle.service';
 import type { TeenBasesKpis } from './teen-bases.service';
@@ -32,7 +33,9 @@ export class HomeService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = getApiBaseUrl();
 
-  getSummary(): Observable<HomeSummary> {
-    return this.http.get<HomeSummary>(`${this.baseUrl}/home/summary`);
+  getSummary(vertical?: Vertical): Observable<HomeSummary> {
+    return this.http.get<HomeSummary>(`${this.baseUrl}/home/summary`, {
+      params: buildHttpParams({ vertical }),
+    });
   }
 }

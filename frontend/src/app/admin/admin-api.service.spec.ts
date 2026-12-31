@@ -352,4 +352,88 @@ describe('AdminApiService', () => {
     service.setSessionUser({ uid: 'u2', role: 'editor', authenticated: true });
     expect(service.isEditorOrAdmin()).toBe(true);
   });
+
+  it('sends vertical query param on list endpoints and vertical field on create/update/patch/drive-import payloads', () => {
+    service.listArticles({ vertical: 'exploradores' }).subscribe();
+    const artListReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/articles' && r.params.get('vertical') === 'exploradores',
+    );
+    expect(artListReq.request.method).toBe('GET');
+    artListReq.flush({ items: [] });
+
+    service.listBundles({ vertical: 'adolescentes' }).subscribe();
+    const bndListReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/bundles' && r.params.get('vertical') === 'adolescentes',
+    );
+    expect(bndListReq.request.method).toBe('GET');
+    bndListReq.flush({ items: [] });
+
+    service.listVideos({ vertical: 'exploradores' }).subscribe();
+    const vidListReq = httpMock.expectOne(
+      (r) => r.url === '/api/admin/videos' && r.params.get('vertical') === 'exploradores',
+    );
+    expect(vidListReq.request.method).toBe('GET');
+    vidListReq.flush({ items: [] });
+
+    service
+      .importDriveFolder({
+        folder_id_or_url: 'folder-exp-1',
+        lesson_key: '2026-Q4-L01',
+        vertical: 'exploradores',
+      })
+      .subscribe((res) => {
+        expect(res.draft.vertical).toBe('exploradores');
+      });
+    const driveReq = httpMock.expectOne('/api/admin/bundles/import-drive-folder');
+    expect(driveReq.request.body).toEqual({
+      folder_id_or_url: 'folder-exp-1',
+      lesson_key: '2026-Q4-L01',
+      vertical: 'exploradores',
+    });
+    driveReq.flush({
+      lesson_key: '2026-Q4-L01',
+      vertical: 'exploradores',
+      resource_types: [],
+      resources: [],
+    });
+
+    service
+      .createBundle({
+        title: 'B-exp',
+        description: 'Desc',
+        resource_types: [],
+        resources: [],
+        is_active: false,
+        vertical: 'exploradores',
+      })
+      .subscribe();
+    const createBundleReq = httpMock.expectOne('/api/admin/bundles');
+    expect(createBundleReq.request.body).toEqual(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
+    createBundleReq.flush({ id: 'b-exp', vertical: 'exploradores' });
+
+    service
+      .createArticle({
+        title: 'A-exp',
+        summary: 'Sum',
+        content: '<p>Oi</p>',
+        author: 'Lamed',
+        tags: [],
+        is_active: false,
+        vertical: 'exploradores',
+      })
+      .subscribe();
+    const createArticleReq = httpMock.expectOne('/api/admin/articles');
+    expect(createArticleReq.request.body).toEqual(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
+    createArticleReq.flush({ id: 'a-exp', vertical: 'exploradores' });
+
+    service.updateVideo('v-exp', { vertical: 'exploradores' }).subscribe();
+    const patchVideoReq = httpMock.expectOne('/api/admin/videos/v-exp');
+    expect(patchVideoReq.request.method).toBe('PATCH');
+    expect(patchVideoReq.request.body).toEqual({ vertical: 'exploradores' });
+    patchVideoReq.flush({ id: 'v-exp', vertical: 'exploradores' });
+  });
 });

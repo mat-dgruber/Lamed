@@ -5,9 +5,10 @@ Em dev/pytest o router segue usando as implementações in-memory.
 """
 
 import asyncio
+import logging
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
@@ -16,6 +17,7 @@ from uuid import uuid4
 import httpx
 
 from app.core.auth import VALID_ADMIN_ROLES, AdminRole
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 from app.modules.admin.repositories import (
     AnalyticsUnavailableError,
     DriveError,
@@ -378,6 +380,9 @@ def _quarter_key(dt: datetime) -> str:
     return f"{dt.year}-Q{(dt.month - 1) // 3 + 1}"
 
 
+logger = logging.getLogger(__name__)
+
+
 class YouTubeApiSyncClient:
     """Sincroniza vídeos/Shorts do canal via YouTube Data API v3 (chave de API)."""
 
@@ -386,11 +391,23 @@ class YouTubeApiSyncClient:
         *,
         api_key: str,
         channel: str,
+        vertical: Vertical = DEFAULT_VERTICAL,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._key = api_key
         self._channel = channel
+        self._vertical: Vertical = vertical
         self._transport = transport
+
+    @property
+    def channel(self) -> str:
+        """Identificador do canal YouTube configurado."""
+        return self._channel
+
+    @property
+    def vertical(self) -> Vertical:
+        """Vertical associada aos vídeos retornados por este canal."""
+        return self._vertical
 
     async def _get(self, client: httpx.AsyncClient, path: str, **params: Any) -> dict[str, Any]:
         resp = await _get_with_retry(
@@ -481,9 +498,46 @@ class YouTubeApiSyncClient:
                             playlist_title=playlist,
                             lesson_key=found.group(0) if found else None,
                             description=(v["snippet"].get("description") or "")[:5000],
+                            vertical=self._vertical,
                         )
                     )
             return videos
+
+
+class MultiChannelYouTubeSyncClient:
+    """Agrega múltiplos canais do YouTube (ex.: Adolescentes e Exploradores)."""
+
+    def __init__(self, clients: Sequence[YouTubeApiSyncClient]) -> None:
+        self._clients = list(clients)
+
+    async def fetch_videos(self, *, historical: bool) -> list[VideoItem]:
+        if not self._clients:
+            return []
+        merged: list[VideoItem] = []
+        seen_ids: set[str] = set()
+        errors: list[YouTubeSyncError] = []
+        for client in self._clients:
+            try:
+                items = await client.fetch_videos(historical=historical)
+            except YouTubeSyncError as exc:
+                if not exc.configured:
+                    raise
+                logger.warning(
+                    "Falha ao sincronizar canal %s (%s): %s",
+                    client.channel,
+                    client.vertical,
+                    exc,
+                )
+                errors.append(exc)
+                continue
+            for item in items:
+                if item.id in seen_ids:
+                    continue
+                seen_ids.add(item.id)
+                merged.append(item)
+        if errors and not merged and len(errors) == len(self._clients):
+            raise errors[0]
+        return merged
 
 
 # ── GA4 ───────────────────────────────────────────────────────────────────
@@ -492,9 +546,21 @@ _GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 _GA4_DATA_API = "https://analyticsdata.googleapis.com/v1beta"
 _GA4_PUBLIC_ONLY_FILTER: dict[str, Any] = {
     "notExpression": {
-        "filter": {
-            "fieldName": "pagePath",
-            "stringFilter": {"matchType": "BEGINS_WITH", "value": "/admin"},
+        "orGroup": {
+            "expressions": [
+                {
+                    "filter": {
+                        "fieldName": "pagePath",
+                        "stringFilter": {"matchType": "BEGINS_WITH", "value": "/admin"},
+                    }
+                },
+                {
+                    "filter": {
+                        "fieldName": "pagePath",
+                        "stringFilter": {"matchType": "BEGINS_WITH", "value": "/exploradores"},
+                    }
+                },
+            ]
         }
     }
 }

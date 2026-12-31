@@ -18,6 +18,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/videos/videos.routes').then((m) => m.VIDEOS_ROUTES),
   },
   {
+    path: 'exploradores',
+    loadChildren: () =>
+      import('./features/exploradores/exploradores.routes').then((m) => m.EXPLORADORES_ROUTES),
+  },
+  {
     path: 'abracos',
     loadChildren: () => import('./features/abracos/abracos.routes').then((m) => m.ABRACOS_ROUTES),
   },

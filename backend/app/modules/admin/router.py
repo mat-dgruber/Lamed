@@ -32,6 +32,7 @@ from app.core.csrf import (
 )
 from app.core.errors import problem_response
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import Vertical
 from app.modules.admin.firestore_store import FirestoreAdminContentStore
 from app.modules.admin.integrations import (
     FirebaseRoleManager,
@@ -39,6 +40,7 @@ from app.modules.admin.integrations import (
     FirestoreAuditLogRepository,
     Ga4AnalyticsProvider,
     GoogleDriveClient,
+    MultiChannelYouTubeSyncClient,
     UnavailableAnalyticsProvider,
     YouTubeApiSyncClient,
 )
@@ -171,9 +173,22 @@ _real_analytics = (
     if _default_settings.ga4_property_id
     else UnavailableAnalyticsProvider()
 )
-_real_youtube = YouTubeApiSyncClient(
-    api_key=_default_settings.youtube_api_key, channel=_default_settings.youtube_channel
-)
+_youtube_clients: list[YouTubeApiSyncClient] = [
+    YouTubeApiSyncClient(
+        api_key=_default_settings.youtube_api_key,
+        channel=_default_settings.youtube_channel,
+        vertical="adolescentes",
+    )
+]
+if _default_settings.youtube_channel_exploradores.strip():
+    _youtube_clients.append(
+        YouTubeApiSyncClient(
+            api_key=_default_settings.youtube_api_key,
+            channel=_default_settings.youtube_channel_exploradores.strip(),
+            vertical="exploradores",
+        )
+    )
+_real_youtube = MultiChannelYouTubeSyncClient(_youtube_clients)
 _real_role_manager = FirebaseRoleManager()
 _real_audit_repo = FirestoreAuditLogRepository()
 
@@ -483,6 +498,7 @@ async def list_articles(
     store: Annotated[AdminContentStore, Depends(get_admin_store)],
     q: Annotated[str | None, Query()] = None,
     pillar: Annotated[str | None, Query()] = None,
+    vertical: Annotated[Vertical | None, Query()] = None,
     status_filter: Annotated[str, Query(alias="status")] = "all",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -498,6 +514,7 @@ async def list_articles(
         item
         for item in items
         if _matches_status(bool(item.is_active), status_filter)
+        and (vertical is None or item.vertical == vertical)
         and (not pillar or item.pillar == pillar)
         and (
             not term
@@ -609,6 +626,7 @@ async def list_bundles(
     _: Annotated[SessionUser, Depends(require_editor)],
     store: Annotated[AdminContentStore, Depends(get_admin_store)],
     q: Annotated[str | None, Query()] = None,
+    vertical: Annotated[Vertical | None, Query()] = None,
     status_filter: Annotated[str, Query(alias="status")] = "all",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -629,6 +647,7 @@ async def list_bundles(
         item
         for item in items
         if _matches_status(bool(item.is_active), status_filter)
+        and (vertical is None or item.vertical == vertical)
         and (
             not term
             or term in item.title.casefold()
@@ -741,17 +760,23 @@ async def list_admin_videos(
     quarter_key: Annotated[str | None, Query()] = None,
     lesson_key: Annotated[str | None, Query()] = None,
     is_short: Annotated[bool | None, Query()] = None,
+    vertical: Annotated[Vertical | None, Query()] = None,
     start_after_id: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
     """Lista vídeos (mais recentes primeiro) com paginação por cursor ``start_after_id``."""
     items = sorted(await store.list_videos(), key=lambda v: (v.published_at, v.id), reverse=True)
-    quarters = sorted({item.quarter_key for item in items if item.quarter_key}, reverse=True)
+    vertical_items = (
+        items if vertical is None else [item for item in items if item.vertical == vertical]
+    )
+    quarters = sorted(
+        {item.quarter_key for item in vertical_items if item.quarter_key}, reverse=True
+    )
     term = (q or "").strip().casefold()
     filtered = [
         item
-        for item in items
+        for item in vertical_items
         if (not quarter_key or item.quarter_key == quarter_key)
         and (not lesson_key or item.lesson_key == lesson_key)
         and (is_short is None or item.is_short == is_short)
@@ -927,7 +952,7 @@ async def merge_teen_bases(
 
 @router.get("/hug-requests")
 async def list_hug_requests_wrapped(
-    _: Annotated[SessionUser, Depends(require_editor)],
+    _: Annotated[SessionUser, Depends(require_admin)],
     store: Annotated[TeenBasesAdminStore, Depends(get_teen_bases_admin_store)],
     audit_repo: Annotated[AuditLogRepository, Depends(get_audit_log_repository)],
     cache: Annotated[SingleFlightCache, Depends(get_teen_bases_cache)],

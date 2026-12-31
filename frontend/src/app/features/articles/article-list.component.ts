@@ -11,6 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
+import { DEFAULT_VERTICAL, type Vertical } from '../../core/models/vertical.model';
 import { SeoService } from '../../core/seo/seo.service';
 import {
   ArticlePillar,
@@ -204,7 +205,7 @@ const DEFAULT_BOOKS = [
   `,
   template: `
     <div class="w-full space-y-10">
-      <lmd-breadcrumbs [items]="breadcrumbs" currentPath="/artigos" />
+      <lmd-breadcrumbs [items]="breadcrumbs" [currentPath]="basePath + '/artigos'" />
 
       <!-- 1. Cabeçalho Editorial Centralizado -->
       <header class="mx-auto max-w-2xl space-y-3 text-center">
@@ -238,7 +239,7 @@ const DEFAULT_BOOKS = [
             class="grid grid-cols-1 items-center gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6 lg:grid-cols-12 lg:gap-8"
           >
             <a
-              [routerLink]="['/article', featured.slug || featured.id]"
+              [routerLink]="[basePath + '/article', featured.slug || featured.id]"
               class="block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)] lg:col-span-6"
             >
               <img
@@ -291,7 +292,7 @@ const DEFAULT_BOOKS = [
 
               <h3 class="font-serif text-2xl font-extrabold leading-snug text-[var(--text-primary)] [text-wrap:balance] sm:text-3xl">
                 <a
-                  [routerLink]="['/article', featured.slug || featured.id]"
+                  [routerLink]="[basePath + '/article', featured.slug || featured.id]"
                   class="transition-colors hover:text-[var(--brand-accent)]"
                 >
                   {{ featured.title }}
@@ -304,7 +305,7 @@ const DEFAULT_BOOKS = [
 
               <div class="pt-1">
                 <lmd-pill-button
-                  [routerLink]="['/article', featured.slug || featured.id]"
+                  [routerLink]="[basePath + '/article', featured.slug || featured.id]"
                   variant="amber"
                   size="md"
                 >
@@ -530,7 +531,7 @@ const DEFAULT_BOOKS = [
           @for (article of gridArticles(); track article.id) {
             <article class="lmd-article-card group h-full">
               <a
-                [routerLink]="['/article', article.slug || article.id]"
+                [routerLink]="[basePath + '/article', article.slug || article.id]"
                 (click)="morphingId.set(article.slug || article.id)"
                 [attr.aria-label]="'Ler artigo: ' + article.title"
                 class="lmd-article-card-action"
@@ -561,7 +562,7 @@ const DEFAULT_BOOKS = [
                     [style.view-transition-name]="morphingId() === (article.slug || article.id) ? 'lmd-item-title' : null"
                   >
                     <a
-                      [routerLink]="['/article', article.slug || article.id]"
+                      [routerLink]="[basePath + '/article', article.slug || article.id]"
                       (click)="morphingId.set(article.slug || article.id)"
                       class="transition-colors group-hover:text-[var(--brand-accent)]"
                     >
@@ -571,7 +572,7 @@ const DEFAULT_BOOKS = [
                 </div>
 
                 <a
-                  [routerLink]="['/article', article.slug || article.id]"
+                  [routerLink]="[basePath + '/article', article.slug || article.id]"
                   (click)="morphingId.set(article.slug || article.id)"
                   class="block aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-warm)]"
                 >
@@ -648,9 +649,16 @@ export class ArticleListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly vertical: Vertical =
+    (this.route.snapshot?.data?.['vertical'] as Vertical | undefined) ?? DEFAULT_VERTICAL;
+  readonly basePath = this.vertical === 'exploradores' ? '/exploradores' : '';
+  readonly isExploradores = this.vertical === 'exploradores';
   readonly pillars = ARTICLE_PILLARS;
   readonly breadcrumbs: BreadcrumbItem[] = [
-    { label: 'Início', url: '/' },
+    {
+      label: this.isExploradores ? 'Exploradores' : 'Início',
+      url: this.isExploradores ? '/exploradores' : '/',
+    },
     { label: 'Artigos' },
   ];
 
@@ -955,6 +963,7 @@ export class ArticleListComponent implements OnInit {
         author: this.selectedAuthor() || undefined,
         book: this.selectedBook() || undefined,
         series_id: this.selectedSeries() || undefined,
+        vertical: this.vertical,
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -1009,22 +1018,25 @@ export class ArticleListComponent implements OnInit {
 
   private updateSeo(items: readonly ArticleSummary[]): void {
     const activePillar = this.selectedPillar();
+    const brandSuffix = this.isExploradores ? 'Lamed Exploradores' : 'Lamed';
     const title = activePillar
-      ? `${getPillarLabel(activePillar)} — Artigos Teológicos — Lamed`
-      : 'Artigos Teológicos — Lamed';
-    const description =
-      'Estudos bíblicos aprofundados em exegese, Escola Sabatina, teologia e vida cristã no Lamed.';
+      ? `${getPillarLabel(activePillar)} — Artigos Teológicos — ${brandSuffix}`
+      : `Artigos Teológicos — ${brandSuffix}`;
+    const description = this.isExploradores
+      ? 'Descobertas e curiosidades bíblicas para Exploradores (10–12 anos), pais e professores.'
+      : 'Estudos bíblicos aprofundados em exegese, Escola Sabatina, teologia e vida cristã no Lamed.';
+    const listPath = `${this.basePath}/artigos`;
 
     const itemListSchema = {
       '@context': 'https://schema.org',
       '@type': 'ItemList',
-      name: 'Artigos Teológicos — Lamed',
+      name: `Artigos Teológicos — ${brandSuffix}`,
       numberOfItems: items.length,
       itemListElement: items.map((article, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         name: article.title,
-        url: `${SITE_ORIGIN}/article/${encodeURIComponent(article.slug || article.id)}`,
+        url: `${SITE_ORIGIN}${this.basePath}/article/${encodeURIComponent(article.slug || article.id)}`,
       })),
     };
 
@@ -1033,7 +1045,7 @@ export class ArticleListComponent implements OnInit {
       '@type': 'CollectionPage',
       name: title,
       description,
-      url: `${SITE_ORIGIN}/artigos`,
+      url: `${SITE_ORIGIN}${listPath}`,
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: items.length,
@@ -1043,7 +1055,7 @@ export class ArticleListComponent implements OnInit {
     this.seoService.update({
       title,
       description,
-      path: '/artigos',
+      path: listPath,
       type: 'website',
       jsonLd: [collectionPageSchema, itemListSchema],
     });

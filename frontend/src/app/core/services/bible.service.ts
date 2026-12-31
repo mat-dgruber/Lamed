@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from './api.utils';
+import type { Vertical } from '../models/vertical.model';
 
 export interface BibleBookInfo {
   readonly name: string;
@@ -42,6 +43,7 @@ export interface StudyTrailItem {
   readonly books?: readonly string[];
   readonly articles_count: number;
   readonly lesson_keys?: readonly string[];
+  readonly vertical?: Vertical;
 }
 
 export interface StudyTrailsResponse {
@@ -76,7 +78,9 @@ export class BibleService {
     });
   }
 
-  listStudyTrails(): Observable<StudyTrailsResponse> {
-    return this.http.get<StudyTrailsResponse>(`${this.baseUrl}/study-trails/`);
+  listStudyTrails(vertical?: Vertical): Observable<StudyTrailsResponse> {
+    return this.http.get<StudyTrailsResponse>(`${this.baseUrl}/study-trails/`, {
+      params: buildHttpParams({ vertical }),
+    });
   }
 }

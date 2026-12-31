@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { buildHttpParams, getApiBaseUrl } from './api.utils';
+import type { Vertical } from '../models/vertical.model';
 
 export type BundleResourceType =
   | 'pdf'
@@ -38,6 +39,7 @@ export interface BundleSummary {
   readonly published_at: string;
   readonly created_at?: string;
   readonly updated_at?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface BundleDetail extends BundleSummary {
@@ -55,6 +57,7 @@ export interface BundleListParams {
   readonly quarter?: number;
   readonly resource_type?: string;
   readonly lesson_key?: string;
+  readonly vertical?: Vertical;
 }
 
 export interface BundleListResponse {
@@ -74,8 +77,10 @@ export class BundleService {
     });
   }
 
-  getLatest(): Observable<BundleDetail> {
-    return this.http.get<BundleDetail>(`${this.baseUrl}/bundles/latest`);
+  getLatest(vertical?: Vertical): Observable<BundleDetail> {
+    return this.http.get<BundleDetail>(`${this.baseUrl}/bundles/latest`, {
+      params: buildHttpParams({ vertical }),
+    });
   }
 
   getById(id: string): Observable<BundleDetail> {

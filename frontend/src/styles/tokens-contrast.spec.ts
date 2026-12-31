@@ -50,6 +50,14 @@ function themeTokens(theme: Theme): Map<string, string> {
   ]);
 }
 
+function exploradoresThemeTokens(theme: Theme): Map<string, string> {
+  return new Map([
+    ...themeTokens(theme),
+    ...declarations(css, "[data-vertical='exploradores']"),
+    ...declarations(css, `:root[data-theme='${theme}'] [data-vertical='exploradores']`),
+  ]);
+}
+
 function resolve(name: string, tokens: Map<string, string>, depth = 0): string {
   const raw = tokens.get(name);
   if (raw === undefined) throw new Error(`Token ${name} não definido`);
@@ -82,6 +90,7 @@ const HERO_PAIRS: readonly ContrastPair[] = [
   ['--brand-accent', '--bg-surface', 4.5, 'eyebrows e valores em destaque'],
   ['--status-danger', '--bg-surface', 4.5, 'mensagens de erro do formulário'],
   ['--border-focus', '--bg-surface', 3, 'anel de foco'],
+  ['--link-on-dark', '--bg-sculpt', 4.5, 'link sobre fundo sculpt'],
 ];
 
 const MAP_PAIRS: readonly ContrastPair[] = [0, 1, 2, 3, 4].map(
@@ -90,10 +99,46 @@ const MAP_PAIRS: readonly ContrastPair[] = [0, 1, 2, 3, 4].map(
 
 const ALL_PAIRS: readonly ContrastPair[] = [...HERO_PAIRS, ...MAP_PAIRS];
 
+const EXPLORADORES_PAIRS: readonly ContrastPair[] = [
+  ...HERO_PAIRS,
+  ['--text-primary', '--bg-canvas', 4.5, 'texto primário sobre canvas'],
+  ['--text-primary', '--bg-surface', 4.5, 'texto primário sobre superfície'],
+  ['--text-body', '--bg-surface', 4.5, 'texto de corpo sobre superfície'],
+  ['--text-muted', '--bg-canvas', 4.5, 'texto secundário sobre canvas'],
+  ['--brand-accent', '--bg-surface-warm', 4.5, 'accent sobre superfície warm'],
+  ['--border-focus', '--bg-canvas', 3, 'anel de foco sobre canvas'],
+  ['--link-on-dark', '--bg-footer', 4.5, 'link sobre footer'],
+  ['--text-on-wine', '--brand-accent', 4.5, 'texto do botão wine sobre brand-accent'],
+  ['--apoie-pill-text', '--bg-surface', 4.5, 'texto da pílula apoie sobre superfície'],
+];
+
 describe('contraste dos tokens usados na tela de Abraços', () => {
   for (const theme of THEMES) {
     const tokens = themeTokens(theme);
     for (const [fg, bg, min, label] of ALL_PAIRS) {
+      it(`${theme}: ${label} (${fg} sobre ${bg}) >= ${min}:1`, () => {
+        expect(contrast(resolve(fg, tokens), resolve(bg, tokens))).toBeGreaterThanOrEqual(min);
+      });
+    }
+  }
+});
+
+describe("contraste dos tokens da vertical Exploradores ([data-vertical='exploradores'])", () => {
+  it("define tokens base em [data-vertical='exploradores']", () => {
+    expect(declarations(css, "[data-vertical='exploradores']").size).toBeGreaterThan(0);
+  });
+
+  for (const theme of THEMES) {
+    if (theme !== 'light') {
+      it(`define overrides para ${theme} em :root[data-theme='${theme}'] [data-vertical='exploradores']`, () => {
+        expect(
+          declarations(css, `:root[data-theme='${theme}'] [data-vertical='exploradores']`).size,
+        ).toBeGreaterThan(0);
+      });
+    }
+
+    const tokens = exploradoresThemeTokens(theme);
+    for (const [fg, bg, min, label] of EXPLORADORES_PAIRS) {
       it(`${theme}: ${label} (${fg} sobre ${bg}) >= ${min}:1`, () => {
         expect(contrast(resolve(fg, tokens), resolve(bg, tokens))).toBeGreaterThanOrEqual(min);
       });

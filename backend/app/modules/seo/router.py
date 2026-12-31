@@ -7,9 +7,12 @@ from fastapi import APIRouter, Depends, Response
 
 from app.core.cache import SingleFlightCache
 from app.core.firestore_client import should_use_firestore
+from app.core.vertical import Vertical
 from app.modules.seo.repository import (
     FirestoreSeoDataRepository,
     InMemorySeoDataRepository,
+    SeoArticleEntry,
+    SeoBundleEntry,
     SeoDataRepository,
 )
 
@@ -22,6 +25,12 @@ _STATIC_PATHS = [
     ("/materiais-extras", "weekly", "0.9"),
     ("/videos", "weekly", "0.8"),
     ("/abracos", "weekly", "0.8"),
+    ("/exploradores", "daily", "1.0"),
+    ("/exploradores/artigos", "daily", "0.9"),
+    ("/exploradores/materiais-extras", "weekly", "0.9"),
+    ("/exploradores/videos", "weekly", "0.8"),
+    ("/exploradores/guia-de-estudos", "weekly", "0.9"),
+    ("/exploradores/apoie", "monthly", "0.6"),
     ("/sobre", "monthly", "0.7"),
     ("/apoie", "monthly", "0.6"),
     ("/contato", "monthly", "0.5"),
@@ -38,6 +47,7 @@ _LLMS_TXT = """# Lamed - Estudos Bíblicos, Teologia e Lição da Escola Sabatin
 - [Materiais Extras](https://lamed148.com.br/materiais-extras): Kits semanais (PDF, slides, áudio).
 - [Vídeos e Shorts](https://lamed148.com.br/videos): Aulas semanais e Shorts de @Lamed148.
 - [Abraços e Ranking Teen](https://lamed148.com.br/abracos): Mapa (27 UFs), mundo e Bases Teen.
+- [Exploradores](https://lamed148.com.br/exploradores): Vertical pré-adolescentes (10–12 anos).
 - [Sobre o Lamed](https://lamed148.com.br/sobre): História, manifesto Lamed e equipe editorial.
 - [Apoie](https://lamed148.com.br/apoie): Transparência (55% social / 45% operação) via YouTube.
 
@@ -50,7 +60,8 @@ _LLMS_TXT = """# Lamed - Estudos Bíblicos, Teologia e Lição da Escola Sabatin
 _LLMS_FULL_TXT = """# Lamed - Base de Conhecimento Teológico (llms-full.txt)
 
 > O Lamed (lamed148.com.br / @Lamed148) é uma plataforma educacional voltada ao estudo bíblico
-> exegético e ao apoio semanal da Lição da Escola Sabatina dos Adolescentes e Jovens.
+> exegético e ao apoio semanal da Lição da Escola Sabatina dos Adolescentes e Jovens, além da
+> vertical Exploradores para pré-adolescentes (10–12 anos).
 
 ## Rotas Públicas
 - `/` — Página inicial (Bundle da semana, últimos artigos, vídeos e impacto)
@@ -58,6 +69,8 @@ _LLMS_FULL_TXT = """# Lamed - Base de Conhecimento Teológico (llms-full.txt)
 - `/materiais-extras` e `/bundle/:id` — Kits semanais com download `.zip` e recursos didáticos
 - `/videos` — Aulas completas e Shorts organizados por trimestre (27 playlists desde 2020)
 - `/abracos` — Mapa interativo das 27 UFs, abraços pelo mundo e ranking de Bases Teen
+- `/exploradores` — Vertical Exploradores (pré-adolescentes 10–12 anos): artigos, vídeos e kits
+- `/exploradores/artigos`, `/exploradores/article/:id`, `/exploradores/bundle/:id`
 - `/sobre`, `/apoie`, `/contato`, `/siga-nos`, `/termos-de-uso`, `/politica-de-privacidade`
 """
 
@@ -76,7 +89,21 @@ def get_seo_cache() -> SingleFlightCache:
     return _default_cache
 
 
-def _build_sitemap_xml(articles: list, bundles: list) -> str:
+def _vertical_prefix(vertical: Vertical) -> str:
+    return "/exploradores" if vertical == "exploradores" else ""
+
+
+def _article_url(art: SeoArticleEntry) -> str:
+    prefix = _vertical_prefix(art.vertical)
+    return f"{SITE_URL}{prefix}/article/{escape(art.slug or art.id)}"
+
+
+def _bundle_url(bnd: SeoBundleEntry) -> str:
+    prefix = _vertical_prefix(bnd.vertical)
+    return f"{SITE_URL}{prefix}/bundle/{escape(bnd.id)}"
+
+
+def _build_sitemap_xml(articles: list[SeoArticleEntry], bundles: list[SeoBundleEntry]) -> str:
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -92,7 +119,7 @@ def _build_sitemap_xml(articles: list, bundles: list) -> str:
             ]
         )
     for art in articles:
-        loc = f"{SITE_URL}/article/{escape(art.slug or art.id)}"
+        loc = _article_url(art)
         lines.extend(
             [
                 "  <url>",
@@ -104,7 +131,7 @@ def _build_sitemap_xml(articles: list, bundles: list) -> str:
             ]
         )
     for bnd in bundles:
-        loc = f"{SITE_URL}/bundle/{escape(bnd.id)}"
+        loc = _bundle_url(bnd)
         lines.extend(
             [
                 "  <url>",
@@ -119,7 +146,7 @@ def _build_sitemap_xml(articles: list, bundles: list) -> str:
     return "\n".join(lines)
 
 
-def _build_rss_xml(articles: list) -> str:
+def _build_rss_xml(articles: list[SeoArticleEntry]) -> str:
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0">',
@@ -130,7 +157,7 @@ def _build_rss_xml(articles: list) -> str:
         "    <language>pt-BR</language>",
     ]
     for art in articles[:20]:
-        link = f"{SITE_URL}/article/{escape(art.slug or art.id)}"
+        link = _article_url(art)
         lines.extend(
             [
                 "    <item>",

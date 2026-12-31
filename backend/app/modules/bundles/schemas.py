@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
+
 
 class BundleResource(BaseModel):
     """Recurso individual pertencente a um bundle semanal."""
@@ -37,6 +39,14 @@ class BundleSummary(BaseModel):
     resource_types: list[str] = Field(default_factory=list)
     resources_count: int = 0
     published_at: datetime | None = None
+    vertical: Vertical = DEFAULT_VERTICAL
+
+    @field_validator("vertical", mode="before")
+    @classmethod
+    def _default_missing_vertical(cls, v: Any) -> Any:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return DEFAULT_VERTICAL
+        return v
 
     @field_validator("description", "author", mode="before")
     @classmethod

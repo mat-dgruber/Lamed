@@ -195,6 +195,7 @@ export class DrawerComponent {
 
   private readonly portalRoot = viewChild<ElementRef<HTMLElement>>('portalRoot');
   private readonly drawerPanel = viewChild<ElementRef<HTMLElement>>('drawerPanel');
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -216,6 +217,14 @@ export class DrawerComponent {
       if (isOpen && portalEl) {
         if (!this.previousFocus && this.document.activeElement instanceof HTMLElement) {
           this.previousFocus = this.document.activeElement;
+        }
+        const vertical = this.elementRef.nativeElement
+          .closest('[data-vertical]')
+          ?.getAttribute('data-vertical');
+        if (vertical) {
+          portalEl.setAttribute('data-vertical', vertical);
+        } else {
+          portalEl.removeAttribute('data-vertical');
         }
         if (portalEl.parentElement !== this.document.body) {
           this.document.body.appendChild(portalEl);

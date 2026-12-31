@@ -626,4 +626,62 @@ describe('AdminArticlesComponent', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector('lmd-page-header h1');
     expect(heading?.textContent?.trim()).toBe('Artigos & Estudos');
   });
+
+  it('supports vertical filter (Todas | Adolescentes | Exploradores), discrete badge, and form selector', () => {
+    const { fixture, adminApiMock } = setup({ role: 'admin' });
+    adminApiMock.listArticles.mockReturnValue(
+      of({
+        items: [
+          { ...MOCK_ARTICLES[0], vertical: 'adolescentes' },
+          { ...MOCK_ARTICLES[0], id: 'art-exp', title: 'Aventura no Deserto', vertical: 'exploradores' },
+        ],
+        total: 2,
+      }),
+    );
+    fixture.componentInstance.loadArticles();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const verticalGroup = host.querySelector(
+      '[role="group"][aria-label="Filtrar por vertical"]',
+    ) as HTMLElement;
+    expect(verticalGroup).not.toBeNull();
+    expect(verticalGroup.textContent).toContain('Todas');
+    expect(verticalGroup.textContent).toContain('Adolescentes');
+    expect(verticalGroup.textContent).toContain('Exploradores');
+
+    // Discrete badges on list rows
+    expect(host.textContent).toContain('Adolescentes');
+    expect(host.textContent).toContain('Exploradores');
+
+    const expFilterBtn = Array.from(verticalGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.trim().includes('Exploradores'),
+    ) as HTMLButtonElement;
+    expFilterBtn.click();
+    expect(adminApiMock.listArticles).toHaveBeenCalledWith(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
+
+    const allFilterBtn = Array.from(verticalGroup.querySelectorAll('button')).find((b) =>
+      b.textContent?.trim().includes('Todas'),
+    ) as HTMLButtonElement;
+    allFilterBtn.click();
+    const lastCallArg = adminApiMock.listArticles.mock.calls.at(-1)?.[0];
+    expect(lastCallArg?.vertical).toBeUndefined();
+
+    // Form selector defaults to 'adolescentes' and sends chosen vertical on save
+    fixture.componentInstance.openCreateForm();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form().vertical).toBe('adolescentes');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Público / Vertical');
+
+    fixture.componentInstance.patchForm('title', 'Artigo Exploradores');
+    fixture.componentInstance.patchForm('summary', 'Resumo para pré-adolescentes');
+    fixture.componentInstance.patchForm('vertical', 'exploradores');
+    fixture.componentInstance.onSaveArticle();
+
+    expect(adminApiMock.createArticle).toHaveBeenCalledWith(
+      expect.objectContaining({ vertical: 'exploradores' }),
+    );
+  });
 });

@@ -3,9 +3,11 @@
 import math
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.vertical import DEFAULT_VERTICAL, Vertical
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
@@ -41,6 +43,14 @@ class ArticleSummary(BaseModel):
     series_id: str | None = None
     lesson_key: str | None = None
     video_url: str | None = None
+    vertical: Vertical = DEFAULT_VERTICAL
+
+    @field_validator("vertical", mode="before")
+    @classmethod
+    def _default_missing_vertical(cls, v: Any) -> Any:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return DEFAULT_VERTICAL
+        return v
 
 
 class ArticleDetail(ArticleSummary):

@@ -4,11 +4,18 @@ import unicodedata
 from dataclasses import dataclass
 
 from app.core.cache import SingleFlightCache
+from app.core.vertical import DEFAULT_VERTICAL, VALID_VERTICALS, Vertical
 from app.modules.bundles.repository import BundleRepository
 from app.modules.bundles.schemas import BundleDetail, BundleSummary
 
 BUNDLES_INDEX_CACHE_KEY = "bundles:index"
 BUNDLES_LATEST_CACHE_KEY = "bundles:latest"
+
+
+def _validate_vertical(vertical: Vertical | str) -> Vertical:
+    if vertical not in VALID_VERTICALS:
+        raise ValueError(f"Vertical inválida: {vertical!r}. Esperado um de {VALID_VERTICALS}")
+    return vertical  # type: ignore[return-value]
 
 
 def _normalize_search(value: str) -> str:
@@ -27,9 +34,12 @@ class BundleQuery:
     quarter: int | None = None
     resource_type: str | None = None
     q: str | None = None
+    vertical: Vertical = DEFAULT_VERTICAL
 
 
 def _matches_filters(bundle: BundleSummary, query: BundleQuery) -> bool:
+    if bundle.vertical != query.vertical:
+        return False
     if query.year is not None and bundle.year != query.year:
         return False
     if query.quarter is not None and bundle.quarter != query.quarter:
@@ -67,10 +77,14 @@ class ListBundles:
         self._cache = cache
 
     async def execute(self, query: BundleQuery) -> list[BundleSummary]:
-        summaries = await self._cache.get_or_set(
-            BUNDLES_INDEX_CACHE_KEY,
-            self._repository.list_active_summaries,
-        )
+        vertical = _validate_vertical(query.vertical)
+        cache_key = f"{BUNDLES_INDEX_CACHE_KEY}:{vertical}"
+
+        async def _load() -> list[BundleSummary]:
+            items = await self._repository.list_active_summaries()
+            return [item for item in items if item.vertical == vertical]
+
+        summaries = await self._cache.get_or_set(cache_key, _load)
         filtered = [item for item in summaries if _matches_filters(item, query)]
         return filtered[: query.limit]
 
@@ -82,14 +96,17 @@ class GetLatestBundle:
         self._repository = repository
         self._cache = cache
 
-    async def execute(self) -> BundleDetail | None:
+    async def execute(self, vertical: Vertical = DEFAULT_VERTICAL) -> BundleDetail | None:
+        resolved_vertical = _validate_vertical(vertical)
+        cache_key = f"{BUNDLES_LATEST_CACHE_KEY}:{resolved_vertical}"
+
         async def _load() -> BundleDetail | None:
-            record = await self._repository.get_latest()
-            if record is None or not record.is_active:
+            record = await self._repository.get_latest(vertical=resolved_vertical)
+            if record is None or not record.is_active or record.vertical != resolved_vertical:
                 return None
             return BundleDetail.model_validate(record, from_attributes=True)
 
-        return await self._cache.get_or_set(BUNDLES_LATEST_CACHE_KEY, _load)
+        return await self._cache.get_or_set(cache_key, _load)
 
 
 class GetBundleById:

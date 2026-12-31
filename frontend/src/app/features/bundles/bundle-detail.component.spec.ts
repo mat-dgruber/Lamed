@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { RESPONSE_INIT } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeoService } from '../../core/seo/seo.service';
@@ -92,7 +92,8 @@ describe('BundleDetailComponent', () => {
   function setup(options?: {
     id?: string;
     bundle$?: ReturnType<typeof of<BundleDetail>>;
-    responseInit?: { status?: number; headers?: Record<string, string> };
+    responseInit?: ResponseInit;
+    routeData?: Record<string, unknown>;
   }) {
     const paramMap$ = new BehaviorSubject(
       convertToParamMap({ id: options?.id ?? MOCK_BUNDLE_FULL.id }),
@@ -125,7 +126,13 @@ describe('BundleDetailComponent', () => {
 
     const providers: unknown[] = [
       provideRouter([]),
-      { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: paramMap$.asObservable(),
+          snapshot: { data: options?.routeData ?? {} },
+        },
+      },
       { provide: BundleService, useValue: bundleServiceMock },
       { provide: BibleService, useValue: bibleServiceMock },
     ];
@@ -294,8 +301,8 @@ describe('BundleDetailComponent', () => {
     expect(bundleServiceMock.getById).not.toHaveBeenCalled();
   });
 
-  it('sets SSR RESPONSE_INIT status 404 on not found and 503 on server errors', () => {
-    const responseInit404: { status?: number; headers?: Record<string, string> } = {};
+  it('sets SSR RESPONSE_INIT status 404 on not found and 503 on server errors preserving headers', () => {
+    const responseInit404: ResponseInit = {};
     const { fixture } = setup({
       id: 'inexistente',
       bundle$: throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
@@ -306,7 +313,9 @@ describe('BundleDetailComponent', () => {
 
     TestBed.resetTestingModule();
 
-    const responseInit503: { status?: number; headers?: Record<string, string> } = {};
+    const responseInit503: ResponseInit = {
+      headers: new Headers({ 'Content-Type': 'text/html', 'Content-Language': 'pt-BR' }),
+    };
     setup({
       id: 'erro-api',
       bundle$: throwError(
@@ -315,7 +324,10 @@ describe('BundleDetailComponent', () => {
       responseInit: responseInit503,
     });
     expect(responseInit503.status).toBe(503);
-    expect(responseInit503.headers?.['Cache-Control']).toBe('no-store');
+    const headers503 = new Headers(responseInit503.headers);
+    expect(headers503.get('Cache-Control')).toBe('no-store');
+    expect(headers503.get('Content-Type')).toBe('text/html');
+    expect(headers503.get('Content-Language')).toBe('pt-BR');
   });
 
   it('shows week and date in a single meta line without the duplicated week chip', () => {
@@ -403,5 +415,100 @@ describe('BundleDetailComponent', () => {
       'javascript:alert(1)',
     );
     expect(fixture.nativeElement.querySelector('[data-bible-ref]')).not.toBeNull();
+  });
+
+  it('treats protocol-relative article_url (//evil.com) as external instead of internal route', () => {
+    const { fixture } = setup({
+      bundle$: of({
+        ...MOCK_BUNDLE_FULL,
+        article_url: '//evil.com/phishing',
+      }),
+    });
+
+    const link = fixture.nativeElement.querySelector(
+      'a[href="//evil.com/phishing"]',
+    ) as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('redirects with SSR 301 preserving Headers and skips updateSeo on vertical mismatch', () => {
+    const responseInit301: ResponseInit = {
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'text/html', 'Content-Language': 'pt-BR' }),
+    };
+    const seoUpdateMock = vi.fn();
+
+    TestBed.configureTestingModule({
+      imports: [BundleDetailComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: new BehaviorSubject(convertToParamMap({ id: 'bundle-exp-1' })).asObservable(),
+            snapshot: { data: {} },
+          },
+        },
+        {
+          provide: BundleService,
+          useValue: {
+            getById: vi.fn().mockReturnValue(
+              of({ ...MOCK_BUNDLE_FULL, id: 'bundle-exp-1', vertical: 'exploradores' }),
+            ),
+          },
+        },
+        { provide: SeoService, useValue: { update: seoUpdateMock } },
+        { provide: RESPONSE_INIT, useValue: responseInit301 },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(BundleDetailComponent);
+    fixture.detectChanges();
+
+    expect(responseInit301.status).toBe(301);
+    const headers = new Headers(responseInit301.headers);
+    expect(headers.get('Location')).toBe('/exploradores/bundle/bundle-exp-1');
+    expect(headers.get('Cache-Control')).toBe('public, max-age=300');
+    expect(headers.get('Content-Type')).toBe('text/html');
+    expect(headers.get('Content-Language')).toBe('pt-BR');
+    expect(seoUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('navigates with replaceUrl=true and skips updateSeo in browser on vertical mismatch', () => {
+    const seoUpdateMock = vi.fn();
+
+    TestBed.configureTestingModule({
+      imports: [BundleDetailComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: new BehaviorSubject(convertToParamMap({ id: 'bundle-ado-1' })).asObservable(),
+            snapshot: { data: { vertical: 'exploradores' } },
+          },
+        },
+        {
+          provide: BundleService,
+          useValue: {
+            getById: vi.fn().mockReturnValue(
+              of({ ...MOCK_BUNDLE_FULL, id: 'bundle-ado-1', vertical: 'adolescentes' }),
+            ),
+          },
+        },
+        { provide: SeoService, useValue: { update: seoUpdateMock } },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(BundleDetailComponent);
+    fixture.detectChanges();
+
+    expect(navSpy).toHaveBeenCalledWith('/bundle/bundle-ado-1', { replaceUrl: true });
+    expect(seoUpdateMock).not.toHaveBeenCalled();
   });
 });
