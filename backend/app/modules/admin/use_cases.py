@@ -11,9 +11,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, TypeVar, overload
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 from uuid import uuid4
 
+import httpx
 from fastapi import status
 from pydantic import ValidationError
 
@@ -141,6 +142,53 @@ ALLOWED_BUNDLE_EXTENSIONS: frozenset[str] = frozenset(
 )
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 KNOWN_STORAGE_PREFIXES: tuple[str, ...] = ("covers/", "bundles-zips/", "about/")
+_ALLOWED_ZIP_FETCH_HOSTS: frozenset[str] = frozenset(
+    {"firebasestorage.googleapis.com", "storage.googleapis.com"}
+)
+_DRIVE_FILE_PATH_RE = re.compile(
+    r"drive\.google\.com/(?:file/d/|presentation/d/)([a-zA-Z0-9_-]{10,64})"
+)
+_DOCS_SLIDES_PATH_RE = re.compile(r"docs\.google\.com/presentation/d/([a-zA-Z0-9_-]{10,64})")
+_DRIVE_QUERY_ID_RE = re.compile(r"[?&]id=([a-zA-Z0-9_-]{10,64})")
+
+
+def _extract_drive_resource_file_id(url: str) -> tuple[str | None, bool]:
+    """Extrai (file_id, is_slides) de links de arquivo do Google Drive/Slides."""
+    text = (url or "").strip()
+    if not text:
+        return None, False
+    slides_match = _DOCS_SLIDES_PATH_RE.search(text)
+    if slides_match:
+        return slides_match.group(1), True
+    file_match = _DRIVE_FILE_PATH_RE.search(text)
+    if file_match:
+        return file_match.group(1), "/presentation/" in text
+    if "drive.google.com/" in text:
+        query_match = _DRIVE_QUERY_ID_RE.search(text)
+        if query_match:
+            return query_match.group(1), False
+    return None, False
+
+
+def _default_ext_for_resource_type(resource_type: str) -> str:
+    lower = (resource_type or "").casefold()
+    if lower == "pdf":
+        return ".pdf"
+    if lower == "slides":
+        return ".pptx"
+    if lower == "audio":
+        return ".mp3"
+    if lower in {"infographic", "infografico", "mindmap", "image"}:
+        return ".webp"
+    return ".bin"
+
+
+def _is_safe_storage_url(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in _ALLOWED_ZIP_FETCH_HOSTS
 
 
 def _utc_now() -> datetime:
@@ -1034,6 +1082,179 @@ class AdminBundlesUseCase:
             now=now,
         )
         return DeleteResultResponse(deleted=True, id=bundle_id)
+
+
+class RegenerateBundleZipUseCase:
+    """Regera o arquivo .ZIP do bundle a partir da lista atual de recursos (Drive/Storage)."""
+
+    def __init__(
+        self,
+        *,
+        store: AdminContentStore,
+        drive_client: DriveClient,
+        storage_client: StorageClient,
+        audit_repo: AuditLogRepository,
+        cache: SingleFlightCache | None = None,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self._store = store
+        self._drive = drive_client
+        self._storage = storage_client
+        self._audit = audit_repo
+        self._cache = cache
+        self._clock = clock
+
+    async def execute(self, bundle_id: str, *, actor: SessionUser) -> BundleRecord:
+        instance = f"/admin/bundles/{bundle_id}/regenerate-zip"
+        existing = await self._store.get_bundle(bundle_id)
+        if existing is None:
+            raise _problem(
+                status.HTTP_404_NOT_FOUND,
+                "Not Found",
+                f"Bundle '{bundle_id}' not found.",
+                "bundle-not-found",
+                instance,
+            )
+
+        now = self._clock()
+        stamp = now.strftime("%Y%m%d%H%M%S")
+        vertical = getattr(existing, "vertical", DEFAULT_VERTICAL)
+        zip_prefix = "exploradores-" if vertical == "exploradores" else ""
+        base_key = existing.lesson_key or existing.id
+        zip_path = f"bundles-zips/{zip_prefix}{base_key}-{stamp}.zip"
+
+        used_names: set[str] = set()
+        zip_entries: list[str] = []
+        cumulative_bytes = 0
+
+        fd, tmp_path = tempfile.mkstemp(prefix="lamed_regen_", suffix=".zip")
+        os.close(fd)
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(30.0, read=60.0), follow_redirects=True
+            ) as http:
+                with zipfile.ZipFile(tmp_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    for resource in existing.resources:
+                        if (resource.type or "").casefold() == "video":
+                            continue
+                        content: bytes | None = None
+                        file_id, is_slides = _extract_drive_resource_file_id(resource.url)
+                        if file_id:
+                            try:
+                                if is_slides:
+                                    content = await self._drive.export_file(
+                                        file_id, SLIDES_EXPORT_MIME
+                                    )
+                                else:
+                                    content = await self._drive.download_file(file_id)
+                            except (DriveExportTooLargeError, DriveError) as exc:
+                                logger.warning(
+                                    "Pulando recurso Drive %s ao regerar ZIP de %s: %s",
+                                    file_id,
+                                    bundle_id,
+                                    exc,
+                                )
+                                continue
+                        else:
+                            candidate = next(
+                                (
+                                    u
+                                    for u in (resource.preview_url or "", resource.url or "")
+                                    if _is_safe_storage_url(u)
+                                ),
+                                "",
+                            )
+                            if not candidate:
+                                continue
+                            try:
+                                resp = await http.get(candidate)
+                                if resp.status_code == 200:
+                                    content = resp.content
+                            except httpx.HTTPError as exc:
+                                logger.warning(
+                                    "Pulando recurso Storage ao regerar ZIP de %s: %s",
+                                    bundle_id,
+                                    exc,
+                                )
+                                continue
+
+                        if not content:
+                            continue
+
+                        cumulative_bytes += len(content)
+                        if cumulative_bytes > MAX_ZIP_BYTES:
+                            raise _problem(
+                                status.HTTP_413_CONTENT_TOO_LARGE,
+                                "Payload Too Large",
+                                "Conteúdo dos recursos excede o limite de 80 MB.",
+                                "payload-too-large",
+                                instance,
+                            )
+
+                        raw_name = resource.file_name or resource.title or "recurso"
+                        safe_name = _sanitize_filename(raw_name) or "recurso"
+                        if not Path(safe_name).suffix:
+                            safe_name = (
+                                f"{safe_name}{_default_ext_for_resource_type(resource.type)}"
+                            )
+                        entry_name = safe_name
+                        stem = Path(safe_name).stem
+                        ext = Path(safe_name).suffix
+                        counter = 1
+                        while entry_name.casefold() in used_names:
+                            entry_name = f"{stem}_{counter}{ext}"
+                            counter += 1
+                        used_names.add(entry_name.casefold())
+                        zf.writestr(entry_name, content)
+                        zip_entries.append(entry_name)
+
+            if not zip_entries:
+                raise _problem(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "Unprocessable Content",
+                    "Nenhum arquivo baixável (Drive/Storage) encontrado nos recursos "
+                    "deste material.",
+                    "no-zip-resources",
+                    instance,
+                )
+
+            zip_bytes = Path(tmp_path).read_bytes()
+            if len(zip_bytes) > MAX_ZIP_BYTES:
+                raise _problem(
+                    status.HTTP_413_CONTENT_TOO_LARGE,
+                    "Payload Too Large",
+                    "Arquivo ZIP gerado excede 80 MB.",
+                    "payload-too-large",
+                    instance,
+                )
+
+            try:
+                zip_url = await self._storage.upload_bytes(zip_path, zip_bytes, "application/zip")
+            except Exception as exc:
+                raise _problem(
+                    status.HTTP_502_BAD_GATEWAY,
+                    "Bad Gateway",
+                    "Falha ao gravar arquivo ZIP no Storage.",
+                    "storage-error",
+                    instance,
+                ) from exc
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+        updated = existing.model_copy(update={"zip_url": zip_url, "updated_at": now})
+        saved = await self._store.save_bundle(updated)
+        await _refresh_home_meta_and_cache(self._store, self._cache, now)
+        await _record_audit(
+            self._audit,
+            actor=actor,
+            action="regenerate_bundle_zip",
+            resource_type="bundle",
+            resource_id=bundle_id,
+            now=now,
+            metadata={"entries_count": len(zip_entries), "zip_size_bytes": len(zip_bytes)},
+        )
+        return saved
 
 
 class AdminVideosUseCase:

@@ -854,3 +854,88 @@ def test_bundle_mutations_automatically_recalculate_home_meta() -> None:
     summary_after = store.home_summary_meta_by_vertical["adolescentes"]
     assert summary_after.latest_bundle is not None
     assert summary_after.latest_bundle.id == "bnd-old"
+
+
+def test_regenerate_bundle_zip_rebuilds_zip_and_handles_errors() -> None:
+    drive = InMemoryDriveClient(
+        folders={
+            _FOLDER: [
+                DriveFileMeta(
+                    file_id="1AbCdEfGhIjKlMnOpQrStUv",
+                    name="guia.pdf",
+                    mime_type="application/pdf",
+                    size_bytes=15,
+                    content=b"%PDF-1.4 manual",
+                ),
+            ]
+        }
+    )
+    storage = InMemoryStorageClient()
+    store = InMemoryAdminContentStore(
+        bundles=[
+            BundleRecord(
+                id="bnd-regen",
+                title="Lição 1",
+                lesson_key="2027-Q1-L01",
+                vertical="exploradores",
+                is_active=True,
+                resources=[
+                    {
+                        "title": "Guia PDF",
+                        "type": "pdf",
+                        "url": "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view",
+                        "file_name": "guia.pdf",
+                    },
+                    {
+                        "title": "Video Aula",
+                        "type": "video",
+                        "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    },
+                ],
+            ),
+            BundleRecord(
+                id="bnd-empty",
+                title="Somente video",
+                lesson_key="2027-Q1-L02",
+                vertical="adolescentes",
+                is_active=False,
+                resources=[
+                    {
+                        "title": "Video",
+                        "type": "video",
+                        "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    }
+                ],
+            ),
+        ]
+    )
+    app, resolved_storage, _ = _build_app(drive_client=drive, storage_client=storage, store=store)
+    client = TestClient(app)
+
+    ok = client.post(
+        "/admin/bundles/bnd-regen/regenerate-zip",
+        cookies=_EDITOR_COOKIES,
+        headers=_CSRF_HEADERS,
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["zip_url"] is not None
+    assert "exploradores-2027-Q1-L01-" in body["zip_url"]
+    assert any(
+        path.startswith("bundles-zips/exploradores-2027-Q1-L01-")
+        for path in resolved_storage._files
+    )
+
+    empty = client.post(
+        "/admin/bundles/bnd-empty/regenerate-zip",
+        cookies=_EDITOR_COOKIES,
+        headers=_CSRF_HEADERS,
+    )
+    assert empty.status_code == 422
+
+    missing = client.post(
+        "/admin/bundles/nao-existe/regenerate-zip",
+        cookies=_EDITOR_COOKIES,
+        headers=_CSRF_HEADERS,
+    )
+    assert missing.status_code == 404
