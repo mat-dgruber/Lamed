@@ -229,33 +229,70 @@ describe('HomeComponent & HOME_ROUTES', () => {
     ).not.toBeNull();
   });
 
-  it('usa no card Vídeos do hero o primeiro vídeo diferente da capa da lição', async () => {
-    const sameAsBundle = makeSummaryFixture({
+  it('usa sempre o penúltimo vídeo no card Vídeos do hero, mesmo quando bundle tem outro video_id', async () => {
+    const base = makeSummaryFixture();
+    const withDifferentBundle = makeSummaryFixture({
+      latest_bundle: base.latest_bundle
+        ? { ...base.latest_bundle, video_id: 'older-bundle-video' }
+        : null,
       latest_videos: [
         {
-          id: 'vid123456',
-          video_id: 'dQw4w9WgXcQ',
-          title: 'Lição 10 — Vida no Espírito',
+          id: 'vid-newest',
+          video_id: 'vid-newest',
+          title: 'Lição 1 — 1TRI27 (mais novo)',
           is_short: false,
           is_active: true,
-          published_at: '2026-12-05T09:00:00Z',
+          published_at: '2026-12-30T14:58:06Z',
         },
         {
-          id: 'vid789012',
-          video_id: 'vid789012',
-          title: 'Panorama de Romanos em 8 minutos',
+          id: 'vid-penultimo',
+          video_id: 'vid-penultimo',
+          title: 'Lição 13 — 4TRI26 (penúltimo)',
           is_short: false,
           is_active: true,
-          published_at: '2026-12-01T09:00:00Z',
+          published_at: '2026-12-24T18:45:36Z',
+        },
+        {
+          id: 'vid-antepenultimo',
+          video_id: 'vid-antepenultimo',
+          title: 'Lição 12 — 4TRI26 (antepenúltimo)',
+          is_short: false,
+          is_active: true,
+          published_at: '2026-12-17T14:58:09Z',
         },
       ],
     });
-    const getSummary = vi.fn().mockReturnValue(of(sameAsBundle));
+    const getSummary = vi.fn().mockReturnValue(of(withDifferentBundle));
     const { fixture } = await setup({ getSummary });
     const el = fixture.nativeElement as HTMLElement;
 
     const videosPortalImg = el.querySelector('lmd-home-hero a[href="/videos"] img');
-    expect(videosPortalImg?.getAttribute('src')).toBe('https://i.ytimg.com/vi/vid789012/hqdefault.jpg');
+    expect(videosPortalImg?.getAttribute('src')).toBe(
+      'https://i.ytimg.com/vi/vid-penultimo/hqdefault.jpg',
+    );
+  });
+
+  it('usa o único vídeo disponível no card Vídeos quando houver apenas 1 vídeo', async () => {
+    const onlyOne = makeSummaryFixture({
+      latest_videos: [
+        {
+          id: 'vid-only',
+          video_id: 'vid-only',
+          title: 'Único vídeo',
+          is_short: false,
+          is_active: true,
+          published_at: '2026-12-30T14:58:06Z',
+        },
+      ],
+    });
+    const getSummary = vi.fn().mockReturnValue(of(onlyOne));
+    const { fixture } = await setup({ getSummary });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const videosPortalImg = el.querySelector('lmd-home-hero a[href="/videos"] img');
+    expect(videosPortalImg?.getAttribute('src')).toBe(
+      'https://i.ytimg.com/vi/vid-only/hqdefault.jpg',
+    );
   });
 
   it('aplica cantos assimétricos nas miniaturas, mapa decorativo e espaçamento de faixas (v4)', async () => {

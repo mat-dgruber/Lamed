@@ -160,12 +160,10 @@ export class HomeComponent implements OnInit {
   );
 
   readonly latestVideoId = computed<string | null>(() => {
-    const bundleVideoId = this.latestBundle()?.video_id ?? null;
-    return (
-      this.latestVideos()
-        .map((video) => video.video_id ?? video.id)
-        .find((videoId) => videoId && videoId !== bundleVideoId) ?? null
-    );
+    const ids = this.latestVideos()
+      .map((video) => video.video_id ?? video.id)
+      .filter((videoId): videoId is string => Boolean(videoId));
+    return ids[1] ?? ids[0] ?? null;
   });
 
   readonly stats = computed<HomeStats | null>(() => this.summary()?.stats ?? null);
