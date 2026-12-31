@@ -1395,7 +1395,7 @@ export class AdminBundlesComponent implements OnInit {
       zip_url: current.zip_url || null,
       resource_types: [...current.resource_types],
       resources_count: current.resources.length,
-      published_at: null,
+      published_at: '',
       is_active: current.is_active,
     });
   }
