@@ -17,3 +17,23 @@ paths = [
 regexes = [
   '''2026-Q9-INVALID''',
 ]
+
+[[allowlists]]
+description = "Falso positivo de generic-api-key em texto da skill animated-infographic (estudio-visual)"
+condition = "AND"
+paths = [
+  '''^\.agents/skills/estudio-visual/biblioteca/motion-skills/skills/animated-infographic/SKILL\.md$''',
+]
+regexes = [
+  '''labels/captions''',
+]
+
+[[allowlists]]
+description = "ID público do GA4 em teste unitário (branch reestruturacao)"
+condition = "AND"
+paths = [
+  '''^frontend/src/app/core/analytics/analytics\.service\.spec\.ts$''',
+]
+regexes = [
+  '''ga-disable-G-6XRD5FCRNY''',
+]
