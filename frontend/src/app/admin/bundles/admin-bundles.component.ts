@@ -756,6 +756,19 @@ function extractYoutubeVideoId(raw: string): string {
                     </p>
                   </div>
                 </div>
+                @if (form().id) {
+                  <lmd-pill-button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="w-full"
+                    [loading]="regeneratingId() === form().id"
+                    [disabled]="form().resources.length === 0"
+                    (clicked)="onRegenerateZipFromForm()"
+                  >
+                    Regerar .ZIP dos recursos
+                  </lmd-pill-button>
+                }
               </section>
 
               <section class="space-y-3 rounded-[var(--card-radius)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
@@ -1252,8 +1265,10 @@ export class AdminBundlesComponent implements OnInit {
 
           this.form.update((prev) => ({
             ...prev,
-            title: d.title || prev.title,
-            description: d.description || prev.description,
+            title: prev.title.trim() ? prev.title : d.title || prev.title,
+            description: prev.description.trim()
+              ? prev.description
+              : d.description || prev.description,
             lesson_key: d.lesson_key || prev.lesson_key,
             vertical: resolveVertical(d.vertical ?? selectedVertical),
             year: d.year ?? prev.year,
@@ -1267,7 +1282,7 @@ export class AdminBundlesComponent implements OnInit {
             zip_url: d.zip_url ?? prev.zip_url,
             resource_types: [...(d.resource_types ?? [])],
             resources: [...(d.resources ?? [])],
-            is_active: false,
+            is_active: prev.id ? prev.is_active : false,
           }));
           this.toast.success('Pasta importada em rascunho. Revise e salve o material.');
         },
@@ -1360,6 +1375,31 @@ export class AdminBundlesComponent implements OnInit {
       });
   }
 
+  onRegenerateZipFromForm(): void {
+    const current = this.form();
+    if (!current.id) {
+      return;
+    }
+    this.onRegenerateZip({
+      id: current.id,
+      title: current.title,
+      description: current.description,
+      lesson_key: current.lesson_key || null,
+      vertical: current.vertical,
+      year: current.year,
+      quarter: current.quarter,
+      week_number: current.week_number,
+      author: current.author || '',
+      video_id: current.video_id || null,
+      thumbnail_url: current.thumbnail_url || null,
+      zip_url: current.zip_url || null,
+      resource_types: [...current.resource_types],
+      resources_count: current.resources.length,
+      published_at: '',
+      is_active: current.is_active,
+    });
+  }
+
   onRegenerateZip(bundle: BundleSummary): void {
     this.regeneratingId.set(bundle.id);
     this.adminApi
@@ -1372,6 +1412,14 @@ export class AdminBundlesComponent implements OnInit {
               item.id === bundle.id ? { ...item, zip_url: updated.zip_url } : item,
             ),
           );
+          if (this.form().id === bundle.id) {
+            this.form.update((prev) => ({
+              ...prev,
+              zip_url: updated.zip_url ?? prev.zip_url,
+            }));
+            this.driveZipUrl.set(updated.zip_url ?? null);
+            this.driveZipStatus.set(updated.zip_url ? 'ready' : 'pending');
+          }
           this.toast.success('Arquivo .ZIP regenerado no Storage.');
         },
         error: () => {

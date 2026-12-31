@@ -108,6 +108,7 @@ from app.modules.admin.use_cases import (
     AdminTeenBasesUseCase,
     AdminVideosUseCase,
     ImportDriveFolderUseCase,
+    RegenerateBundleZipUseCase,
 )
 from app.modules.articles.schemas import ArticleRecord
 from app.modules.bundles.schemas import BundleRecord
@@ -732,6 +733,30 @@ async def patch_bundle_status(
     return await AdminBundlesUseCase(store=store, audit_repo=audit_repo, cache=cache).set_active(
         bundle_id, payload.is_active, actor=user
     )
+
+
+@router.post(
+    "/bundles/{bundle_id}/regenerate-zip",
+    response_model=BundleRecord,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def regenerate_bundle_zip(
+    bundle_id: str,
+    user: Annotated[SessionUser, Depends(require_editor)],
+    drive_client: Annotated[DriveClient, Depends(get_drive_client)],
+    storage_client: Annotated[StorageClient, Depends(get_storage_client)],
+    store: Annotated[AdminContentStore, Depends(get_admin_store)],
+    audit_repo: Annotated[AuditLogRepository, Depends(get_audit_log_repository)],
+    cache: Annotated[SingleFlightCache, Depends(get_admin_cache)],
+) -> BundleRecord:
+    """Regera o arquivo .ZIP do material a partir dos recursos atuais."""
+    return await RegenerateBundleZipUseCase(
+        store=store,
+        drive_client=drive_client,
+        storage_client=storage_client,
+        audit_repo=audit_repo,
+        cache=cache,
+    ).execute(bundle_id, actor=user)
 
 
 @router.delete(

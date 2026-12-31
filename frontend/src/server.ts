@@ -35,11 +35,12 @@ export const LONG_PROXY_TIMEOUT_MS = 180_000;
 const LONG_PROXY_TIMEOUT_PATHS = new Set([
   '/admin/bundles/import-drive-folder',
 ]);
+const REGENERATE_ZIP_PATH_RE = /^\/admin\/bundles\/[^/]+\/regenerate-zip$/;
 
 export function resolveApiProxyTimeoutMs(targetPath: string): number {
   const queryIndex = targetPath.indexOf('?');
   const pathname = queryIndex === -1 ? targetPath : targetPath.slice(0, queryIndex);
-  return LONG_PROXY_TIMEOUT_PATHS.has(pathname)
+  return LONG_PROXY_TIMEOUT_PATHS.has(pathname) || REGENERATE_ZIP_PATH_RE.test(pathname)
     ? LONG_PROXY_TIMEOUT_MS
     : DEFAULT_PROXY_TIMEOUT_MS;
 }
