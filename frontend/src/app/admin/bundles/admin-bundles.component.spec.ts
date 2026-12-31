@@ -434,4 +434,55 @@ describe('AdminBundlesComponent', () => {
       expect.objectContaining({ vertical: 'exploradores' }),
     );
   });
+
+  it('preserva título, descrição e status ativo ao importar Drive em bundle existente', async () => {
+    const { fixture, adminApiMock } = await setup();
+    const cmp = fixture.componentInstance;
+
+    cmp.form.set({
+      id: 'bnd-existente',
+      title: 'Título Personalizado',
+      description: 'Descrição já escrita pelo editor',
+      lesson_key: '2027-Q1-L01',
+      vertical: 'exploradores',
+      year: 2027,
+      quarter: 1,
+      week_number: 1,
+      author: 'Equipe Lamed',
+      video_id: 'kaIhCkKNDOA',
+      thumbnail_url: 'https://example.com/thumb.jpg',
+      zip_url: '',
+      article_content: '',
+      resource_types: [],
+      resources: [],
+      is_active: true,
+    });
+    cmp.driveFolderInput.set('folder-exp-123');
+    cmp.driveLessonKeyInput.set('2027-Q1-L01');
+    cmp.driveVertical.set('exploradores');
+
+    adminApiMock.importDriveFolder.mockReturnValueOnce(
+      of({
+        draft: {
+          title: 'Lição 2027-Q1-L01',
+          description: 'Pacote semanal importado do Google Drive.',
+          lesson_key: '2027-Q1-L01',
+          zip_url: 'https://storage.example/new.zip',
+          resource_types: ['pdf'],
+          resources: [{ title: 'Guia PDF', type: 'pdf', url: 'https://drive.google.com/file/d/abc/view' }],
+          vertical: 'exploradores',
+          is_active: false,
+        },
+        warnings: [],
+      } satisfies ImportDriveFolderResponse),
+    );
+
+    cmp.onImportDriveFolder();
+
+    expect(cmp.form().title).toBe('Título Personalizado');
+    expect(cmp.form().description).toBe('Descrição já escrita pelo editor');
+    expect(cmp.form().is_active).toBe(true);
+    expect(cmp.form().zip_url).toBe('https://storage.example/new.zip');
+    expect(cmp.form().resources.length).toBe(1);
+  });
 });
