@@ -126,6 +126,12 @@ describe('SSR Server Proxy & Security', () => {
     expect(resolveApiProxyTimeoutMs('/admin/bundles/bnd-123/regenerate-zip')).toBe(
       LONG_PROXY_TIMEOUT_MS,
     );
+    expect(resolveApiProxyTimeoutMs('/admin/bundles/import-drive-folder/')).toBe(
+      LONG_PROXY_TIMEOUT_MS,
+    );
+    expect(resolveApiProxyTimeoutMs('/admin/bundles/bnd-123/regenerate-zip/')).toBe(
+      LONG_PROXY_TIMEOUT_MS,
+    );
     expect(LONG_PROXY_TIMEOUT_MS).toBeGreaterThanOrEqual(120_000);
     expect(resolveApiProxyTimeoutMs('/articles/')).toBe(DEFAULT_PROXY_TIMEOUT_MS);
     expect(resolveApiProxyTimeoutMs('/admin/bundles')).toBe(DEFAULT_PROXY_TIMEOUT_MS);
