@@ -437,16 +437,27 @@ export class AppShellComponent implements OnInit {
       });
   }
 
+  private readonly initialPath = (): string => {
+    const routerPath = this.router ? this.normalizePath(this.router.url) : '/';
+    if (routerPath === '/' && isPlatformBrowser(this.platformId)) {
+      const browserPath = this.document.location?.pathname;
+      if (browserPath && browserPath !== '/') {
+        return this.normalizePath(browserPath);
+      }
+    }
+    return routerPath;
+  };
+
   private readonly currentPath = this.router
     ? toSignal(
         this.router.events.pipe(
           filter((e): e is NavigationEnd => e instanceof NavigationEnd),
           map((e) => this.normalizePath(e.urlAfterRedirects)),
-          startWith(this.normalizePath(this.router.url)),
+          startWith(this.initialPath()),
         ),
-        { initialValue: this.normalizePath(this.router.url) },
+        { initialValue: this.initialPath() },
       )
-    : signal('/');
+    : signal(this.initialPath());
 
   readonly isHomeRoute = computed(() => {
     const path = this.currentPath();
