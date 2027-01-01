@@ -939,3 +939,37 @@ def test_regenerate_bundle_zip_rebuilds_zip_and_handles_errors() -> None:
         headers=_CSRF_HEADERS,
     )
     assert missing.status_code == 404
+
+
+def test_regenerate_zip_url_and_filename_hardening() -> None:
+    from app.modules.admin.use_cases import (
+        _extract_drive_resource_file_id,
+        _is_safe_storage_url,
+        _truncate_zip_filename,
+    )
+
+    # Host spoofing / confused deputy must be rejected
+    assert _extract_drive_resource_file_id(
+        "https://evil.example/drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view"
+    ) == (None, False)
+    assert _extract_drive_resource_file_id(
+        "http://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view"
+    ) == (None, False)
+    assert _extract_drive_resource_file_id(
+        "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?ref=/presentation/"
+    ) == ("1AbCdEfGhIjKlMnOpQrStUv", False)
+    assert _extract_drive_resource_file_id(
+        "https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUv/edit"
+    ) == ("1AbCdEfGhIjKlMnOpQrStUv", True)
+
+    # Storage URL allowlist rejects http, custom port, userinfo, and foreign hosts
+    assert _is_safe_storage_url("https://firebasestorage.googleapis.com/v0/b/lamed/o/a.pdf")
+    assert not _is_safe_storage_url("http://firebasestorage.googleapis.com/v0/b/lamed/o/a.pdf")
+    assert not _is_safe_storage_url("https://storage.googleapis.com:8443/b/a.pdf")
+    assert not _is_safe_storage_url("https://user:pass@storage.googleapis.com/b/a.pdf")
+    assert not _is_safe_storage_url("https://169.254.169.254/computeMetadata/v1/")
+
+    # Long filenames are truncated while preserving extension
+    long_name = _truncate_zip_filename(f"{'a' * 260}.pdf", ".bin")
+    assert long_name.endswith(".pdf")
+    assert len(long_name) == 204

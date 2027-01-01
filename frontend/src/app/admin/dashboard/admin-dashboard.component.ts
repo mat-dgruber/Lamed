@@ -74,13 +74,10 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
             class="flex flex-col justify-between rounded-[var(--card-radius)] border border-[var(--border-strong)] bg-[var(--bg-sculpt)] p-6 text-[var(--text-on-sculpt)] lg:col-span-4"
           >
             <div>
-              <p class="text-xs font-extrabold uppercase tracking-wider opacity-80">
-                Atalhos Rápidos da Semana
-              </p>
-              <h2 class="mt-2 text-xl font-extrabold text-[var(--text-on-sculpt)]">
+              <h2 class="text-xl font-extrabold text-[var(--text-on-sculpt)]">
                 Fluxo Editorial Semanal
               </h2>
-              <p class="mt-1 text-sm opacity-85">
+              <p class="mt-1 text-sm opacity-90">
                 Importe a pasta do NotebookLM, publique artigos e mantenha o ranking de Abraços atualizado.
               </p>
             </div>
@@ -89,7 +86,7 @@ const PT_NUMBER_FORMAT = new Intl.NumberFormat('pt-BR');
               <a
                 routerLink="/admin/bundles"
                 [queryParams]="{ importDrive: '1' }"
-                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)] hover:text-[var(--text-on-sculpt)]"
+                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] px-3 py-2 text-center text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)]"
               >
                 <lmd-icon name="upload" [size]="16" />
                 Importar Pasta do Drive

@@ -39,7 +39,8 @@ const REGENERATE_ZIP_PATH_RE = /^\/admin\/bundles\/[^/]+\/regenerate-zip$/;
 
 export function resolveApiProxyTimeoutMs(targetPath: string): number {
   const queryIndex = targetPath.indexOf('?');
-  const pathname = queryIndex === -1 ? targetPath : targetPath.slice(0, queryIndex);
+  const rawPathname = queryIndex === -1 ? targetPath : targetPath.slice(0, queryIndex);
+  const pathname = rawPathname.replace(/\/+$/, '') || '/';
   return LONG_PROXY_TIMEOUT_PATHS.has(pathname) || REGENERATE_ZIP_PATH_RE.test(pathname)
     ? LONG_PROXY_TIMEOUT_MS
     : DEFAULT_PROXY_TIMEOUT_MS;

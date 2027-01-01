@@ -11,7 +11,14 @@ export interface ExploradoresQuarterLesson {
   readonly lessonKey: string;
   readonly title: string;
   readonly summary: string;
+  readonly memoryVerse?: string;
+  readonly prepMinutes?: number;
+  readonly familyQuestions?: readonly string[];
+  readonly weeklyMission?: string;
 }
+
+export const EXPLORADORES_DEFAULT_LESSON_FALLBACK =
+  'Versículo e perguntas desta lição serão publicados em breve — abra o guia e os materiais extras para preparar o sábado.';
 
 export interface ExploradoresQuarterMeta {
   readonly quarterKey: string;
@@ -92,6 +99,16 @@ export const EXPLORADORES_2027_Q1_LESSONS: readonly ExploradoresQuarterLesson[] 
     lessonKey: '2027-Q1-L01',
     title: 'Serviço de espionagem',
     summary: 'Fé e coragem quando Deus abre caminhos inesperados em Jericó.',
+    memoryVerse:
+      '"Seja forte e corajoso! Não se apavore, nem se desanime, pois o Senhor, o seu Deus, estará com você por onde você andar." — Josué 1:9',
+    prepMinutes: 15,
+    familyQuestions: [
+      'O que fez Josué e Calebe enxergarem a promessa de Deus onde os outros só viram gigantes?',
+      'Em qual situação da sua semana você precisa lembrar que Deus vai à sua frente?',
+      'Como nossa família pode encorajar uns aos outros quando algo parece difícil demais?',
+    ],
+    weeklyMission:
+      'Escolha uma pessoa da sua família ou escola e envie uma palavra de coragem lembrando que Deus está com ela.',
   },
   {
     number: 2,

@@ -667,6 +667,7 @@ export class ArticleListComponent implements OnInit {
   readonly selectedAuthor = signal<string | null>(null);
   readonly selectedBook = signal<string | null>(null);
   readonly selectedSeries = signal<string | null>(null);
+  readonly selectedLessonKey = signal<string | null>(null);
   readonly filtersExpanded = signal<boolean>(false);
 
   readonly activeAdvancedFiltersCount = computed<number>(
@@ -702,7 +703,8 @@ export class ArticleListComponent implements OnInit {
       Boolean(this.selectedPillar()) ||
       Boolean(this.selectedAuthor()) ||
       Boolean(this.selectedBook()) ||
-      Boolean(this.selectedSeries()),
+      Boolean(this.selectedSeries()) ||
+      Boolean(this.selectedLessonKey()),
   );
 
   readonly featuredArticle = computed<ArticleSummary | null>(() => {
@@ -812,6 +814,9 @@ export class ArticleListComponent implements OnInit {
       this.selectedSeries.set(qp['series_id'].trim());
       this.filtersExpanded.set(true);
     }
+    if (typeof qp['lesson_key'] === 'string' && qp['lesson_key'].trim()) {
+      this.selectedLessonKey.set(qp['lesson_key'].trim());
+    }
 
     this.loadPage(0, [undefined]);
   }
@@ -901,10 +906,12 @@ export class ArticleListComponent implements OnInit {
         author: null,
         book: null,
         series_id: null,
+        lesson_key: null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+    this.selectedLessonKey.set(null);
     this.resetAndReload();
   }
 
@@ -941,6 +948,7 @@ export class ArticleListComponent implements OnInit {
         author: this.selectedAuthor() || null,
         book: this.selectedBook() || null,
         series_id: this.selectedSeries() || null,
+        lesson_key: this.selectedLessonKey() || null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -963,6 +971,7 @@ export class ArticleListComponent implements OnInit {
         author: this.selectedAuthor() || undefined,
         book: this.selectedBook() || undefined,
         series_id: this.selectedSeries() || undefined,
+        lesson_key: this.selectedLessonKey() || undefined,
         vertical: this.vertical,
       })
       .pipe(

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -21,10 +22,14 @@ import {
 } from '../../core/services/home.service';
 import { SkeletonComponent } from '../../shared/ui/state-view/skeleton.component';
 import { VideoFacadeComponent } from '../../shared/ui/video-facade/video-facade.component';
+import { ExploradoresPassportService } from './exploradores-passport.service';
 import {
+  EXPLORADORES_2027_Q1_LESSONS,
   EXPLORADORES_CURRENT_QUARTER,
+  EXPLORADORES_DEFAULT_LESSON_FALLBACK,
   EXPLORADORES_WEEKLY_STAGES,
 } from './exploradores-quarter.data';
+import { resolveTodayExpedition, type TodayExpedition } from './exploradores-today.util';
 
 export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'partial' | 'ready';
 
@@ -67,9 +72,11 @@ export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'part
         transform var(--dur-base, 220ms) var(--ease-out);
     }
 
-    .exploradores-bento-card:hover {
-      border-color: var(--brand-accent);
-      transform: translateY(-2px);
+    @media (hover: hover) {
+      .exploradores-bento-card:hover {
+        border-color: var(--brand-accent);
+        transform: translateY(-2px);
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -92,18 +99,11 @@ export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'part
         <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
           <div class="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
             <div class="space-y-5 lg:col-span-6">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-[var(--brand-accent)]"
-                >
-                  Expedição Bíblica · {{ quarter.ageRange }}
-                </span>
-                <span
-                  class="inline-flex items-center rounded-full bg-[var(--bg-surface-warm)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]"
-                >
-                  {{ quarter.label }} — {{ quarter.themeTitle }}
-                </span>
-              </div>
+              <span
+                class="inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.12em] text-[var(--brand-accent)]"
+              >
+                {{ quarter.label }} · {{ quarter.themeTitle }} · {{ quarter.ageRange }}
+              </span>
 
               <h1
                 id="exploradores-hero-title"
@@ -387,7 +387,7 @@ export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'part
         }
       </section>
 
-      <!-- Seção 3: Bento da Jornada Semanal (8 etapas) -->
+      <!-- Seção 3: Roteiro da Semana (8 etapas + Passaporte Local) -->
       <section
         aria-labelledby="exploradores-bento-title"
         class="mx-auto mt-14 max-w-7xl px-4 sm:px-6 lg:mt-20 lg:px-8"
@@ -398,8 +398,12 @@ export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'part
               Roteiro Diário de Estudo
             </p>
             <h2 id="exploradores-bento-title" class="mt-1 font-extrabold text-[var(--text-primary)]">
-              Bento da Jornada Semanal (8 Etapas)
+              Roteiro da Semana (8 Etapas)
             </h2>
+            <p class="mt-1 text-xs text-[var(--text-muted)]">
+              Lição {{ activeLesson().lessonKey }} · progresso salvo apenas neste aparelho
+              ({{ passportCount() }}/8)
+            </p>
           </div>
 
           <a
@@ -414,28 +418,107 @@ export type ExploradoresWeeklyVideoState = 'loading' | 'error' | 'empty' | 'part
 
         <ol class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           @for (stage of weeklyStages; track stage.order) {
-            <li class="exploradores-bento-card flex flex-col justify-between gap-3 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  class="tabular-nums inline-flex rounded-full bg-[var(--bg-surface-warm)] px-3 py-1 text-xs font-extrabold text-[var(--brand-accent)]"
-                >
-                  {{ stage.dayLabel }}
-                </span>
-                <span class="tabular-nums text-xs font-bold text-[var(--text-muted)]">
-                  {{ stage.badge }}
-                </span>
-              </div>
-              <div class="space-y-1.5">
-                <h3 class="text-base font-extrabold text-[var(--text-primary)]">
-                  {{ stage.title }}
-                </h3>
-                <p class="text-sm leading-relaxed text-[var(--text-body)]">
-                  {{ stage.description }}
-                </p>
-              </div>
+            @let isToday = isTodayStage(stage.order);
+            @let isDone = isStageDone(stage.order);
+            <li>
+              <button
+                type="button"
+                [attr.aria-pressed]="isDone"
+                (click)="toggleStage(stage.order)"
+                class="exploradores-bento-card flex h-full w-full flex-col justify-between gap-3 p-5 text-left"
+                [class.border-[var(--brand-accent)]]="isToday"
+                [class.bg-[var(--accent-success-tint)]]="isDone"
+              >
+                <div class="flex w-full items-center justify-between gap-2">
+                  <span
+                    class="tabular-nums inline-flex rounded-full bg-[var(--bg-surface-warm)] px-3 py-1 text-xs font-extrabold text-[var(--brand-accent)]"
+                  >
+                    {{ stage.dayLabel }}
+                  </span>
+                  @if (isToday && !isDone) {
+                    <span
+                      class="rounded-full bg-[var(--brand-action)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--text-on-action)]"
+                      aria-label="Etapa de hoje"
+                    >
+                      Hoje
+                    </span>
+                  } @else if (isDone) {
+                    <span class="text-xs font-extrabold text-[var(--status-success)]">
+                      Concluída ✓
+                    </span>
+                  } @else {
+                    <span class="tabular-nums text-xs font-bold text-[var(--text-muted)]">
+                      {{ stage.badge }}
+                    </span>
+                  }
+                </div>
+                <div class="space-y-1.5">
+                  <h3 class="text-base font-extrabold text-[var(--text-primary)]">
+                    {{ stage.title }}
+                  </h3>
+                  <p class="text-sm leading-relaxed text-[var(--text-body)]">
+                    {{ stage.description }}
+                  </p>
+                </div>
+              </button>
             </li>
           }
         </ol>
+
+        <!-- Cartão interativo Versículo para Guardar & Missão -->
+        <div
+          class="mt-8 rounded-[var(--card-radius)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                Versículo para Guardar · {{ activeLesson().lessonKey }}
+              </p>
+              <h3 class="mt-1 text-lg font-extrabold text-[var(--text-primary)]">
+                {{ activeLesson().title }}
+              </h3>
+            </div>
+            <button
+              type="button"
+              [attr.aria-expanded]="verseRevealed()"
+              aria-controls="exploradores-verse-panel"
+              (click)="verseRevealed.set(!verseRevealed())"
+              class="inline-flex min-h-[2.75rem] items-center rounded-full bg-[var(--brand-action)] px-5 text-xs font-extrabold text-[var(--text-on-action)] transition-colors hover:bg-[var(--brand-action-hover)]"
+            >
+              {{ verseRevealed() ? 'Esconder versículo e missão' : 'Revelar versículo e missão' }}
+            </button>
+          </div>
+
+          @if (verseRevealed()) {
+            <div
+              id="exploradores-verse-panel"
+              class="mt-4 grid gap-4 border-t border-[var(--border-subtle)] pt-4 md:grid-cols-2"
+            >
+              @if (activeLesson().memoryVerse) {
+                <div class="rounded-xl bg-[var(--bg-surface-warm)] p-4">
+                  <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                    Versículo da Semana
+                  </p>
+                  <p class="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
+                    {{ activeLesson().memoryVerse }}
+                  </p>
+                </div>
+                <div class="rounded-xl bg-[var(--bg-surface-warm)] p-4">
+                  <p class="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-accent)]">
+                    Missão do Explorador (Qui)
+                  </p>
+                  <p class="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
+                    {{ activeLesson().weeklyMission || activeLesson().summary }}
+                  </p>
+                </div>
+              } @else {
+                <p class="text-sm text-[var(--text-body)] md:col-span-2">
+                  {{ defaultLessonFallback }}
+                </p>
+              }
+            </div>
+          }
+        </div>
       </section>
 
       <!-- Seção 4: Para Pais, Professores e Líderes -->
@@ -524,9 +607,41 @@ export class ExploradoresHomeComponent implements OnInit {
   private readonly homeService = inject(HomeService);
   private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly passport = inject(ExploradoresPassportService);
 
   readonly quarter = EXPLORADORES_CURRENT_QUARTER;
   readonly weeklyStages = EXPLORADORES_WEEKLY_STAGES;
+  readonly lessons = EXPLORADORES_2027_Q1_LESSONS;
+  readonly defaultLessonFallback = EXPLORADORES_DEFAULT_LESSON_FALLBACK;
+
+  readonly today = signal<TodayExpedition | null>(null);
+  readonly activeLesson = computed(() => this.today()?.lesson ?? this.lessons[0]);
+  readonly passportCount = computed(() =>
+    this.passport.completedCount(this.activeLesson().lessonKey),
+  );
+  readonly verseRevealed = signal<boolean>(false);
+
+  constructor() {
+    afterNextRender(() => {
+      this.passport.hydrateFromStorage();
+      this.today.set(resolveTodayExpedition());
+    });
+  }
+
+  isTodayStage(stageOrder: number): boolean {
+    if (stageOrder === 8) {
+      return false;
+    }
+    return this.today()?.stageOrder === stageOrder;
+  }
+
+  isStageDone(stageOrder: number): boolean {
+    return this.passport.isCompleted(this.activeLesson().lessonKey, stageOrder);
+  }
+
+  toggleStage(stageOrder: number): void {
+    this.passport.toggle(this.activeLesson().lessonKey, stageOrder);
+  }
 
   readonly loading = signal<boolean>(true);
   readonly errorStatus = signal<number | string | null>(null);

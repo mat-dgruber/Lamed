@@ -761,7 +761,7 @@ function extractYoutubeVideoId(raw: string): string {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    class="w-full"
+                    [fullWidth]="true"
                     [loading]="regeneratingId() === form().id"
                     [disabled]="form().resources.length === 0"
                     (clicked)="onRegenerateZipFromForm()"
@@ -1263,6 +1263,7 @@ export class AdminBundlesComponent implements OnInit {
           this.driveZipUrl.set(d.zip_url ?? null);
           this.driveWarnings.set(res.warnings ?? []);
 
+          const wasActiveEdit = Boolean(this.form().id && this.form().is_active);
           this.form.update((prev) => ({
             ...prev,
             title: prev.title.trim() ? prev.title : d.title || prev.title,
@@ -1284,7 +1285,11 @@ export class AdminBundlesComponent implements OnInit {
             resources: [...(d.resources ?? [])],
             is_active: prev.id ? prev.is_active : false,
           }));
-          this.toast.success('Pasta importada em rascunho. Revise e salve o material.');
+          this.toast.success(
+            wasActiveEdit
+              ? 'Pasta reimportada mantendo o material ativo. Revise os recursos e salve.'
+              : 'Pasta importada em rascunho. Revise e salve o material.',
+          );
         },
         error: () => {
           this.driveZipStatus.set('error');
@@ -1380,6 +1385,10 @@ export class AdminBundlesComponent implements OnInit {
     if (!current.id) {
       return;
     }
+    if (this.hasUnsavedChanges()) {
+      this.toast.warning('Salve as alterações do material antes de regerar o .ZIP.');
+      return;
+    }
     this.onRegenerateZip({
       id: current.id,
       title: current.title,
@@ -1401,6 +1410,9 @@ export class AdminBundlesComponent implements OnInit {
   }
 
   onRegenerateZip(bundle: BundleSummary): void {
+    if (this.regeneratingId() === bundle.id) {
+      return;
+    }
     this.regeneratingId.set(bundle.id);
     this.adminApi
       .regenerateBundleZip(bundle.id)
@@ -1419,11 +1431,15 @@ export class AdminBundlesComponent implements OnInit {
             }));
             this.driveZipUrl.set(updated.zip_url ?? null);
             this.driveZipStatus.set(updated.zip_url ? 'ready' : 'pending');
+            this.driveZipSizeBytes.set(null);
+            this.driveWarnings.set([]);
+            this.savedSnapshot.set(this.currentSnapshot());
           }
           this.toast.success('Arquivo .ZIP regenerado no Storage.');
         },
-        error: () => {
-          this.toast.danger('Falha ao regenerar .ZIP.', { durationMs: 0 });
+        error: (err: unknown) => {
+          const detail = (err as { error?: { detail?: string } } | null)?.error?.detail;
+          this.toast.danger(detail || 'Falha ao regenerar .ZIP.', { durationMs: 0 });
         },
       });
   }

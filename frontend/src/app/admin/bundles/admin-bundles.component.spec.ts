@@ -439,6 +439,7 @@ describe('AdminBundlesComponent', () => {
     const { fixture, adminApiMock } = await setup();
     const cmp = fixture.componentInstance;
 
+    cmp.mode.set('form');
     cmp.form.set({
       id: 'bnd-existente',
       title: 'Título Personalizado',
@@ -484,5 +485,70 @@ describe('AdminBundlesComponent', () => {
     expect(cmp.form().is_active).toBe(true);
     expect(cmp.form().zip_url).toBe('https://storage.example/new.zip');
     expect(cmp.form().resources.length).toBe(1);
+  });
+
+  it('regeneration from form updates zip_url, clears stale warnings and respects unsaved changes', async () => {
+    const { fixture, adminApiMock } = await setup();
+    const cmp = fixture.componentInstance;
+
+    cmp.mode.set('form');
+    cmp.form.set({
+      id: 'bnd-1',
+      title: 'Título',
+      description: 'Descrição',
+      lesson_key: '2027-Q1-L01',
+      vertical: 'exploradores',
+      year: 2027,
+      quarter: 1,
+      week_number: 1,
+      author: 'Equipe Lamed',
+      video_id: '',
+      thumbnail_url: '',
+      zip_url: 'https://storage.example/old.zip',
+      article_content: '',
+      resource_types: ['pdf'],
+      resources: [{ title: 'Guia PDF', type: 'pdf', url: 'https://drive.google.com/file/d/abc/view' }],
+      is_active: true,
+    });
+    // Mark current form state as clean
+    cmp['savedSnapshot'].set(cmp['currentSnapshot']());
+    cmp.driveZipSizeBytes.set(999);
+    cmp.driveWarnings.set(['aviso antigo']);
+
+    adminApiMock.regenerateBundleZip.mockReturnValueOnce(
+      of({
+        id: 'bnd-1',
+        title: 'Título',
+        description: 'Descrição',
+        lesson_key: '2027-Q1-L01',
+        vertical: 'exploradores',
+        year: 2027,
+        quarter: 1,
+        week_number: 1,
+        author: 'Equipe Lamed',
+        video_id: null,
+        thumbnail_url: null,
+        zip_url: 'https://storage.example/regenerated.zip',
+        article_content: '',
+        resource_types: ['pdf'],
+        resources: [{ title: 'Guia PDF', type: 'pdf', url: 'https://drive.google.com/file/d/abc/view' }],
+        resources_count: 1,
+        published_at: '',
+        is_active: true,
+      }),
+    );
+
+    cmp.onRegenerateZipFromForm();
+
+    expect(cmp.form().zip_url).toBe('https://storage.example/regenerated.zip');
+    expect(cmp.driveZipSizeBytes()).toBeNull();
+    expect(cmp.driveWarnings()).toEqual([]);
+    expect(cmp.hasUnsavedChanges()).toBe(false);
+
+    // Dirty form blocks regeneration until saved
+    cmp.patchForm('title', 'Alterado sem salvar');
+    adminApiMock.regenerateBundleZip.mockClear();
+    cmp.onRegenerateZipFromForm();
+    expect(adminApiMock.regenerateBundleZip).not.toHaveBeenCalled();
   });
 });
