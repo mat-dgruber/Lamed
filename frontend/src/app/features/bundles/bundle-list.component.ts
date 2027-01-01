@@ -547,6 +547,7 @@ export class BundleListComponent implements OnInit {
   readonly searchQuery = signal<string>('');
   readonly selectedQuarterKey = signal<string>('');
   readonly selectedResourceType = signal<string>('');
+  readonly selectedLessonKey = signal<string>('');
 
   readonly loading = signal<boolean>(true);
   readonly viewState = signal<ViewState>('loading');
@@ -557,7 +558,8 @@ export class BundleListComponent implements OnInit {
     () =>
       Boolean(this.searchQuery()) ||
       Boolean(this.selectedQuarterKey()) ||
-      Boolean(this.selectedResourceType()),
+      Boolean(this.selectedResourceType()) ||
+      Boolean(this.selectedLessonKey()),
   );
 
   // Como em Artigos: o destaque não se repete no grid na primeira página sem filtros.
@@ -598,6 +600,10 @@ export class BundleListComponent implements OnInit {
   private listSubscription?: Subscription;
 
   ngOnInit(): void {
+    const qp = this.route?.snapshot?.queryParams;
+    if (qp && typeof qp['lesson_key'] === 'string' && qp['lesson_key'].trim()) {
+      this.selectedLessonKey.set(qp['lesson_key'].trim());
+    }
     this.updateSeo([]);
     this.loadLatest();
     this.loadBundles();
@@ -634,6 +640,7 @@ export class BundleListComponent implements OnInit {
     this.searchQuery.set('');
     this.selectedQuarterKey.set('');
     this.selectedResourceType.set('');
+    this.selectedLessonKey.set('');
     this.resetPaginationAndLoad();
   }
 
@@ -762,6 +769,7 @@ export class BundleListComponent implements OnInit {
       year,
       quarter,
       resource_type: this.selectedResourceType() || undefined,
+      lesson_key: this.selectedLessonKey() || undefined,
       vertical: this.vertical,
     };
   }

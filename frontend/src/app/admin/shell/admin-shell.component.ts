@@ -133,7 +133,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       background-color: var(--admin-sidebar-active-bg);
       color: var(--admin-sidebar-active-text);
       border-color: var(--admin-sidebar-border);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+      box-shadow: var(--shadow-card);
     }
 
     .lmd-admin-topbar {
@@ -143,6 +143,13 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       background-color: var(--glass-bg);
       backdrop-filter: var(--glass-blur);
       border-bottom: 1px solid var(--border-subtle);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .lmd-admin-topbar {
+        background-color: var(--bg-surface);
+        backdrop-filter: none;
+      }
     }
 
     .lmd-admin-topbar::before {

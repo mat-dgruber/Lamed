@@ -24,6 +24,14 @@ import { isExploradoresPath, type Vertical } from '../../../core/models/vertical
       -webkit-backdrop-filter: blur(8px);
     }
 
+    @media (prefers-reduced-transparency: reduce) {
+      .lmd-vs-track {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background-color: var(--bg-sculpt);
+      }
+    }
+
     .lmd-vs-track[data-surface='light'] {
       border-color: var(--border-subtle);
       background-color: var(--bg-surface-warm);
