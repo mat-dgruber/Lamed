@@ -1,5 +1,6 @@
 """Casos de uso administrativos (Drive Import, CRUDs, YouTube, Abraços, Storage, Audit)."""
 
+import asyncio
 import csv
 import io
 import logging
@@ -11,7 +12,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, TypeVar, overload
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from uuid import uuid4
 
 import httpx
@@ -145,28 +146,37 @@ KNOWN_STORAGE_PREFIXES: tuple[str, ...] = ("covers/", "bundles-zips/", "about/")
 _ALLOWED_ZIP_FETCH_HOSTS: frozenset[str] = frozenset(
     {"firebasestorage.googleapis.com", "storage.googleapis.com"}
 )
-_DRIVE_FILE_PATH_RE = re.compile(
-    r"drive\.google\.com/(?:file/d/|presentation/d/)([a-zA-Z0-9_-]{10,64})"
-)
-_DOCS_SLIDES_PATH_RE = re.compile(r"docs\.google\.com/presentation/d/([a-zA-Z0-9_-]{10,64})")
-_DRIVE_QUERY_ID_RE = re.compile(r"[?&]id=([a-zA-Z0-9_-]{10,64})")
+_ALLOWED_DRIVE_HOSTS: frozenset[str] = frozenset({"drive.google.com", "docs.google.com"})
+_DRIVE_PATH_ID_RE = re.compile(r"^/(?:file/d/|presentation/d/)([a-zA-Z0-9_-]{10,64})(?:/|$)")
+_MAX_BUNDLE_RESOURCES = 50
+_MAX_ZIP_STEM_LEN = 200
+_REGENERATE_ZIP_DEADLINE_SECONDS = 150.0
 
 
 def _extract_drive_resource_file_id(url: str) -> tuple[str | None, bool]:
-    """Extrai (file_id, is_slides) de links de arquivo do Google Drive/Slides."""
+    """Extrai (file_id, is_slides) validando scheme=https e hostname exato do Drive/Docs."""
     text = (url or "").strip()
     if not text:
         return None, False
-    slides_match = _DOCS_SLIDES_PATH_RE.search(text)
-    if slides_match:
-        return slides_match.group(1), True
-    file_match = _DRIVE_FILE_PATH_RE.search(text)
-    if file_match:
-        return file_match.group(1), "/presentation/" in text
-    if "drive.google.com/" in text:
-        query_match = _DRIVE_QUERY_ID_RE.search(text)
-        if query_match:
-            return query_match.group(1), False
+    try:
+        parsed = urlparse(text)
+    except ValueError:
+        return None, False
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host not in _ALLOWED_DRIVE_HOSTS:
+        return None, False
+    if parsed.username is not None or parsed.password is not None:
+        return None, False
+    match = _DRIVE_PATH_ID_RE.match(parsed.path or "")
+    if match:
+        is_slides = host == "docs.google.com" or parsed.path.startswith("/presentation/d/")
+        if host == "docs.google.com" and not parsed.path.startswith("/presentation/d/"):
+            return None, False
+        return match.group(1), is_slides
+    if host == "drive.google.com":
+        ids = parse_qs(parsed.query).get("id") or []
+        if ids and FOLDER_ID_RE.fullmatch(ids[0]):
+            return ids[0], False
     return None, False
 
 
@@ -188,7 +198,25 @@ def _is_safe_storage_url(url: str) -> bool:
         parsed = urlparse(url)
     except ValueError:
         return False
-    return parsed.scheme == "https" and (parsed.hostname or "").lower() in _ALLOWED_ZIP_FETCH_HOSTS
+    return (
+        parsed.scheme == "https"
+        and (parsed.hostname or "").lower() in _ALLOWED_ZIP_FETCH_HOSTS
+        and parsed.port in (None, 443)
+        and parsed.username is None
+        and parsed.password is None
+    )
+
+
+def _truncate_zip_filename(safe_name: str, fallback_ext: str) -> str:
+    suffix = Path(safe_name).suffix or fallback_ext
+    stem = Path(safe_name).stem[:_MAX_ZIP_STEM_LEN] or "recurso"
+    return f"{stem}{suffix}"
+
+
+def _write_zip_entries_sync(tmp_path: str, entries: list[tuple[str, bytes]]) -> None:
+    with zipfile.ZipFile(tmp_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for entry_name, content in entries:
+            zf.writestr(entry_name, content)
 
 
 def _utc_now() -> datetime:
@@ -1116,24 +1144,35 @@ class RegenerateBundleZipUseCase:
                 instance,
             )
 
+        if len(existing.resources) > _MAX_BUNDLE_RESOURCES:
+            raise _problem(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Unprocessable Content",
+                f"Limite máximo de {_MAX_BUNDLE_RESOURCES} recursos por .ZIP excedido.",
+                "too-many-resources",
+                instance,
+            )
+
         now = self._clock()
         stamp = now.strftime("%Y%m%d%H%M%S")
         vertical = getattr(existing, "vertical", DEFAULT_VERTICAL)
         zip_prefix = "exploradores-" if vertical == "exploradores" else ""
-        base_key = existing.lesson_key or existing.id
+        raw_base_key = existing.lesson_key or existing.id
+        base_key = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_base_key).strip("_") or "bundle"
         zip_path = f"bundles-zips/{zip_prefix}{base_key}-{stamp}.zip"
 
         used_names: set[str] = set()
-        zip_entries: list[str] = []
+        zip_entries: list[tuple[str, bytes]] = []
+        skipped_count = 0
         cumulative_bytes = 0
 
         fd, tmp_path = tempfile.mkstemp(prefix="lamed_regen_", suffix=".zip")
         os.close(fd)
         try:
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(30.0, read=60.0), follow_redirects=True
-            ) as http:
-                with zipfile.ZipFile(tmp_path, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+            async with asyncio.timeout(_REGENERATE_ZIP_DEADLINE_SECONDS):
+                async with httpx.AsyncClient(
+                    timeout=httpx.Timeout(30.0, read=60.0), follow_redirects=False
+                ) as http:
                     for resource in existing.resources:
                         if (resource.type or "").casefold() == "video":
                             continue
@@ -1148,11 +1187,12 @@ class RegenerateBundleZipUseCase:
                                 else:
                                     content = await self._drive.download_file(file_id)
                             except (DriveExportTooLargeError, DriveError) as exc:
+                                skipped_count += 1
                                 logger.warning(
                                     "Pulando recurso Drive %s ao regerar ZIP de %s: %s",
                                     file_id,
                                     bundle_id,
-                                    exc,
+                                    type(exc).__name__,
                                 )
                                 continue
                         else:
@@ -1165,20 +1205,52 @@ class RegenerateBundleZipUseCase:
                                 "",
                             )
                             if not candidate:
+                                skipped_count += 1
                                 continue
                             try:
-                                resp = await http.get(candidate)
-                                if resp.status_code == 200:
-                                    content = resp.content
+                                async with http.stream("GET", candidate) as resp:
+                                    if resp.status_code != 200:
+                                        skipped_count += 1
+                                        logger.warning(
+                                            "Pulando recurso Storage HTTP %s ao regerar ZIP de %s",
+                                            resp.status_code,
+                                            bundle_id,
+                                        )
+                                        continue
+                                    content_length = resp.headers.get("content-length")
+                                    if content_length and content_length.isdigit():
+                                        if cumulative_bytes + int(content_length) > MAX_ZIP_BYTES:
+                                            raise _problem(
+                                                status.HTTP_413_CONTENT_TOO_LARGE,
+                                                "Payload Too Large",
+                                                "Conteúdo dos recursos excede o limite de 80 MB.",
+                                                "payload-too-large",
+                                                instance,
+                                            )
+                                    chunks = bytearray()
+                                    async for chunk in resp.aiter_bytes():
+                                        next_size = cumulative_bytes + len(chunks) + len(chunk)
+                                        if next_size > MAX_ZIP_BYTES:
+                                            raise _problem(
+                                                status.HTTP_413_CONTENT_TOO_LARGE,
+                                                "Payload Too Large",
+                                                "Conteúdo dos recursos excede o limite de 80 MB.",
+                                                "payload-too-large",
+                                                instance,
+                                            )
+                                        chunks.extend(chunk)
+                                    content = bytes(chunks)
                             except httpx.HTTPError as exc:
+                                skipped_count += 1
                                 logger.warning(
                                     "Pulando recurso Storage ao regerar ZIP de %s: %s",
                                     bundle_id,
-                                    exc,
+                                    type(exc).__name__,
                                 )
                                 continue
 
                         if not content:
+                            skipped_count += 1
                             continue
 
                         cumulative_bytes += len(content)
@@ -1193,10 +1265,9 @@ class RegenerateBundleZipUseCase:
 
                         raw_name = resource.file_name or resource.title or "recurso"
                         safe_name = _sanitize_filename(raw_name) or "recurso"
-                        if not Path(safe_name).suffix:
-                            safe_name = (
-                                f"{safe_name}{_default_ext_for_resource_type(resource.type)}"
-                            )
+                        safe_name = _truncate_zip_filename(
+                            safe_name, _default_ext_for_resource_type(resource.type)
+                        )
                         entry_name = safe_name
                         stem = Path(safe_name).stem
                         ext = Path(safe_name).suffix
@@ -1205,8 +1276,7 @@ class RegenerateBundleZipUseCase:
                             entry_name = f"{stem}_{counter}{ext}"
                             counter += 1
                         used_names.add(entry_name.casefold())
-                        zf.writestr(entry_name, content)
-                        zip_entries.append(entry_name)
+                        zip_entries.append((entry_name, content))
 
             if not zip_entries:
                 raise _problem(
@@ -1218,8 +1288,9 @@ class RegenerateBundleZipUseCase:
                     instance,
                 )
 
-            zip_bytes = Path(tmp_path).read_bytes()
-            if len(zip_bytes) > MAX_ZIP_BYTES:
+            await asyncio.to_thread(_write_zip_entries_sync, tmp_path, zip_entries)
+            zip_entries.clear()
+            if os.path.getsize(tmp_path) > MAX_ZIP_BYTES:
                 raise _problem(
                     status.HTTP_413_CONTENT_TOO_LARGE,
                     "Payload Too Large",
@@ -1227,6 +1298,7 @@ class RegenerateBundleZipUseCase:
                     "payload-too-large",
                     instance,
                 )
+            zip_bytes = await asyncio.to_thread(Path(tmp_path).read_bytes)
 
             try:
                 zip_url = await self._storage.upload_bytes(zip_path, zip_bytes, "application/zip")
@@ -1238,6 +1310,14 @@ class RegenerateBundleZipUseCase:
                     "storage-error",
                     instance,
                 ) from exc
+        except TimeoutError as exc:
+            raise _problem(
+                status.HTTP_504_GATEWAY_TIMEOUT,
+                "Gateway Timeout",
+                "Tempo limite excedido ao regerar o arquivo .ZIP.",
+                "zip-timeout",
+                instance,
+            ) from exc
         finally:
             if os.path.exists(tmp_path):
                 os.unlink(tmp_path)
@@ -1252,7 +1332,11 @@ class RegenerateBundleZipUseCase:
             resource_type="bundle",
             resource_id=bundle_id,
             now=now,
-            metadata={"entries_count": len(zip_entries), "zip_size_bytes": len(zip_bytes)},
+            metadata={
+                "entries_count": len(used_names),
+                "skipped_count": skipped_count,
+                "zip_size_bytes": len(zip_bytes),
+            },
         )
         return saved
 
