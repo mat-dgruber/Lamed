@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map, startWith } from 'rxjs';
 import { LAMED_CONTACT_EMAIL } from '../../core/layout/lamed-navigation.constants';
 import { DrawerComponent } from '../../shared/ui/drawer/drawer.component';
+import { SkipLinkComponent } from '../../shared/ui/skip-link/skip-link.component';
 import { ThemeSwitcherComponent } from '../../shared/ui/theme-switcher/theme-switcher.component';
 import { VerticalSwitcherComponent } from '../../shared/ui/vertical-switcher/vertical-switcher.component';
 
@@ -30,6 +31,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
     RouterLinkActive,
     RouterOutlet,
     DrawerComponent,
+    SkipLinkComponent,
     ThemeSwitcherComponent,
     VerticalSwitcherComponent,
   ],
@@ -57,6 +59,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
       class="exploradores-shell flex min-h-[100dvh] flex-col bg-[var(--bg-canvas)] text-[var(--text-body)]"
       data-vertical="exploradores"
     >
+      <lmd-skip-link />
       <header class="exploradores-header">
         <div
           class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 lg:px-8"
@@ -76,7 +79,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
             <span class="flex min-w-0 flex-col leading-tight">
               <span class="truncate text-sm font-extrabold sm:text-base">Lamed Exploradores</span>
               <span
-                class="text-[0.625rem] font-bold uppercase tracking-[0.1em] text-[var(--link-on-dark)] sm:text-[0.6875rem] sm:tracking-[0.12em]"
+                class="text-xs font-bold uppercase tracking-[0.1em] text-[var(--link-on-dark)] sm:tracking-[0.12em]"
               >
                 10–12 anos
               </span>
@@ -89,6 +92,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
                 [routerLink]="link.path"
                 routerLinkActive="bg-white/15 text-[var(--link-on-dark)]"
                 [routerLinkActiveOptions]="{ exact: link.exact ?? false }"
+                ariaCurrentWhenActive="page"
                 class="inline-flex min-h-[2.75rem] items-center whitespace-nowrap rounded-full px-3 text-sm font-extrabold text-[var(--text-on-sculpt)] transition-colors hover:bg-white/15 hover:text-[var(--link-on-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-on-dark)]"
               >
                 {{ link.label }}
@@ -147,6 +151,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
                 [routerLink]="link.path"
                 routerLinkActive="bg-[var(--bg-surface-warm)] text-[var(--brand-accent)]"
                 [routerLinkActiveOptions]="{ exact: link.exact ?? false }"
+                ariaCurrentWhenActive="page"
                 (click)="mobileMenuOpen.set(false)"
                 class="inline-flex min-h-[2.75rem] items-center rounded-xl px-4 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--border-focus)]"
               >
@@ -203,7 +208,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
                   </p>
                 </div>
               </div>
-              <p class="text-sm leading-relaxed text-[var(--text-on-sculpt)]/90">
+              <p class="text-sm leading-relaxed text-[var(--text-on-sculpt)]">
                 Estudos bíblicos visuais, guia semanal de 8 etapas e materiais para pré-adolescentes,
                 pais e professores da Escola Sabatina.
               </p>
@@ -211,7 +216,7 @@ export const EXPLORADORES_NAV_LINKS: readonly ExploradoresNavLink[] = [
                 Contato:
                 <a
                   [href]="'mailto:' + contactEmail"
-                  class="font-bold text-[var(--link-on-dark)] underline underline-offset-4"
+                  class="inline-flex min-h-[2.75rem] items-center font-bold text-[var(--link-on-dark)] underline underline-offset-4"
                 >
                   {{ contactEmail }}
                 </a>
